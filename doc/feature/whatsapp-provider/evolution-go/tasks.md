@@ -1,5 +1,19 @@
 # Tarefas — Provider Evolution Go
 
+## Revisão de 29/nov/2026
+
+Estado do worktree local, sem publicação ou implantação. Os IDs abaixo correspondem às [pendências confirmadas](./status.md).
+
+- [x] **EG-1:** normalizar Native Flow via `Message`, incluindo wrapper Go e JSON inválido com texto visível. Preservar contexto; manter `ButtonClick` ignorado como evento separado.
+- [x] **EG-2:** contar votantes com escolhas ativas quando `votes` está presente; cobrir retirada completa, múltiplas escolhas e dados malformados com regressões permanentes.
+- [x] **EG-3:** Go F-034 preserva `senderTimestampMS`, atualiza o ID e impede regressão por upsert atrasado. Chatwoot compara milissegundos/ID; regressões cobrem mesmo segundo e eventos fora de ordem. Empate exato e ausência de precisão permanecem conservadores.
+- [x] Incorporar regressões permanentes para EG-1–EG-3, incluindo testes Go com PostgreSQL descartável.
+- [ ] Homologar os recursos em instância de teste dedicada, conforme [checklist](./validation-checklist.md).
+
+Entregues localmente: editor/API interativa; upload/prévia e rascunhos; consulta manual persistida com revisão; atualização de votos por webhook com tentativas; bloqueio de edição textual de interativos; limpeza de mídia ao trocar imagem/vídeo; recuperação conservadora de blobs; ajuste do teste de “digitando”.
+
+## Histórico de entregas
+
 | ID | Tarefa | Status |
 |----|--------|--------|
 | I0 | Fase 0 — infra | ✅ |
@@ -14,7 +28,8 @@
 | I4 | Import histórico (`HISTORY_SYNC`, `MessagesImporter`, UI `import_messages`) | ✅ código · ⚠️ E2E |
 | G1 | Grupos WhatsApp (`ignore_groups: false` → conversa por grupo) | ✅ código · ⚠️ E2E |
 | E1 | Checklist E2E completo | ⚠️ pendente (operador) |
-| I3 | Fase 3 — location/contact/sticker/input_select/cards/article + presence + reactions ✅; enquete, Pix, call, copy e status de fora | ✅ |
+| I3 | Fase 3 — location/contact/sticker/input_select/cards/article + presence + reactions | ✅ |
+| I5 | Editor/API de listas, reply/link/call/copy, carrosséis e enquetes; upload e resultados por webhook | ✅ local · EG-1–EG-3 corrigidos, dependência Go F-034 · Pix/status fora do escopo |
 
 ## I2 — Fase 2 (concluída)
 

@@ -7,6 +7,32 @@ import {
 } from 'customDashboard/composables/useMessageEdit';
 
 describe('useMessageEdit', () => {
+  it.each(['buttons', 'list', 'carousel', 'poll'])(
+    'does not offer a text edit for native %s',
+    type => {
+      expect(
+        messageCanBeEdited({
+          message_type: 1,
+          source_id: 'sent',
+          content: 'Question',
+          content_attributes: { evolution_go_interactive: { type } },
+        })
+      ).toBe(false);
+    }
+  );
+  it.each(['input_select', 'cards', 'article'])(
+    'does not offer a text edit for legacy %s',
+    contentType => {
+      expect(
+        messageCanBeEdited({
+          message_type: 1,
+          source_id: 'sent',
+          content: 'Question',
+          content_type: contentType,
+        })
+      ).toBe(false);
+    }
+  );
   describe('inboxSupportsMessageEdit', () => {
     it('requires evolution_go with sync_edit_to_whatsapp', () => {
       expect(

@@ -27,6 +27,8 @@ import { getUndefinedVariablesInMessage } from '@chatwoot/utils';
 import WhatsappTemplates from './WhatsappTemplates/Modal.vue';
 import ContentTemplates from './ContentTemplates/ContentTemplatesModal.vue';
 import ShareContactDialog from './ShareContact/ShareContactDialog.vue';
+// FORK: compose Evolution Go interactive messages using the existing message API
+import EvolutionGoInteractiveComposer from 'customDashboard/components/evolution_go/EvolutionGoInteractiveComposer.vue';
 import WebcamCaptureDialog from './WebcamCapture/WebcamCaptureDialog.vue';
 import { MESSAGE_MAX_LENGTH } from 'shared/helpers/MessageTypeHelper';
 import { isComposing } from 'shared/helpers/KeyboardHelpers';
@@ -93,6 +95,7 @@ export default {
     ContentTemplates,
     WhatsappTemplates,
     ShareContactDialog,
+    EvolutionGoInteractiveComposer, // FORK: Evolution Go interactive editor
     WebcamCaptureDialog,
     WootMessageEditor,
     QuotedEmailPreview,
@@ -1738,6 +1741,21 @@ export default {
         @request-contact-info-template="openContactInfoTemplateModal"
       />
     </Transition>
+
+    <!-- FORK: provider-scoped interactive editor; preserve the regular reply draft -->
+    <EvolutionGoInteractiveComposer
+      :key="currentChat.id"
+      :conversation-id="currentChat.id"
+      :inbox="inbox"
+      :disabled="
+        isEditorDisabled ||
+        isOnPrivateNote ||
+        isRecordingAudio ||
+        copilot.isActive.value
+      "
+      :reply-to="inReplyTo?.id || null"
+      @sent="resetReplyToMessage"
+    />
 
     <WhatsappTemplates
       :inbox-id="inbox.id"

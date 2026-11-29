@@ -29,12 +29,18 @@ module Custom::Whatsapp::EvolutionGo::CorruptMediaRepair
     match = CORRUPT_DATA_URL_PATTERN.match(reencoded)
     return if match.blank?
 
+    # A prefix ending inside a Base64 quartet irreversibly discards payload bits.
+    # A valid magic header alone cannot prove that the recovered tail is intact.
+    return unless (match.begin(2) % 4).zero?
+
     mime = match[1].to_s
     payload = match[2].to_s
-    recovered = Base64.decode64(payload)
+    recovered = Base64.strict_decode64(payload)
     return if recovered.blank?
 
     { bytes: recovered, mime_type: mime.presence }
+  rescue ArgumentError
+    nil
   end
 
   def valid_for_content_type?(bytes, content_type)

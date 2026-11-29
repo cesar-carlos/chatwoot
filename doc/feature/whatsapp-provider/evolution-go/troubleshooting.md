@@ -2,6 +2,17 @@
 
 Sintomas comuns, causas e ações. Complementa [validation-checklist.md](./validation-checklist.md).
 
+## Pendências interativas confirmadas — 29/nov/2026
+
+| Sintoma | Causa confirmada | Orientação atual |
+|---------|------------------|------------------|
+| Resposta a botão aparece como mensagem não suportada | EG-1 corrigido localmente: Native Flow agora é reconhecido no evento `Message` | Verificar se a versão executada inclui a correção e recebe `Message`. `ButtonClick` sozinho continua sem tratamento. Payload sem texto/ID utilizável permanece não suportado. |
+| “Votantes: 1” mesmo após retirar todas as escolhas | EG-2 corrigido localmente: registros com opções vazias não contam quando `votes` é recebido | Consultar novamente após o Go persistir a retirada para atualizar snapshots antigos. Respostas sem `votes` ainda usam o agregado legado. |
+| Escolha antiga após duas alterações rápidas | EG-3 corrigido localmente nos dois repositórios; Go antigo mantém ID/precisão insuficientes | Confirmar que o Go inclui F-034 e que o webhook fornece `senderTimestampMS`. Sem precisão ou em empate exato, o job pode esgotar tentativas preservando o snapshot anterior; não reenviar a enquete. |
+| Votos não atualizam automaticamente | Evento `Message` ausente, fila `default` parada, erro da API ou tentativas esgotadas | Verificar configuração e logs do ambiente autorizado; a consulta manual está disponível. Não reenviar a enquete como tentativa de recuperar resultados. |
+
+Estado e evidências: [status.md](./status.md). Contrato: [interactive-messages.md](./interactive-messages.md). EG-1–EG-3 têm correções locais; EG-3 requer também Go F-034. Nenhuma implantação foi realizada.
+
 ---
 
 ## Conexão e licença
@@ -271,7 +282,7 @@ curl -sS -X POST "${BASE_URL}/send/text" \
 | `READ_RECEIPT` formato diferente | Spike Fase 2 |
 | Mídia inbound falha | `POST /message/downloadmedia` only ([decisions.md §25](./decisions.md)) |
 | PDF/imagem abre com "Falha ao carregar" | Go devolve `data:<mime>;base64,...` em `data.base64`; Chatwoot deve strip do prefixo via `MediaDecoder` — blobs corrompidos têm magic `75ab5a6a…` |
-| Recuperar blobs já salvos | `RAILS_ENV=production dry_run=1 limit=50 bundle exec rake evolution_go:repair_corrupt_media` depois `dry_run=0` |
+| Recuperar blobs já salvos | A tarefa `evolution_go:repair_corrupt_media` deve ser avaliada primeiro com `dry_run=1`. Só recupera prefixos base64 alinhados que permitem reconstrução sem perda de bytes. Casos irreversíveis, incluindo o prefixo usual de PDF, retornam `recover_failed` e preservam o blob existente; obtenha novamente a mídia original. Execução em produção exige autorização separada. |
 | `[Unsupported message type]` em mensagem do celular | (1) Payload `protocolMessage` (revoke/edit) PascalCase → `MessageDeletePayloadExtractor#normalize_key` + skip em `PhoneOutgoingSyncService`. (2) PDF/doc com caption chega como `documentWithCaptionMessage` — sem unwrap vira placeholder; corrigido em `EvolutionGoPayloadAdapter#unwrap_nested_message` (jul/2026). (3) Mídia **view once** indisponível: `IsUnavailable: true` + `UnavailableType: view_once` **sem** `Message` — WhatsApp não entrega o conteúdo à API; corrigido jul/2026: normalizer cria `type: unsupported` + `unavailable_type: view_once` (i18n `view_once_unavailable` / bubble `VIEW_ONCE_MEDIA_UNAVAILABLE`). (4) **Meta AI / bots** (`@bot`): payload `richResponseMessage` sem `conversation` — corrigido jul/2026 (`PayloadBuilders#rich_response_body` + unwrap `botInvokeMessage`); sem texto → `[AI message]` |
 | `[Unsupported message type]` só no chat Meta AI | Esperado **antes** do fix rich-response. Confirmar JID `@bot`, webhook `Message.richResponseMessage.submessages[].messageText`. Mensagens antigas já gravadas não backfillam — reenviar no WA |
 | PDF via n8n / API externa falha ou vira unsupported | `POST /send/media`: usar `filename` (não `fileName`); `type: "document"`; `url` = HTTPS público ou base64 string (não buffer binário); echo webhook com caption passa pelo unwrap acima |

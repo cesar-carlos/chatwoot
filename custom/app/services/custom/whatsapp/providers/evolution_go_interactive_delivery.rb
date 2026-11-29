@@ -3,11 +3,32 @@
 module Custom::Whatsapp::Providers::EvolutionGoInteractiveDelivery
   private
 
+  def send_interactive_message(phone_number, message)
+    interactive = Custom::Whatsapp::EvolutionGo::InteractiveMessage.new(
+      content: apply_outbound_text(message.outgoing_content, message),
+      data: message.content_attributes[Custom::Whatsapp::EvolutionGo::InteractiveMessage::ATTRIBUTE]
+    ).validate!
+    response = api_client.send_interactive(
+      number: phone_number, interactive: interactive,
+      quoted: build_quoted_context(phone_number, message), delay: outbound_delay,
+      **delivery_options(phone_number, message)
+    )
+    message_id = process_response(response, message)
+    mark_incoming_read_after_reply(phone_number, message) if message_id.present?
+    message_id
+  end
+
   def structured_content?(message)
-    %w[cards article].include?(message.content_type)
+    native_interactive?(message) || %w[cards article].include?(message.content_type)
+  end
+
+  def native_interactive?(message)
+    message.content_attributes.key?(Custom::Whatsapp::EvolutionGo::InteractiveMessage::ATTRIBUTE)
   end
 
   def send_structured_message(phone_number, message)
+    return send_interactive_message(phone_number, message) if native_interactive?(message)
+
     if message.content_type == 'cards'
       send_cards_message(phone_number, message)
     else

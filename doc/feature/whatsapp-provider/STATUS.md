@@ -7,7 +7,7 @@ Fonte curta de verdade para o estado da pasta `doc/feature/whatsapp-provider/` e
 | Provider | Chave | Documentação | Código | Situação |
 |----------|-------|--------------|--------|----------|
 | Evolution API | `evolution` | ✅ | ✅ | Provider alternativo ativo no fork |
-| Evolution Go | `evolution_go` | ✅ | ✅ | Provider alternativo ativo no fork |
+| Evolution Go | `evolution_go` | ✅ | ✅ | [EG-1–EG-3 corrigidos localmente; homologação pendente](./evolution-go/status.md). EG-3 requer Go F-034; sem implantação dessas correções |
 | Z-API | `zapi` | ❌ removida (estava desatualizada) | ❌ | Baixar [developer.z-api.io](https://developer.z-api.io/) de novo na implementação |
 | NotificaMe | — | ⚠️ só menção cruzada | ❌ | Plano ainda não versionado neste repositório |
 

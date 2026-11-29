@@ -18,6 +18,10 @@ class Custom::Whatsapp::EvolutionGo::EditSyncService
   private
 
   def can_sync?
+    if interactive_message?
+      raise_or_skip!('Interactive messages cannot be edited as text')
+      return false
+    end
     unless evolution_go_channel? && sync_edit_enabled? && message.source_id.present? && message.outgoing?
       raise_or_skip!('Message cannot be synced to WhatsApp')
       return false
@@ -32,6 +36,10 @@ class Custom::Whatsapp::EvolutionGo::EditSyncService
 
   def raise_or_skip!(error_message)
     raise Custom::Whatsapp::EvolutionGo::ApiError, error_message if raise_errors
+  end
+
+  def interactive_message?
+    message.content_attributes.key?('evolution_go_interactive') || %w[input_select cards article].include?(message.content_type)
   end
 
   def dispatch_edit!

@@ -2,6 +2,8 @@
 
 Endpoints REST oficiais (OpenAPI jun/2026). Base URL: `{base_url}` do `provider_config`.
 
+**Atualização local de 29/nov/2026:** envio nativo de botões, listas, carrosséis e enquetes, upload de mídia no Chatwoot e consulta persistida de resultados estão descritos em [interactive-messages.md](./interactive-messages.md). A consulta Go `GET /polls/:pollMessageId/results` usa `apikey: {instance_token}` e retorna o objeto de resultados diretamente, sem o envelope genérico de envio abaixo. Consulte [status.md](./status.md) para EG-1–EG-3 e limites de homologação.
+
 **Postman:** [Evolution GO collection](https://www.postman.com/agenciadgcode/evolution-api/collection/nk736ze/evolution-go) · índice completo: [documentation-links.md](./documentation-links.md)
 
 ---
@@ -289,10 +291,10 @@ Doc: [send-a-media-message](https://docs.evolutionfoundation.com.br/evolution-go
 | `POST /send/contact` | [send-a-contact-message](https://docs.evolutionfoundation.com.br/evolution-go/send-a-contact-message) | cartão de contato |
 | `POST /send/link` | [send-a-link-message](https://docs.evolutionfoundation.com.br/evolution-go/send-a-link-message) | `content_type: article`, um POST por item (`url` = `link`). `text` e `quoted` só no primeiro |
 | `POST /send/sticker` | [send-a-sticker-message](https://docs.evolutionfoundation.com.br/evolution-go/send-a-sticker-message) | anexo webp |
-| `POST /send/poll` | [send-a-poll-message](https://docs.evolutionfoundation.com.br/evolution-go/send-a-poll-message) | não enviado; entrada vira texto |
-| `POST /send/carousel` | Swagger `CarouselStruct` | `content_type: cards` |
-| `POST /send/button` | Swagger `ButtonStruct` | `input_select` com até 3 itens sem descrição, só `reply` |
-| `POST /send/list` | Swagger `ListStruct` | `input_select` com descrição ou mais de 3 itens |
+| `POST /send/poll` | [send-a-poll-message](https://docs.evolutionfoundation.com.br/evolution-go/send-a-poll-message) | enviado pelo contrato `evolution_go_interactive`; entrada de criação de enquete vira texto; resultados reconciliados com EG-2/EG-3 corrigidos localmente, dependência Go F-034 |
+| `POST /send/carousel` | Swagger `CarouselStruct` | legado `content_type: cards` ou nativo `evolution_go_interactive.type: carousel` |
+| `POST /send/button` | Swagger `ButtonStruct` | legado `input_select` com até 3 itens sem descrição (`reply`); nativo `type: buttons` com reply/url/call/copy |
+| `POST /send/list` | Swagger `ListStruct` | legado `input_select` com descrição ou mais de 3 itens; nativo `type: list` com seções |
 
 Carrossel (Swagger, não `{ text, cards }`):
 

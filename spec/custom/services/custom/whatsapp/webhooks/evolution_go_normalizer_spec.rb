@@ -25,6 +25,23 @@ RSpec.describe Custom::Whatsapp::Webhooks::EvolutionGoNormalizer do
     JSON.parse(Rails.root.join('spec/fixtures/evolution_go/message_inbound.json').read)
   end
 
+  it 'normalizes a Native Flow reply and preserves its source ID and quoted message' do
+    payload = { event: 'MESSAGE', data: {
+      key: { remoteJid: '5511999999999@s.whatsapp.net', fromMe: false, id: 'native-reply' },
+      messageTimestamp: '1795982400', message: { interactiveResponseMessage: {
+        contextInfo: { stanzaID: 'original-carousel' },
+        InteractiveResponseMessage: { NativeFlowResponseMessage: {
+          paramsJSON: { id: 'sales', display_text: 'Sales' }.to_json
+        } }
+      } }
+    } }
+    result = described_class.new(channel, payload).perform[:messages].first
+    expect(result[:type]).to eq('text')
+    expect(result[:text][:body]).to eq('Sales')
+    expect(result[:id]).to eq('native-reply')
+    expect(result[:context]).to eq(id: 'original-carousel')
+  end
+
   it 'normalizes 1:1 LID inbound with phone alt as wa_id and stores addressing @lid' do
     payload = {
       'event' => 'MESSAGE',

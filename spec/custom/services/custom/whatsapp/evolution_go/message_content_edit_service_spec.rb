@@ -42,6 +42,16 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::MessageContentEditService do
     allow(Custom::Whatsapp::EvolutionGo::EditSyncService).to receive(:new).and_return(edit_sync)
   end
 
+  %w[buttons list carousel poll].each do |type|
+    it "rejects native #{type} before dispatching a text edit" do
+      message.update!(content_attributes: message.content_attributes.merge(evolution_go_interactive: { type: type }))
+      expect { described_class.new(message: message, content: 'Changed').perform }
+        .to raise_error(Custom::Whatsapp::EvolutionGo::ApiError, 'Interactive messages cannot be edited as text')
+      expect(edit_sync).not_to have_received(:perform)
+      expect(message.reload.content).to eq('original text')
+    end
+  end
+
   it 'syncs to WhatsApp first, then updates local content without legacy prefix' do
     described_class.new(message: message, content: 'updated from dashboard').perform
 

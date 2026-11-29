@@ -91,6 +91,8 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     end
 
     canonical = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.canonicalize_data(params[:data])
+    return if Custom::Whatsapp::EvolutionGo::PollVoteWebhook.new(channel: channel, data: params[:data]).perform
+
     if Custom::Whatsapp::EvolutionGo::ProtocolNoise.protocol_only?(canonical)
       Custom::Whatsapp::EvolutionGo::ProtocolNoise.log_skip!(channel: channel, data: canonical)
       return

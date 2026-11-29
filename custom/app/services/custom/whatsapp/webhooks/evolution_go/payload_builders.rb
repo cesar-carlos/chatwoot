@@ -41,6 +41,7 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::PayloadBuilders
     buttonsResponseMessage
     templateButtonReplyMessage
     listResponseMessage
+    interactiveResponseMessage
     richResponseMessage
   ].freeze
 
@@ -176,6 +177,8 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::PayloadBuilders
 
   def interactive_reply_body(message)
     message = (message || {}).with_indifferent_access
+    native = Custom::Whatsapp::EvolutionGo::NativeFlowReply.body(message)
+    return native if native.present?
 
     button = message['buttonsResponseMessage']
     if button.present?

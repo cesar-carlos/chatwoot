@@ -40,6 +40,8 @@ import UnsupportedBubble from './bubbles/Unsupported.vue';
 import ContactBubble from './bubbles/Contact.vue';
 // FORK: Evolution Go cards and article preview
 import EvolutionGoStructuredMessage from 'customDashboard/components/evolution_go/EvolutionGoStructuredMessage.vue';
+// FORK: native interactive payload preview in Evolution Go conversations
+import EvolutionGoInteractiveMessage from 'customDashboard/components/evolution_go/EvolutionGoInteractiveMessage.vue';
 import DyteBubble from './bubbles/Dyte.vue';
 import LocationBubble from './bubbles/Location.vue';
 import CSATBubble from './bubbles/CSAT.vue';
@@ -361,6 +363,14 @@ const isEvolutionGoStructuredMessage = computed(() => {
 });
 
 const componentToRender = computed(() => {
+  // FORK: only Evolution Go renders this provider-specific outgoing metadata
+  if (
+    inbox.value?.provider === 'evolution_go' &&
+    props.contentAttributes?.evolution_go_interactive &&
+    !props.contentAttributes?.deleted
+  ) {
+    return EvolutionGoInteractiveMessage;
+  }
   if (props.isEmailInbox && !props.private) {
     const emailInboxTypes = [MESSAGE_TYPES.INCOMING, MESSAGE_TYPES.OUTGOING];
     if (emailInboxTypes.includes(props.messageType)) return EmailBubble;
