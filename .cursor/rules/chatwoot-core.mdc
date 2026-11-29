@@ -11,7 +11,7 @@ alwaysApply: true
 - Avoid speculative guards, fallbacks or retries; add them when a caller can hit the case or production evidence warrants them
 - Prefer minimal, readable code over clever abstractions — extract when a pattern repeats, not preemptively
 - Avoid one-use private helpers and checks whose results do not change behavior
-- Break complex tasks into small, testable units; iterate after confirmation
+- Break complex tasks into small, testable units and continue within the authorized scope. Ask only when a material scope change or an action is not already authorized; production operations and publication follow `AGENTS.md`.
 - Match tests to change risk: focused regression tests for bug fixes and contracts, required Custom overlay coverage per `fork-workflow.mdc`; avoid redundant tests for docs-only changes
 - Pick one approach — no duplicate versions of the same logic
 

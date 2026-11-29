@@ -22,13 +22,15 @@ Fork of [chatwoot/chatwoot](https://github.com/chatwoot/chatwoot).
 ```bash
 # Fork work starts at the current remote main, not an assumed-current local main.
 git fetch origin main
-git worktree add -b feat/my-feature .codex/worktrees/my-feature origin/main
+git worktree add -b codex/my-feature .codex/worktrees/my-feature origin/main
 # Integrate or open a PR only against the fork's main.
 ```
 
 ## Sync & automation
 
 Run `bin/fork-sync-upstream` from a clean worktree when upstream changes need integration. It verifies the fork/original remotes, fetches both, fast-forwards the `develop` mirror only when histories permit, and creates a review worktree/branch from the latest `origin/main`. It **does not reset or rebase `main`**. If histories diverge, stop for manual review; never force-push the published `main`.
+
+This script **publishes `origin/develop` with `git push`** and updates local `develop` before preparing the review worktree. It is not a read-only or local-only preparation command. Run it only when the authorized scope includes publishing the mirror. For a local review, fetch the required refs and create a review branch/worktree from `origin/main` without running this script or pushing.
 
 In the review worktree, merge `upstream/develop`, resolve conflicts, run relevant tests and `bin/fork-inventory`, then integrate only into the fork's `main`. Do not use `git reset --hard` or an automatic rebase on a published branch to resolve sync conflicts. Preserve unrelated dirty worktrees.
 
@@ -44,7 +46,7 @@ Git hooks use **Husky**: `pnpm install` (or `pnpm exec husky install`) activates
 | 2 | **`custom/` new files** | Services, models, controllers, jobs, builders |
 | 3 | **`prepend_mod_with`** | Override OSS/Enterprise without editing upstream body |
 | 4 | One-line `# FORK:` hook | Call `custom/` from upstream entry point (routes, scheduler) |
-| 5 | Direct upstream edit | Last resort — every changed line marked `# FORK:` / `// FORK:` |
+| 5 | Direct upstream edit | Last resort — identify each changed logical block with a nearby `FORK:` comment in the file's supported syntax |
 
 Enterprise SaaS behavior → `enterprise/`; fork features → `custom/`.
 
@@ -63,7 +65,7 @@ When upstream has no hook, add the smallest FORK entry point (one route, one sch
 
 ## Extending Enterprise features (fork)
 
-- Fork business logic that extends Enterprise behavior → full override in `Custom::X` via `prepend_mod_with` (Custom is last in `ChatwootApp.extensions`, so it wins).
+- Fork business logic that extends Enterprise behavior → the smallest extension in `Custom::X` via `prepend_mod_with`. Custom is last in `ChatwootApp.extensions`, so its prepended methods take precedence. Preserve `super` when the inherited behavior remains part of the contract; replace a method completely only when necessary, with focused regression coverage. Do not copy an entire upstream class.
 - Do **not** add stubs or `# FORK:` hooks inside `enterprise/` only to “open a door” for the fork.
 - Last resort: Enterprise model constants/validations that cannot be prepended cleanly (e.g. frozen `PERMISSIONS` arrays) — one marked `# FORK:` line.
 

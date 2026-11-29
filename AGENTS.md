@@ -22,7 +22,7 @@ The [rules index](.cursor/rules/README.mdc) describes which files Cursor loads a
 - The GitHub fork is `cesar-carlos/chatwoot`: `origin/main` contains fork work; `origin/develop` is intended to mirror `upstream/develop` after synchronization. Never commit fork work on `develop`, push to `upstream`, or open a PR against the original project.
 - Create a separate worktree and branch from a freshly fetched `origin/main` for each task. Preserve unrelated changes in existing worktrees; do not assume a local `main` is current.
 - Prefer config/data, then `custom/`, then existing extension points, then the smallest upstream edit marked `FORK:`. Keep OSS and Enterprise contracts compatible.
-- `bin/fork-sync-upstream` prepares an isolated integration branch. It must not reset or rebase published `main`; review conflicts, tests and marker inventory before integrating into the fork.
+- `bin/fork-sync-upstream` publishes the `origin/develop` mirror and prepares an isolated integration branch; run it only when that publication is authorized. For local-only review, follow `fork-workflow.mdc`. It must not reset or rebase published `main`; review conflicts, tests and marker inventory before integrating into the fork.
 - Production deployment, migrations, restarts, and publication are separate actions. Do them only when the user authorizes that scope.
 
 ## Implementation and verification
