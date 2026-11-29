@@ -73,7 +73,10 @@ RSpec.describe Channel::Whatsapp do
       channel.update_column(:provider_config, channel.provider_config.merge('settings_sync_error' => 'stale error')) # rubocop:disable Rails/SkipsModelValidations
       channel.reload
 
-      channel.update!(provider_config: channel.provider_config.merge('groups_ignore' => false))
+      expect do
+        channel.update!(provider_config: channel.provider_config.merge('groups_ignore' => false))
+      end.to have_enqueued_job(Custom::Whatsapp::Evolution::SyncProviderSettingsJob)
+      Custom::Whatsapp::Evolution::SyncProviderSettingsJob.new.perform(channel.id, synced_settings: true)
 
       expect(connection_service).to have_received(:sync_settings!)
       expect(channel.reload.provider_config['settings_sync_error']).to be_nil
@@ -85,6 +88,9 @@ RSpec.describe Channel::Whatsapp do
       )
 
       channel.update!(provider_config: channel.provider_config.merge('groups_ignore' => false))
+      expect do
+        Custom::Whatsapp::Evolution::SyncProviderSettingsJob.new.perform(channel.id, synced_settings: true)
+      end.to raise_error(Custom::Whatsapp::Evolution::ApiError, 'sync boom')
 
       expect(channel.reload.provider_config['settings_sync_error']).to include('sync boom')
     end

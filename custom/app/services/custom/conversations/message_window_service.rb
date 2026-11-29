@@ -16,5 +16,3 @@ module Custom::Conversations::MessageWindowService
     super
   end
 end
-
-Conversations::MessageWindowService.prepend_mod_with('Conversations::MessageWindowService')

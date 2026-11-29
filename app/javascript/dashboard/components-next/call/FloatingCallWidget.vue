@@ -8,7 +8,6 @@ import {
   isCallRingtoneSilenced,
 } from 'dashboard/composables/useCallSession';
 import { useCallRingtonePreference } from 'dashboard/composables/useCallRingtonePreference';
-import { setWhatsappCallMuted } from 'dashboard/composables/useWhatsappCallSession';
 // FORK: Wavoip active call composables (mute, device status)
 import { useWavoipActiveCall } from 'customDashboard/composables/wavoip/useWavoipActiveCall';
 import { getWavoipDeviceStatus } from 'customDashboard/lib/wavoip/wavoipDeviceStatus';
@@ -19,10 +18,20 @@ import {
   stopWavoipOutboundRingback,
   shouldPlayWavoipOutboundRingback,
 } from 'customDashboard/lib/wavoip/wavoipOutboundRingback';
-import TwilioVoiceClient from 'dashboard/api/channel/voice/twilioVoiceClient';
+import { useAlert } from 'dashboard/composables';
+import {
+  isWhatsappCallConnected,
+  sendWhatsappDigits,
+} from 'dashboard/composables/useWhatsappCallSession';
+import TwilioVoiceClient, {
+  isTwilioCallConnected,
+} from 'dashboard/api/channel/voice/twilioVoiceClient';
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
-import { VOICE_CALL_DIRECTION } from 'dashboard/components-next/message/constants';
+import {
+  VOICE_CALL_DIRECTION,
+  VOICE_CALL_STATUS,
+} from 'dashboard/components-next/message/constants';
 import WindowVisibilityHelper from 'dashboard/helper/AudioAlerts/WindowVisibilityHelper';
 import CallCard from 'dashboard/components-next/call/CallCard.vue';
 import countriesList from 'shared/constants/countries.js';
@@ -43,6 +52,7 @@ const {
   endCall: endCallSession,
   rejectIncomingCall,
   dismissCall,
+  holdCall,
   formattedCallDuration,
 } = useCallSession();
 
@@ -72,10 +82,59 @@ const {
 // and it's the value actually wired to the SDK's mute/unmute calls) — read it
 // directly instead of mirroring it into a second local ref that could drift
 // out of sync with the composable.
-const localIsMuted = ref(false);
+const showKeypad = computed(() => {
+  if (activeCall.value?.provider === VOICE_CALL_PROVIDERS.TWILIO) {
+    return (
+      isTwilioCallConnected.value &&
+      activeCall.value.status === VOICE_CALL_STATUS.IN_PROGRESS
+    );
+  }
+  return isWhatsappActive.value && isWhatsappCallConnected.value;
+});
+
+const handleSendDigit = digit => {
+  if (!showKeypad.value) return;
+  let sent;
+  if (activeCall.value?.provider === VOICE_CALL_PROVIDERS.TWILIO) {
+    sent = TwilioVoiceClient.sendDigits(digit);
+  } else if (isWhatsappActive.value) {
+    sent = sendWhatsappDigits(digit);
+  } else {
+    return;
+  }
+
+  if (!sent) {
+    useAlert(t('CONVERSATION.VOICE_WIDGET.KEYPAD_SEND_FAILED'));
+  }
+};
+
+// Mute puts the caller on hold: they hear hold music while the agent keeps hearing them
 const isMuted = computed(() =>
-  isWavoipActive.value ? wavoipIsMuted.value : localIsMuted.value
+  isWavoipActive.value ? wavoipIsMuted.value : !!activeCall.value?.onHold
 );
+
+// One hold or resume at a time, so a stale request can't land after a newer one
+const isHoldPending = ref(false);
+const toggleMute = async () => {
+  if (isWavoipActive.value) {
+    setWavoipMuted(!wavoipIsMuted.value);
+    return;
+  }
+  if (isHoldPending.value) return;
+  const call = activeCall.value;
+  isHoldPending.value = true;
+  try {
+    await holdCall({
+      conversationId: call.conversationId,
+      inboxId: call.inboxId,
+      callSid: call.callSid,
+      hold: !call.onHold,
+    });
+  } finally {
+    isHoldPending.value = false;
+  }
+};
+
 const primaryIncomingCall = computed(() =>
   hasActiveCall.value ? null : incomingCalls.value[0] || null
 );
@@ -136,25 +195,6 @@ const stackedCardState = call =>
   call?.callDirection === VOICE_CALL_DIRECTION.OUTBOUND
     ? VOICE_CALL_DIRECTION.OUTGOING
     : VOICE_CALL_DIRECTION.INCOMING;
-
-const toggleMute = () => {
-  const nextMuted = !isMuted.value;
-  if (isWhatsappActive.value) {
-    localIsMuted.value = nextMuted;
-    setWhatsappCallMuted(nextMuted);
-  } else if (isWavoipActive.value) {
-    // setWavoipMuted updates the composable's own isMuted ref, which is what
-    // `isMuted` reads from for Wavoip calls above.
-    setWavoipMuted(nextMuted);
-  } else {
-    localIsMuted.value = nextMuted;
-    TwilioVoiceClient.setMuted(nextMuted);
-  }
-};
-
-watch(hasActiveCall, active => {
-  if (!active) localIsMuted.value = false;
-});
 
 // Convert ISO 3166-1 alpha-2 country code (e.g. "US") to its regional indicator
 // flag emoji. Returns empty string if the code is missing or malformed.
@@ -399,6 +439,7 @@ onBeforeUnmount(() => {
         :duration="hasActiveCall ? formattedCallDuration : ''"
         :is-muted="isMuted"
         :show-mute="hasActiveCall"
+        :show-keypad="showKeypad"
         :is-joining="isJoining"
         :is-ringtone-muted="isRingtoneMuted"
         @accept="handleJoinCall(primaryIncomingCall)"
@@ -407,6 +448,7 @@ onBeforeUnmount(() => {
         @toggle-ringtone-mute="toggleRingtoneMute"
         @end="handleEndCall"
         @toggle-mute="toggleMute"
+        @send-digit="handleSendDigit"
         @go-to-conversation="
           goToConversation(activeCall || primaryIncomingCall)
         "

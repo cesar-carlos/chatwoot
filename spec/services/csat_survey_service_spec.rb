@@ -93,6 +93,7 @@ describe CsatSurveyService do
             event_end_time: 1.day.ago
           )
 
+          conversation.update!(status: :resolved) # FORK: an outgoing message reopens the conversation; resolve the new cycle before CSAT.
           service.perform
 
           expect(MessageTemplates::Template::CsatSurvey).to have_received(:new).with(conversation: conversation)

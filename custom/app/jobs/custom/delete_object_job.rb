@@ -10,5 +10,6 @@ module Custom::DeleteObjectJob
     rule_ids = account.conversation_workflow_rules.select(:id)
     ConversationWorkflowRuleSkip.where(conversation_workflow_rule_id: rule_ids).in_batches.delete_all
     ConversationWorkflowRuleExecution.where(conversation_workflow_rule_id: rule_ids).in_batches.delete_all
+    batch_destroy(account.conversation_workflow_rules)
   end
 end

@@ -26,7 +26,7 @@ RSpec.describe 'Custom CopilotThreadsController BYOK', type: :request do
            params: valid_params,
            headers: agent.create_new_auth_token,
            as: :json
-    end.to have_enqueued_job(Captain::Copilot::ResponseJob)
+    end.to have_enqueued_job(Captain::Copilot::TurnJob)
 
     expect(response).to have_http_status(:success)
   end
@@ -39,5 +39,16 @@ RSpec.describe 'Custom CopilotThreadsController BYOK', type: :request do
 
     expect(response).to have_http_status(:success)
     expect(CopilotMessage.last.message['content']).to eq(I18n.t('captain.copilot_limit'))
+  end
+
+  it 'does not bypass a disabled Captain feature when BYOK is configured' do
+    create(:integrations_hook, :openai, account: account, settings: { 'api_key' => 'hook-key' })
+    account.disable_features!('captain_integration')
+
+    expect do
+      post "/api/v1/accounts/#{account.id}/captain/copilot_threads", params: valid_params, headers: agent.create_new_auth_token, as: :json
+    end.not_to have_enqueued_job(Captain::Copilot::TurnJob)
+
+    expect(CopilotMessage.last.message['content']).to eq(I18n.t('captain.copilot_disabled'))
   end
 end

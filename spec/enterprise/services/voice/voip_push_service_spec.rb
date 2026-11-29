@@ -528,11 +528,14 @@ RSpec.describe Voice::VoipPushService do
         { status_code: 200, body: '' }
       end
 
-      started = Time.zone.now
-      described_class.new(call: call).perform('ring')
+      # FORK: measure the push with a monotonic clock, excluding lazy fixtures and the cancellation observation wait.
+      service = described_class.new(call: call)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      service.perform('ring')
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
       sleep 1.2
 
-      expect(Time.zone.now - started).to be < 2
+      expect(elapsed).to be < 0.8
       expect(finished).to be(false)
     end
 

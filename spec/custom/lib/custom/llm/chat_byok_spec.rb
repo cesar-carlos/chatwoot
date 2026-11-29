@@ -12,7 +12,8 @@ RSpec.describe Custom::Llm::ChatByok do
   end
 
   it 'accepts the RubyLLM protocol keyword' do
-    chat = RubyLLM::Chat.new(model: Llm::Config::DEFAULT_MODEL, protocol: :responses)
+    context = RubyLLM.context { |config| config.openai_api_key = 'simulated-key' }
+    chat = RubyLLM::Chat.new(model: Llm::Config::DEFAULT_MODEL, protocol: :responses, context: context)
 
     expect(chat.instance_variable_get(:@protocol)).to eq(:responses)
   end

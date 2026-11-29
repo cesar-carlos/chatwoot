@@ -134,6 +134,7 @@
     "CLICK_HERE": "Clique aqui",
     "LOADING_INBOXES": "Carregando caixas de entrada",
     "LOADING_CONVERSATIONS": "Carregando conversas",
+    "ANONYMOUS_CALLER_CANNOT_REPLY": "Não é possível enviar mensagens porque o número de telefone de quem está ligando não está disponível.",
     "CANNOT_REPLY": "Você não pode responder porque",
     "24_HOURS_WINDOW": "Restrições de janela de mensagem de 24 horas",
     "48_HOURS_WINDOW": "Restrição da janela de mensagens de 48 horas",
@@ -319,7 +320,10 @@
       "CALL_BACK": "Ligar de volta",
       "HANDLED_REMOTELY": "Atendida por outro agente",
       "TRANSCRIPT_SHOW_MORE": "Mostrar mais",
-      "TRANSCRIPT_SHOW_LESS": "Mostrar menos"
+      "TRANSCRIPT_SHOW_LESS": "Mostrar menos",
+      "MISSED_CALL_OUTSIDE_HOURS": "Fora do horário de atendimento",
+      "MISSED_CALL_NOBODY_ONLINE": "Ninguém estava online",
+      "DISMISS_FAILED": "Não foi possível dispensar a chamada. Ela pode continuar tocando nas outras abas."
     },
     "WAVOIP_CALL": {
       "HANDLED_REMOTELY": "Outro agente atendeu esta chamada.",
@@ -380,6 +384,13 @@
       "VOICE_CALL_FAILED": "Não foi possível iniciar a chamada.",
       "WHATSAPP_CALL_PERMISSION_REQUESTED": "Solicitação de permissão de chamada enviada ao contato. Tente novamente após a aceitação.",
       "WHATSAPP_CALL_PERMISSION_PENDING": "Uma solicitação de permissão de chamada já foi enviada recentemente. Tente novamente após o contato aceitar.",
+      "AUTO_TRANSLATE": {
+        "TURN_OFF": "Desativar tradução automática",
+        "TURN_ON": "Ativar tradução automática",
+        "TURNED_OFF": "A tradução automática está desativada nesta conversa",
+        "TURNED_ON": "A tradução automática está ativada nesta conversa",
+        "UPDATE_FAILED": "Não foi possível alterar a tradução automática desta conversa. Por favor, tente novamente."
+      },
       "SLA_STATUS": {
         "FRT": "FRT {status}",
         "NRT": "NRT {status}",
@@ -726,7 +737,15 @@
       "PERMISSION_GRANTED": "O contato autorizou chamadas pelo WhatsApp — você já pode ligar.",
       "UNKNOWN_CALLER": "Chamador desconhecido",
       "CUSTOMER_SUPPORT": "Suporte ao cliente",
-      "RECORDING_UPLOAD_FAILED": "Não foi possível salvar a gravação da chamada. Verifique sua conexão e tente novamente."
+      "RECORDING_UPLOAD_FAILED": "Não foi possível salvar a gravação da chamada. Verifique sua conexão e tente novamente.",
+      "SHOW_KEYPAD": "Mostrar teclado numérico",
+      "HIDE_KEYPAD": "Ocultar teclado numérico",
+      "KEYPAD": "Teclado numérico da chamada",
+      "STAR": "Asterisco",
+      "POUND": "Cerquilha",
+      "KEYPAD_SEND_FAILED": "Não foi possível enviar o tom do teclado",
+      "ON_HOLD": "Em espera",
+      "HOLD_FAILED": "Não foi possível alterar o estado de espera da chamada. Por favor, tente novamente."
     }
   },
   "EMAIL_TRANSCRIPT": {

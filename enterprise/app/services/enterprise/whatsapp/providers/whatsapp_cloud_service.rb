@@ -1,5 +1,12 @@
 module Enterprise::Whatsapp::Providers::WhatsappCloudService
   # FORK: delegate Meta Cloud voice API to MetaCloud::Adapter
+  # Calls API + the call_permission_request interactive message both require Graph
+  # API v17+; OSS phone_id_path is locked at v13.0 for legacy /messages compatibility.
+  # Use the configured global version (defaulting to v22.0) for call-flow endpoints.
+  WHATSAPP_CALLING_API_VERSION_FALLBACK = 'v22.0'.freeze
+
+  include Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings
+
   def pre_accept_call(call_id, sdp_answer)
     meta_cloud_voice_adapter.pre_accept_call(call_id, sdp_answer)
   end
@@ -36,21 +43,12 @@ module Enterprise::Whatsapp::Providers::WhatsappCloudService
     process_initiate_call_response(response)
   end
 
-  def update_calling_status(status)
-    response = HTTParty.post(
-      "#{calls_phone_id_path}/settings",
-      headers: api_headers,
-      body: { calling: { status: status } }.to_json
-    )
-    return true if response.success?
-
-    parsed = response.parsed_response.is_a?(Hash) ? response.parsed_response : {}
-    error = parsed['error'].is_a?(Hash) ? parsed['error'] : {}
-    Rails.logger.error "[WHATSAPP CALL] update_calling_status failed: status=#{response.code} body=#{response.body}"
-    raise meta_error_message(error, 'Failed to update calling status')
-  end
-
   private
+
+  # FORK: instantiate the adapter used by the four call action entry points.
+  def meta_cloud_voice_adapter
+    @meta_cloud_voice_adapter ||= Voice::Provider::MetaCloud::Adapter.new(whatsapp_channel)
+  end
 
   def calls_phone_id_path
     base = ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')

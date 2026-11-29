@@ -112,12 +112,12 @@ describe Whatsapp::CallService do
       expect(provider_service).not_to have_received(:reject_call)
     end
 
-    it 'raises CallFailed and leaves the call ringing when Meta rejects the request' do
+    it 'finalizes the local rejection when Meta rejects the request' do
       allow(provider_service).to receive(:reject_call).and_return(false)
 
       described_class.new(call: call, agent: agent).reject
 
-      expect(call.reload.status).to eq('failed')
+      expect(call.reload.status).to eq('rejected')
       expect(call.end_reason).to eq('agent_rejected')
     end
   end

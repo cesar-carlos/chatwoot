@@ -1,5 +1,5 @@
 class Whatsapp::CallService
-  pattr_initialize [:call!, :agent!, :sdp_answer]
+  pattr_initialize [:call!, :agent!, :sdp_answer, :agent_client]
 
   def accept
     raise Voice::CallErrors::CallFailed, 'sdp_answer is required' if sdp_answer.blank?
@@ -50,7 +50,7 @@ class Whatsapp::CallService
 
   private
 
-  def transition_to_in_progress!
+  def validate_accept_transition!
     # in_progress and terminal both make ringing? false; branch in order to surface the
     # distinct AlreadyAccepted / CallAlreadyEnded states (caller can hang up mid-ring).
     raise Voice::CallErrors::AlreadyAccepted, 'Call already accepted by another agent' if call.in_progress?
@@ -60,11 +60,10 @@ class Whatsapp::CallService
 
   def commit_accept!
     call.with_lock do
-      raise Voice::CallErrors::AlreadyAccepted, 'Call already accepted by another agent' if call.in_progress?
-      raise Voice::CallErrors::NotRinging, 'Call is not in ringing state' unless call.ringing?
+      validate_accept_transition!
 
       call.update!(status: 'in_progress', accepted_by_agent_id: agent.id, started_at: Time.current,
-                   meta: (call.meta || {}).merge('sdp_answer' => sdp_answer))
+                   meta: (call.meta || {}).merge({ 'sdp_answer' => sdp_answer, 'agent_client' => agent_client }.compact))
       Whatsapp::Calls::StaleCallTimeoutScheduler.new(call: call).schedule_in_progress_safety_net
       update_message_status('in_progress')
       claim_conversation_and_set_call_status

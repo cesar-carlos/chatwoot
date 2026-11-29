@@ -25,11 +25,12 @@ RSpec.describe ActionCableListener do
     expect(ActionCableBroadcastJob).to receive(:perform_later).with(
       a_collection_containing_exactly(
         allowed_agent.pubsub_token,
-        admin.pubsub_token,
-        conversation.contact_inbox.pubsub_token
+        admin.pubsub_token
       ),
       'message.created',
-      message.push_event_data.merge(account_id: account.id)
+      message.push_event_data.merge(account_id: account.id),
+      widget_members: [conversation.contact_inbox.pubsub_token],
+      widget_data: message.widget_push_event_data(message.push_event_data).merge(account_id: account.id)
     )
 
     listener.message_created(event)

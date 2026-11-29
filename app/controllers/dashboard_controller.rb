@@ -2,6 +2,7 @@ class DashboardController < ActionController::Base
   include SwitchLocale
   include PortalHomeData
 
+  # FORK: include white-label PWA metadata even when the stock manifest is hidden.
   GLOBAL_CONFIG_KEYS = %w[
     LOGO
     LOGO_DARK
@@ -13,7 +14,6 @@ class DashboardController < ActionController::Base
     BRAND_NAME
     PRIVACY_URL
     DISPLAY_MANIFEST
-    # FORK: white-label PWA metadata remains available when the stock manifest is hidden
     PWA_ICON_192_URL
     PWA_ICON_URL
     PWA_APPLE_TOUCH_ICON_URL
@@ -84,7 +84,7 @@ class DashboardController < ActionController::Base
       VAPID_PUBLIC_KEY: VapidService.public_key,
       ENABLE_ACCOUNT_SIGNUP: GlobalConfigService.load('ENABLE_ACCOUNT_SIGNUP', 'false'),
       FB_APP_ID: GlobalConfigService.load('FB_APP_ID', ''),
-      INSTAGRAM_APP_ID: GlobalConfigService.load('INSTAGRAM_APP_ID', ''),
+      INSTAGRAM_APP_ID: Instagram::LoginConfiguration.app_id,
       TIKTOK_APP_ID: GlobalConfigService.load('TIKTOK_APP_ID', ''),
       FACEBOOK_API_VERSION: GlobalConfigService.load('FACEBOOK_API_VERSION', 'v18.0'),
       WHATSAPP_APP_ID: GlobalConfigService.load('WHATSAPP_APP_ID', ''),

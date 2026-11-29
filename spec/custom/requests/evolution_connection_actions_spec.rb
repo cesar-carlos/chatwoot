@@ -35,7 +35,7 @@ RSpec.describe 'Evolution connection actions API', type: :request do
 
   describe 'GET evolution_connection' do
     it 'returns the connection payload for an administrator' do
-      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_connection"
+      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_connection", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
       expect(response.parsed_body['qrcode_base64']).to eq('data:image/png;base64,abc')
@@ -46,7 +46,7 @@ RSpec.describe 'Evolution connection actions API', type: :request do
       create(:inbox_member, inbox: inbox, user: agent)
       sign_in agent
 
-      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_connection"
+      get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_connection", headers: agent.create_new_auth_token
 
       expect(response).to have_http_status(:unauthorized)
     end
@@ -56,7 +56,7 @@ RSpec.describe 'Evolution connection actions API', type: :request do
     it 'reconnects and returns connection payload' do
       allow(connection_service).to receive(:reconnect!)
 
-      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_reconnect"
+      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_reconnect", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
       expect(connection_service).to have_received(:reconnect!)
@@ -68,7 +68,7 @@ RSpec.describe 'Evolution connection actions API', type: :request do
     it 'logs out and returns connection payload' do
       allow(connection_service).to receive(:logout!)
 
-      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_logout"
+      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_logout", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
       expect(connection_service).to have_received(:logout!)
@@ -79,7 +79,7 @@ RSpec.describe 'Evolution connection actions API', type: :request do
     it 'restarts and returns connection payload' do
       allow(connection_service).to receive(:restart!)
 
-      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_restart"
+      post "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/evolution_restart", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:success)
       expect(connection_service).to have_received(:restart!)

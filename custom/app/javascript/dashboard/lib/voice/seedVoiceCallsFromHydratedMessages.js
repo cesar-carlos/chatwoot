@@ -19,6 +19,7 @@ export function seedVoiceCallsFromHydratedMessages({
   inboxes = [],
   currentUserId,
   currentUserAvailability,
+  receivesCalls = currentUserAvailability === 'online',
 } = {}) {
   if (!inboxes.some(inbox => getVoiceCallProvider(inbox) != null)) return;
 
@@ -26,12 +27,12 @@ export function seedVoiceCallsFromHydratedMessages({
     const messages = conversation?.messages;
     if (!messages?.length) return;
 
-    const fingerprint = conversationFingerprint(conversation);
+    const fingerprint = `${currentUserId}:${receivesCalls}:${conversationFingerprint(conversation)}`;
     if (conversationFingerprints.get(conversation.id) === fingerprint) return;
     conversationFingerprints.set(conversation.id, fingerprint);
 
     messages.forEach(message => {
-      handleVoiceCallCreated(message, currentUserId, currentUserAvailability);
+      handleVoiceCallCreated(message, currentUserId, receivesCalls);
     });
   });
 }

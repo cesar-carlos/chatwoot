@@ -31,6 +31,15 @@ const SECONDS_PER_UNIT = {
 };
 
 const { t } = useI18n();
+const unitOptions = computed(() => {
+  const labels = {
+    [DURATION_UNITS.SECONDS]: t('DURATION_INPUT.SECONDS'),
+    [DURATION_UNITS.MINUTES]: t('DURATION_INPUT.MINUTES'),
+    [DURATION_UNITS.HOURS]: t('DURATION_INPUT.HOURS'),
+    [DURATION_UNITS.DAYS]: t('DURATION_INPUT.DAYS'),
+  };
+  return props.units.map(value => ({ value, label: labels[value] }));
+});
 const duration = defineModel('modelValue', { type: Number, default: null });
 const unit = defineModel('unit', {
   type: String,
@@ -39,6 +48,8 @@ const unit = defineModel('unit', {
     return Object.values(DURATION_UNITS).includes(value);
   },
 });
+
+let hasTypedValue = false;
 
 const secondsPer = unitName => SECONDS_PER_UNIT[unitName] || 0;
 
@@ -66,6 +77,7 @@ const transformedValue = computed({
     return toDisplay(duration.value);
   },
   set(newValue) {
+    hasTypedValue = true;
     if (newValue == null || newValue === '') {
       duration.value = null;
       return;
@@ -74,9 +86,11 @@ const transformedValue = computed({
   },
 });
 
+// Clamp only what the user typed, so a saved value outside the range survives focus and blur
 const normalizeDuration = () => {
-  if (duration.value == null) return;
+  if (!hasTypedValue || duration.value == null) return;
 
+  hasTypedValue = false;
   duration.value = Math.min(Math.max(duration.value, props.min), props.max);
 };
 
@@ -108,8 +122,12 @@ watch(unit, () => {
     :disabled="disabled"
     class="mb-0 text-sm disabled:outline-n-weak disabled:opacity-40"
   >
-    <option v-for="option in units" :key="option" :value="option">
-      {{ t(`DURATION_INPUT.${option.toUpperCase()}`) }}
+    <option
+      v-for="option in unitOptions"
+      :key="option.value"
+      :value="option.value"
+    >
+      {{ option.label }}
     </option>
   </select>
 </template>

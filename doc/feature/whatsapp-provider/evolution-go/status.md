@@ -6,6 +6,8 @@
 
 ## Correções e limites da revisão
 
+A integração também foi preservada na branch local `codex/sync-develop-4.20.2`. A atualização do Chatwoot e seus contratos compartilhados estão descritos no [registro de sincronização upstream](../../../maintenance/upstream-sync-2026-11.md); isso não altera o estado de publicação da correção Go F-034.
+
 | ID | Estado | Comportamento atual e dependências |
 |----|------------|-----------------------------------------|
 | EG-1 | Corrigido localmente | `Message` com `interactiveResponseMessage` agora extrai texto/ID de Native Flow, incluindo o wrapper oneof do Go, e preserva o contexto de resposta. Parâmetros JSON inválidos usam o texto visível quando disponível. `ButtonClick` permanece ignorado; o evento `Message` é a fonte da resposta. |

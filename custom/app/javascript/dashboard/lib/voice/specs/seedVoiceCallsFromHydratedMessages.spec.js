@@ -73,7 +73,7 @@ describe('seedVoiceCallsFromHydratedMessages', () => {
     expect(handleVoiceCallCreated).toHaveBeenCalledWith(
       ringingMessage,
       7,
-      'online'
+      true
     );
   });
 

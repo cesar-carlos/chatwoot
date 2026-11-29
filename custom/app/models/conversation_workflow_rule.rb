@@ -4,7 +4,7 @@ class ConversationWorkflowRule < ApplicationRecord
   has_many :conversation_workflow_rule_executions, dependent: :delete_all
   has_many :conversation_workflow_rule_skips, dependent: :delete_all
 
-  enum trigger_type: {
+  enum :trigger_type, {
     conversation_inactivity: 0,
     agent_no_reply: 1,
     first_response_overdue: 2,

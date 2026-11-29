@@ -160,14 +160,14 @@ RSpec.describe Custom::Whatsapp::Webhooks::EvolutionNormalizer do
       expect(normalize(envelope)).to be_nil
     end
 
-    it 'normalizes unsupported message types as placeholder text' do
+    it 'leaves reactions to the dedicated reaction handler' do
       envelope = load_fixture('messages_upsert_text')
       envelope['data']['message'] = { 'reactionMessage' => { 'text' => '👍' } }
       envelope['data']['messageType'] = 'reactionMessage'
 
       result = normalize(envelope)
 
-      expect(result.dig(:messages, 0, :text, :body)).to eq('[Reaction message]')
+      expect(result).to be_nil
     end
 
     it 'normalizes buttonsResponseMessage as text with selected label' do

@@ -50,7 +50,7 @@ RSpec.describe Captain::Assistant::AgentRunnerService do
       run_result
     end
 
-    described_class.new(assistant: assistant, source: 'playground')
+    described_class.new(assistant: assistant, run_options: described_class::RunOptions.new(source: 'playground'))
                    .generate_response(message_history: [{ role: 'user', content: 'hi' }])
 
     expect(Custom::Llm::AccountCredential.thread_context).to be_nil
@@ -58,7 +58,7 @@ RSpec.describe Captain::Assistant::AgentRunnerService do
 
   it 'raises when no OpenAI key is configured' do
     expect do
-      described_class.new(assistant: assistant, source: 'playground')
+      described_class.new(assistant: assistant, run_options: described_class::RunOptions.new(source: 'playground'))
                      .generate_response(message_history: [{ role: 'user', content: 'hi' }])
     end.to raise_error(StandardError, I18n.t('captain.api_key_missing'))
   end

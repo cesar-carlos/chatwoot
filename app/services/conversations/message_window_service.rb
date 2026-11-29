@@ -68,3 +68,6 @@ class Conversations::MessageWindowService
     @last_incoming_message ||= @conversation.messages.where(account_id: @conversation.account_id).incoming&.last
   end
 end
+
+# FORK: apply gateway messaging windows and voice-only channel restrictions.
+Conversations::MessageWindowService.prepend_mod_with('Conversations::MessageWindowService')

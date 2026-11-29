@@ -137,7 +137,7 @@ RSpec.describe Message, type: :model do
       )
     end
 
-    it 'reopens a resolved conversation as open on inbound voice call' do
+    it 'reopens a resolved conversation as pending on inbound voice call' do
       conversation = create(
         :conversation,
         account: account,
@@ -149,7 +149,7 @@ RSpec.describe Message, type: :model do
 
       create_voice_call_message(conversation, direction: :incoming)
 
-      expect(conversation.reload).to be_open
+      expect(conversation.reload).to be_pending
     end
 
     it 'reopens a resolved conversation as open on outbound voice call' do
@@ -167,7 +167,7 @@ RSpec.describe Message, type: :model do
       expect(conversation.reload).to be_open
     end
 
-    it 'creates an open conversation for the first inbound voice call' do
+    it 'creates a pending conversation for the first inbound voice call' do
       event = Voice::Dto::WebhookCallEvent.new(
         provider: :wavoip,
         external_call_id: 'wavoip_pending_cycle',
@@ -187,7 +187,7 @@ RSpec.describe Message, type: :model do
 
       call = Wavoip::Calls::ConversationLinker.link_inbound!(inbox: inbox, event: event)
 
-      expect(call.conversation).to be_open
+      expect(call.conversation).to be_pending
     end
 
     it 'reuses the latest resolved conversation even when lock_to_single is disabled' do
@@ -222,7 +222,7 @@ RSpec.describe Message, type: :model do
 
       aggregate_failures do
         expect(call.conversation_id).to eq(conversation.id)
-        expect(call.conversation).to be_open
+        expect(call.conversation).to be_pending
         expect(Conversation.where(contact_inbox: contact_inbox).count).to eq(1)
       end
     end

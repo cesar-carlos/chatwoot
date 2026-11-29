@@ -15,7 +15,7 @@ RSpec.describe 'Wavoip Conversation Messages API', type: :request do
   end
 
   describe 'POST /api/v1/accounts/:account_id/conversations/:conversation_id/messages' do
-    it 'returns 403 for outgoing public text on voice-only inbox' do
+    it 'returns 422 for outgoing public text on voice-only inbox' do
       post api_v1_account_conversation_messages_url(
         account_id: account.id,
         conversation_id: conversation.display_id
@@ -24,7 +24,7 @@ RSpec.describe 'Wavoip Conversation Messages API', type: :request do
            headers: agent.create_new_auth_token,
            as: :json
 
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body['message']).to eq(I18n.t('errors.wavoip.voice_only_inbox'))
       expect(conversation.messages.chat.count).to eq(0)
     end
@@ -60,12 +60,12 @@ RSpec.describe 'Wavoip Conversation Messages API', type: :request do
       message
     end
 
-    it 'returns 403 when retrying a public message' do
+    it 'returns 422 when retrying a public message' do
       post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/messages/#{failed_message.id}/retry",
            headers: agent.create_new_auth_token,
            as: :json
 
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body['message']).to eq(I18n.t('errors.wavoip.voice_only_inbox'))
     end
   end

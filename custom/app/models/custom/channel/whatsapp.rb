@@ -168,6 +168,9 @@ module Custom::Channel::Whatsapp
     update_column(:provider_config, config) # rubocop:disable Rails/SkipsModelValidations
   end
 
+  # The asynchronous provider settings job records its result through these methods.
+  public :clear_settings_sync_error!, :record_settings_sync_error!
+
   def teardown_gateway_instance
     gateway_connection_service.teardown!
   rescue StandardError => e

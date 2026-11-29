@@ -31,7 +31,8 @@ Rails.application.configure do
   config.action_mailer.smtp_settings = smtp_settings
 
   # Use sendmail if using postfix for email
-  config.action_mailer.delivery_method = :sendmail if ENV['SMTP_ADDRESS'].blank?
+  # FORK: keep simulated test delivery even when SMTP is intentionally unconfigured.
+  config.action_mailer.delivery_method = :sendmail if ENV['SMTP_ADDRESS'].blank? && !Rails.env.test?
 
   # You can use letter opener for your local development by setting the environment variable
   config.action_mailer.delivery_method = :letter_opener if Rails.env.development? && ENV['LETTER_OPENER']

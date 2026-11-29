@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createI18n } from 'vue-i18n';
-import en from 'dashboard/i18n/locale/en';
-import pt_BR from 'dashboard/i18n/locale/pt_BR';
+import dashboardMessages from 'dashboard/i18n';
 
-const messages = { en, pt_BR };
+const messages = { en: dashboardMessages.en, pt_BR: dashboardMessages.pt_BR };
 const i18n = createI18n({
   legacy: false,
   locale: 'pt_BR',

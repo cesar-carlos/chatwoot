@@ -38,4 +38,17 @@ describe 'Custom MessagesController#retry', type: :request do
     expect(message.content_attributes['in_reply_to']).to eq(parent.id)
     expect(message.content_attributes['in_reply_to_external_id']).to eq(parent.source_id)
   end
+
+  it 'does not enqueue the same message again after the first retry claims it' do
+    message
+    clear_enqueued_jobs
+
+    expect do
+      2.times do
+        post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/messages/#{message.id}/retry",
+             headers: agent.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:success)
+      end
+    end.to have_enqueued_job(SendReplyJob).with(message.id).exactly(:once)
+  end
 end

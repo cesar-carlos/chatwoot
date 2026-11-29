@@ -2,20 +2,27 @@ import { computed, readonly, ref, watch, onUnmounted, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import VoiceAPI from 'dashboard/api/channel/voice/voiceAPIClient';
+import WhatsappCallsAPI from 'dashboard/api/channel/whatsapp/whatsappCallsAPI';
 import TwilioVoiceClient from 'dashboard/api/channel/voice/twilioVoiceClient';
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useAlert } from 'dashboard/composables';
 import {
   useWhatsappCallSession,
   sendWhatsappTerminateBeacon,
+  setWhatsappCallOnHold,
+  isLocalWhatsappCall,
 } from 'dashboard/composables/useWhatsappCallSession';
-import { markLocalCall, clearLocalCall } from 'dashboard/helper/voice';
 import {
   isCallDismissed,
   markCallDismissed,
 } from 'dashboard/helper/voiceCallDismissed';
 
 export { isCallDismissed, markCallDismissed };
+import {
+  markLocalCall,
+  clearLocalCall,
+  isLocalCall,
+} from 'dashboard/helper/voice';
 import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import { isBrowserVoiceProvider } from 'customDashboard/lib/voice/browserVoiceProviders';
 // FORK: Wavoip voice session registry (factory wired in Phase 2)
@@ -274,7 +281,8 @@ const buildCallActions = ({
       useAlert(alertMessage);
       if (!isWhatsappVoiceCall(call)) clearLocalCall(callSid);
       // 409 = the call already ended before accept landed (e.g. caller hung up mid-ring).
-      if (error?.response?.status === 409) {
+      // 401 = the agent lost access to the conversation while the call rang for them.
+      if ([401, 409].includes(error?.response?.status)) {
         TwilioVoiceClient.endClientCall();
         markCallDismissed(callSid);
         callsStore.dismissCall(callSid);
@@ -339,19 +347,66 @@ const buildCallActions = ({
     }
   };
 
+  // An inbound call is dismissed on the server first, which closes this agent's other
+  // tabs while the call keeps ringing everyone else; a failed request keeps the card for a retry
+  const dismissRing = call =>
+    isWhatsappVoiceCall(call)
+      ? WhatsappCallsAPI.dismiss(call.callId)
+      : VoiceAPI.dismissRing({
+          inboxId: call.inboxId,
+          conversationId: call.conversationId,
+          callSid: call.callSid,
+        });
+
   const dismissCall = async callSid => {
     const call = findCall(callSid);
-    silenceCallRingtone(callSid, call);
-    // FORK: dismiss inbound Wavoip rings via SDK reject
+    // FORK: Wavoip dismiss uses its browser SDK, not Meta/Twilio.
     if (shouldRejectWavoipInboundOnDismiss(call)) {
+      silenceCallRingtone(callSid, call);
       await rejectIncomingCall(callSid);
       return;
+    }
+    if (call?.callDirection === VOICE_CALL_DIRECTION.INBOUND) {
+      try {
+        await dismissRing(call);
+      } catch (error) {
+        // 401: the agent lost access to the conversation, so the card goes anyway
+        if (error?.response?.status !== 401) {
+          useAlert(t('CONVERSATION.VOICE_CALL.DISMISS_FAILED'));
+          return;
+        }
+      }
+      // Joined while the request was on its way: the call stays with this tab
+      if (isLocalCall(callSid) || isLocalWhatsappCall(call.callId)) return;
     }
     markCallDismissed(callSid);
     callsStore.dismissCall(callSid);
   };
 
-  return { endCall, joinCall, rejectIncomingCall, dismissCall };
+  // Mute holds the caller: they hear hold music while the agent still hears them
+  const holdCall = async ({ conversationId, inboxId, callSid, hold }) => {
+    try {
+      if (isWhatsappVoiceCall(findCall(callSid))) {
+        await setWhatsappCallOnHold(hold);
+      } else {
+        await VoiceAPI.setHold({ inboxId, conversationId, callSid, hold });
+      }
+      // The mic now belongs to whichever call is active, so a late reply for an ended call leaves it alone
+      if (callsStore.activeCall?.callSid !== callSid) return;
+      if (!isWhatsappVoiceCall(callsStore.activeCall)) {
+        TwilioVoiceClient.setMuted(hold);
+      }
+      callsStore.setCallOnHold(callSid, hold);
+    } catch (error) {
+      // Keep the shown state: the request sets the hold rather than toggling it, so a retry is safe
+      useAlert(
+        error?.response?.data?.error ||
+          t('CONVERSATION.VOICE_WIDGET.HOLD_FAILED')
+      );
+    }
+  };
+
+  return { endCall, joinCall, rejectIncomingCall, dismissCall, holdCall };
 };
 
 const buildReactiveSurface = callsStore => {
@@ -396,6 +451,7 @@ export function useCallSession() {
       conversations: store.getters.getAllConversations || [],
       inboxes: store.getters['inboxes/getInboxes'] || [],
       currentUserId: store.getters.getCurrentUserID,
+      receivesCalls: store.getters.getCurrentUserReceivesCalls,
       currentUserAvailability: store.getters.getCurrentUserAvailability,
     });
   };

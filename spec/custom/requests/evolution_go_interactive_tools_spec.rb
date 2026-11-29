@@ -107,7 +107,7 @@ RSpec.describe 'Evolution Go interactive tools', type: :request do
   end
 
   it 'does not activate the tools for another provider' do
-    channel.update!(provider: 'whatsapp_cloud')
+    channel.update!(provider: 'whatsapp_cloud', provider_config: channel.provider_config.merge('app_secret' => 'simulated-meta-secret'))
     post "#{base}/evolution_go_media", params: { file: file }, headers: agent.create_new_auth_token
     expect(response).to have_http_status(:unprocessable_entity)
   end

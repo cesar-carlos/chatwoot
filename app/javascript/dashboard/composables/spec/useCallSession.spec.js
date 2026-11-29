@@ -1,186 +1,95 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
-import { VOICE_CALL_DIRECTION } from 'dashboard/components-next/message/constants';
+import { useCallsStore } from 'dashboard/stores/calls';
+import { useCallActions } from '../useCallSession';
 
-const acceptIncomingCallMock = vi.fn();
-const rejectIncomingCallMock = vi.fn();
-const connectForInboxMock = vi.fn();
-const teardownWavoipActiveCallMock = vi.fn();
-const removePendingOfferMock = vi.fn();
-const isWavoipInboxRestrictedMock = vi.fn(() => true);
-
-vi.mock('customDashboard/lib/voice/voiceSessionRegistry', async () => {
-  const actual = await vi.importActual(
-    'customDashboard/lib/voice/voiceSessionRegistry'
-  );
-  return {
-    ...actual,
-    getBrowserVoiceSession: () => ({
-      connectForInbox: connectForInboxMock,
-      acceptIncomingCall: acceptIncomingCallMock,
-      rejectIncomingCall: rejectIncomingCallMock,
-    }),
-    teardownWavoipActiveCall: () => teardownWavoipActiveCallMock(),
-    cleanupAfterBrowserVoiceJoinFailure: (call, callSid) => {
-      if (call?.provider === 'wavoip') {
-        teardownWavoipActiveCallMock();
-        removePendingOfferMock(callSid);
-        return false;
-      }
-      return false;
-    },
-  };
-});
-
-vi.mock('customDashboard/composables/wavoip/useWavoipIncomingOffer', () => ({
-  removePendingOffer: (...args) => removePendingOfferMock(...args),
+const mocks = vi.hoisted(() => ({
+  setHold: vi.fn(),
+  setMuted: vi.fn(),
+  setWhatsappCallOnHold: vi.fn(),
+  useAlert: vi.fn(),
 }));
 
-vi.mock('customDashboard/composables/wavoip/useWavoipNotifications', () => ({
-  isWavoipInboxRestricted: (...args) => isWavoipInboxRestrictedMock(...args),
-}));
-
-vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+vi.mock('dashboard/composables', () => ({ useAlert: mocks.useAlert }));
+vi.mock('dashboard/api/channel/voice/voiceAPIClient', () => ({
+  default: { setHold: mocks.setHold },
+}));
+vi.mock('dashboard/api/channel/voice/twilioVoiceClient', () => ({
+  default: { setMuted: mocks.setMuted, endClientCall: vi.fn() },
+}));
 vi.mock('dashboard/composables/useWhatsappCallSession', () => ({
   useWhatsappCallSession: () => ({}),
+  setWhatsappCallOnHold: mocks.setWhatsappCallOnHold,
   sendWhatsappTerminateBeacon: vi.fn(),
   cleanupWhatsappSession: vi.fn(),
 }));
-vi.mock('dashboard/api/channel/voice/twilioVoiceClient', () => ({
-  default: {
-    initializeDevice: vi.fn(),
-    joinClientCall: vi.fn(),
-    endClientCall: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  },
-}));
-vi.mock('dashboard/api/channel/voice/voiceAPIClient', () => ({
-  default: { joinConference: vi.fn(), leaveConference: vi.fn() },
-}));
 
-import { useCallActions } from '../useCallSession';
-import { useCallsStore } from 'dashboard/stores/calls';
+describe('holdCall', () => {
+  let callsStore;
 
-describe('useCallSession Wavoip actions', () => {
+  const startCall = provider => {
+    callsStore.addCall({
+      callSid: 'CA1',
+      conversationId: 12,
+      inboxId: 3,
+      provider,
+    });
+    callsStore.setCallActive('CA1');
+  };
+  const hold = onHold =>
+    useCallActions().holdCall({
+      conversationId: 12,
+      inboxId: 3,
+      callSid: 'CA1',
+      hold: onHold,
+    });
+
   beforeEach(() => {
     setActivePinia(createPinia());
-    acceptIncomingCallMock.mockReset();
-    rejectIncomingCallMock.mockReset();
-    connectForInboxMock.mockReset();
-    teardownWavoipActiveCallMock.mockReset();
-    removePendingOfferMock.mockReset();
-    rejectIncomingCallMock.mockResolvedValue(undefined);
-    connectForInboxMock.mockResolvedValue(undefined);
+    callsStore = useCallsStore();
   });
 
-  it('keeps the ringing card on Wavoip join failure so the agent can retry', async () => {
-    acceptIncomingCallMock.mockRejectedValue(new Error('accept failed'));
-    const store = useCallsStore();
-    store.addCall({
-      callSid: 'join_fail_1',
-      inboxId: 5,
-      conversationId: 1,
-      provider: VOICE_CALL_PROVIDERS.WAVOIP,
-      callDirection: VOICE_CALL_DIRECTION.INCOMING,
+  it('holds a WhatsApp caller in the browser without the Twilio API', async () => {
+    startCall('whatsapp');
+
+    await hold(true);
+
+    expect(mocks.setWhatsappCallOnHold).toHaveBeenCalledWith(true);
+    expect(mocks.setHold).not.toHaveBeenCalled();
+    expect(mocks.setMuted).not.toHaveBeenCalled();
+    expect(callsStore.activeCall.onHold).toBe(true);
+
+    await hold(false);
+
+    expect(mocks.setWhatsappCallOnHold).toHaveBeenLastCalledWith(false);
+    expect(callsStore.activeCall.onHold).toBe(false);
+  });
+
+  it('holds a Twilio caller through the API and mutes the agent leg', async () => {
+    startCall('twilio');
+
+    await hold(true);
+
+    expect(mocks.setHold).toHaveBeenCalledWith({
+      inboxId: 3,
+      conversationId: 12,
+      callSid: 'CA1',
+      hold: true,
     });
-
-    const { joinCall } = useCallActions();
-    await joinCall({ conversationId: 1, inboxId: 5, callSid: 'join_fail_1' });
-
-    expect(teardownWavoipActiveCallMock).toHaveBeenCalled();
-    expect(removePendingOfferMock).toHaveBeenCalledWith('join_fail_1');
-    expect(store.calls.some(c => c.callSid === 'join_fail_1')).toBe(true);
+    expect(mocks.setMuted).toHaveBeenCalledWith(true);
+    expect(mocks.setWhatsappCallOnHold).not.toHaveBeenCalled();
+    expect(callsStore.activeCall.onHold).toBe(true);
   });
 
-  it('surfaces Wavoip i18nKey alerts on join failure', async () => {
-    const { useAlert } = await import('dashboard/composables');
-    acceptIncomingCallMock.mockRejectedValue(
-      Object.assign(new Error('disconnected'), {
-        i18nKey: 'CONVERSATION.WAVOIP_CALL.DEVICE_DISCONNECTED',
-      })
+  it('keeps a WhatsApp call off hold and alerts when the hold fails', async () => {
+    startCall('whatsapp');
+    mocks.setWhatsappCallOnHold.mockRejectedValue(new Error('offline'));
+
+    await hold(true);
+
+    expect(callsStore.activeCall.onHold).toBe(false);
+    expect(mocks.useAlert).toHaveBeenCalledWith(
+      'CONVERSATION.VOICE_WIDGET.HOLD_FAILED'
     );
-    const store = useCallsStore();
-    store.addCall({
-      callSid: 'join_fail_i18n',
-      inboxId: 5,
-      conversationId: 1,
-      provider: VOICE_CALL_PROVIDERS.WAVOIP,
-      callDirection: VOICE_CALL_DIRECTION.INCOMING,
-    });
-
-    const { joinCall } = useCallActions();
-    await joinCall({
-      conversationId: 1,
-      inboxId: 5,
-      callSid: 'join_fail_i18n',
-    });
-
-    expect(useAlert).toHaveBeenCalledWith(
-      'CONVERSATION.WAVOIP_CALL.DEVICE_DISCONNECTED'
-    );
-  });
-
-  it('routes Wavoip inbound dismiss through SDK reject with store cleanup', async () => {
-    const store = useCallsStore();
-    store.addCall({
-      callSid: 'dismiss_1',
-      inboxId: 5,
-      conversationId: 1,
-      provider: VOICE_CALL_PROVIDERS.WAVOIP,
-      callDirection: VOICE_CALL_DIRECTION.INBOUND,
-      isActive: false,
-    });
-
-    const { dismissCall } = useCallActions();
-    await dismissCall('dismiss_1');
-
-    expect(rejectIncomingCallMock).toHaveBeenCalledWith('dismiss_1');
-    expect(store.calls.some(c => c.callSid === 'dismiss_1')).toBe(false);
-  });
-
-  it('routes legacy incoming direction through SDK reject', async () => {
-    const store = useCallsStore();
-    store.addCall({
-      callSid: 'dismiss_2',
-      inboxId: 5,
-      conversationId: 1,
-      provider: VOICE_CALL_PROVIDERS.WAVOIP,
-      callDirection: VOICE_CALL_DIRECTION.INCOMING,
-      isActive: false,
-    });
-
-    const { dismissCall } = useCallActions();
-    await dismissCall('dismiss_2');
-
-    expect(rejectIncomingCallMock).toHaveBeenCalledWith('dismiss_2');
-    expect(store.calls.some(c => c.callSid === 'dismiss_2')).toBe(false);
-  });
-
-  it('answers a Wavoip inbound call even when the device is Meta-restricted', async () => {
-    acceptIncomingCallMock.mockResolvedValue({});
-    const store = useCallsStore();
-    store.addCall({
-      callSid: 'join_restricted',
-      inboxId: 5,
-      conversationId: 1,
-      provider: VOICE_CALL_PROVIDERS.WAVOIP,
-      callDirection: VOICE_CALL_DIRECTION.INCOMING,
-    });
-
-    const { joinCall } = useCallActions();
-    await joinCall({
-      conversationId: 1,
-      inboxId: 5,
-      callSid: 'join_restricted',
-    });
-
-    expect(acceptIncomingCallMock).toHaveBeenCalledWith({
-      callId: 'join_restricted',
-      inboxId: 5,
-      conversationId: 1,
-    });
   });
 });

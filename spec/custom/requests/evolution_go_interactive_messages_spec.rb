@@ -54,7 +54,7 @@ RSpec.describe 'Evolution Go interactive messages', type: :request do
   end
 
   it 'does not activate interactive delivery for another provider' do
-    channel.update!(provider: 'whatsapp_cloud')
+    channel.update!(provider: 'whatsapp_cloud', provider_config: channel.provider_config.merge('app_secret' => 'simulated-meta-secret'))
     send_message
     expect(response).to have_http_status(:unprocessable_entity)
   end

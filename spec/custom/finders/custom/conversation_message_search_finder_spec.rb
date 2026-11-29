@@ -310,7 +310,7 @@ RSpec.describe Custom::ConversationMessageSearchFinder do
       deleted_message
       activity_message
       allow(ChatwootApp).to receive(:advanced_search_allowed?).and_return(true)
-      account.enable_features('advanced_search')
+      account.enable_features!('advanced_search')
     end
 
     it 'reports opensearch search engine' do
@@ -344,10 +344,13 @@ RSpec.describe Custom::ConversationMessageSearchFinder do
       stale_prefix = [deleted_message, activity_message]
       search_hits = stale_prefix + searchable
 
-      allow(Message).to receive(:search) do |*_args, **kwargs|
-        offset = kwargs[:offset] || 0
-        limit = kwargs[:limit] || 16
-        search_hits.slice(offset, limit) || []
+      # Searchkick attaches this method only when OpenSearch is configured at boot.
+      without_partial_double_verification do
+        allow(Message).to receive(:search) do |*_args, **kwargs|
+          offset = kwargs[:offset] || 0
+          limit = kwargs[:limit] || 16
+          search_hits.slice(offset, limit) || []
+        end
       end
 
       results = opensearch_finder.perform

@@ -39,16 +39,13 @@ module Custom::Api::V1::Accounts::Conversations::MessagesController
     render_could_not_create_error(e.message)
   end
 
-  # FORK: preserve in_reply_to / channel attrs on retry (upstream wipes content_attributes)
+  # Keep fork authorization while upstream atomically claims failed messages and preserves metadata.
   def retry
     assert_voice_only_public_retry_allowed!
     return if message.blank?
 
     authorize_reply! unless message.private? # FORK: custom role reply assigned only
-    Messages::StatusUpdateService.new(message, 'sent').perform
-    attrs = (message.content_attributes || {}).with_indifferent_access.except(:external_error)
-    message.update!(content_attributes: attrs)
-    ::SendReplyJob.perform_later(message.id)
+    super
   rescue Pundit::NotAuthorizedError
     raise # FORK: custom role reply assigned only — let handle_with_exception render 401
   rescue CustomExceptions::Wavoip::VoiceOnlyInbox => e

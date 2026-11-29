@@ -106,6 +106,10 @@ class InboxPolicy < ApplicationPolicy
   def regenerate_wavoip_webhook_key?
     @account_user.administrator?
   end
+
+  def set_whatsapp_callback_permission?
+    @account_user.administrator?
+  end
 end
 
 InboxPolicy.prepend_mod_with('InboxPolicy')

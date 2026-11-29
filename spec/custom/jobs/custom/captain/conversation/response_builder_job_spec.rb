@@ -7,19 +7,19 @@ RSpec.describe Captain::Conversation::ResponseBuilderJob do
   let(:inbox) { create(:inbox, account: account) }
   let(:assistant) { create(:captain_assistant, account: account) }
   let(:conversation) { create(:conversation, account: account, inbox: inbox, status: :pending) }
+  let(:runner) do
+    instance_double(Captain::Assistant::AgentRunnerService,
+                    generate_response: { 'response' => 'Hello from assistant', 'reasoning' => nil },
+                    last_run_result: nil, handoff_completed?: false, response_discarded?: false)
+  end
 
   before do
     allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     create(:captain_inbox, captain_assistant: assistant, inbox: inbox)
-    account.enable_features('captain_integration')
-    account.disable_features('captain_integration_v2')
-
-    allow_any_instance_of(described_class).to receive(:classify_v1_response_action) # rubocop:disable RSpec/AnyInstance
-    allow_any_instance_of(described_class).to receive(:repair_v1_false_promise_response) # rubocop:disable RSpec/AnyInstance
+    account.enable_features!('captain_integration')
+    allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
+    allow(Captain::Assistant::AgentRunnerService).to receive(:new).and_return(runner)
     allow_any_instance_of(described_class).to receive(:capture_assistant_session) # rubocop:disable RSpec/AnyInstance
-    allow_any_instance_of(Captain::Llm::AssistantChatService).to receive(:generate_response).and_return( # rubocop:disable RSpec/AnyInstance
-      { 'response' => 'Hello from assistant', 'reasoning' => nil }
-    )
   end
 
   it 'does not increment usage when the account OpenAI hook is present' do

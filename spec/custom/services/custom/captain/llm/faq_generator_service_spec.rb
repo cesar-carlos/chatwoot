@@ -23,14 +23,16 @@ RSpec.describe Captain::Llm::FaqGeneratorService do
     end
     allow(mock_context).to receive(:chat).and_return(mock_chat)
     allow(mock_chat).to receive(:with_temperature).and_return(mock_chat)
-    allow(mock_chat).to receive(:with_params).and_return(mock_chat)
+    allow(mock_chat).to receive(:with_provider_options).and_return(mock_chat)
+    allow(mock_chat).to receive(:with_thinking).and_return(mock_chat)
+    allow(mock_chat).to receive(:add_message).and_return(mock_chat)
     allow(mock_chat).to receive(:with_instructions).and_return(mock_chat)
     allow(mock_chat).to receive(:ask).and_return(mock_response)
   end
 
   it 'uses the account OpenAI context for FAQ generation' do
     create(:integrations_hook, :openai, account: account, settings: { 'api_key' => 'hook-key' })
-    expect(mock_context).to receive(:chat).with(model: kind_of(String)).and_return(mock_chat)
+    expect(mock_context).to receive(:chat).with(hash_including(model: kind_of(String))).and_return(mock_chat)
     expect(RubyLLM).not_to receive(:chat)
 
     faqs = described_class.new(document: document).generate
