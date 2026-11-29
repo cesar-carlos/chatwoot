@@ -6,32 +6,32 @@ class ServiceSessionReportsAPI extends ApiClient {
     super('service_session_reports', { accountScoped: true, apiVersion: 'v2' });
   }
 
-  summary(params = {}) {
-    return this.fetchData('summary', params);
+  summary(params = {}, options = {}) {
+    return this.fetchData('summary', params, options);
   }
 
-  open(params = {}) {
-    return this.fetchData('open', params);
+  open(params = {}, options = {}) {
+    return this.fetchData('open', params, options);
   }
 
-  closed(params = {}) {
-    return this.fetchData('closed', params);
+  closed(params = {}, options = {}) {
+    return this.fetchData('closed', params, options);
   }
 
-  byAgent(params = {}) {
-    return this.fetchData('by_agent', params);
+  byAgent(params = {}, options = {}) {
+    return this.fetchData('by_agent', params, options);
   }
 
-  byInbox(params = {}) {
-    return this.fetchData('by_inbox', params);
+  byInbox(params = {}, options = {}) {
+    return this.fetchData('by_inbox', params, options);
   }
 
-  byTeam(params = {}) {
-    return this.fetchData('by_team', params);
+  byTeam(params = {}, options = {}) {
+    return this.fetchData('by_team', params, options);
   }
 
-  byLabel(params = {}) {
-    return this.fetchData('by_label', params);
+  byLabel(params = {}, options = {}) {
+    return this.fetchData('by_label', params, options);
   }
 
   fetchData(
@@ -46,9 +46,11 @@ class ServiceSessionReportsAPI extends ApiClient {
       labelIds,
       page,
       perPage,
-    } = {}
+    } = {},
+    { signal } = {}
   ) {
     return axios.get(`${this.url}/${path}`, {
+      signal,
       params: {
         since,
         until,

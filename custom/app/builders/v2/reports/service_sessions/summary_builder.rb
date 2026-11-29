@@ -3,14 +3,13 @@ class V2::Reports::ServiceSessions::SummaryBuilder < V2::Reports::ServiceSession
     open_count = open_sessions_scope.count
     closed_scope = closed_sessions_scope
     closed_count = closed_scope.count
-    first_response_events = first_response_scope
+    first_response_events = qualified_first_response_scope
     aging_stats = open_sessions_aging_stats
 
     {
       open_sessions_count: open_count,
       closed_sessions_count: closed_count,
-      # Snapshot (open) + period (closed); not a single comparable total.
-      total_sessions: open_count + closed_count,
+      total_sessions: closed_count,
       **duration_metrics(closed_scope, first_response_events),
       **advanced_metrics(closed_count, closed_scope, first_response_events, aging_stats)
     }
@@ -39,7 +38,7 @@ class V2::Reports::ServiceSessions::SummaryBuilder < V2::Reports::ServiceSession
   def reopen_rate(closed_count)
     return 0.0 if closed_count.zero?
 
-    reopen_events_scope.count.to_f / closed_count
+    qualified_reopened_count.to_f / closed_count
   end
 
   def aging_bucket_payload(aging_stats)

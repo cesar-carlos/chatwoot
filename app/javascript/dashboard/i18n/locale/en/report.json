@@ -847,7 +847,7 @@
   },
   "SERVICE_SESSION_REPORTS": {
     "HEADER": "Service Sessions",
-    "DESCRIPTION": "Track each support cycle from open/reopen to resolution as an individual service session. Cycle metrics depend on inbox lock-to-single-conversation settings and reporting events.",
+    "DESCRIPTION": "Completed service requires at least 5 public messages from human agents in the same cycle. Internal notes, automated messages and failed sends do not count. Open sessions remain visible as operational backlog.",
     "LOADING": "Loading service session reports...",
     "ERRORS": {
       "FETCH_FAILED": "Failed to fetch service session reports"
@@ -855,7 +855,8 @@
     "DOWNLOAD": "Download CSV",
     "COMMON": {
       "NOT_AVAILABLE": "N/A",
-      "UNASSIGNED_TEAM": "Unassigned"
+      "UNASSIGNED_TEAM": "Unassigned",
+      "UNASSIGNED_AGENT": "Unassigned agent"
     },
     "STATUS": {
       "OPEN": "Open",
@@ -875,12 +876,12 @@
     },
     "METRICS": {
       "OPEN_SESSIONS": "Open Sessions",
-      "CLOSED_SESSIONS": "Closed Sessions",
-      "TOTAL_SESSIONS": "Total Sessions",
-      "TOTAL_SESSIONS_HINT": "Open snapshot plus closed sessions in the selected period. Not a single comparable total.",
+      "CLOSED_SESSIONS": "Qualified closed sessions",
+      "TOTAL_SESSIONS": "Completed services",
+      "TOTAL_SESSIONS_HINT": "Closed cycles with at least 5 valid human support messages. Open sessions are not included.",
       "AVG_SESSION_DURATION": "Avg. Session Duration",
       "AVG_FIRST_RESPONSE_TIME": "Avg. First Response Time",
-      "REOPEN_RATE": "Reopen Rate",
+      "REOPEN_RATE": "Reopened share of completed services",
       "P95_FIRST_RESPONSE_TIME": "P95 First Response Time",
       "P95_SESSION_RESOLUTION_TIME": "P95 Session Resolution Time",
       "OPEN_SESSIONS_AVG_AGE": "Open Sessions Avg. Age",
@@ -899,7 +900,7 @@
       "SESSION_DURATION": "Session Duration",
       "RESOLVED_AT": "Resolved At",
       "OPEN_SESSIONS": "Open Sessions",
-      "CLOSED_SESSIONS": "Closed Sessions",
+      "CLOSED_SESSIONS": "Qualified closed sessions",
       "AVG_SESSION_DURATION": "Avg. Session Duration"
     }
   },

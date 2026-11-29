@@ -6,7 +6,7 @@ class V2::Reports::ServiceSessions::OpenSessionsBuilder < V2::Reports::ServiceSe
     ordered_scope = base_scope
                     .select("conversations.*, (#{cycle_started_sql}) AS cycle_started_at_sql")
                     .includes(:contact, :assignee, :inbox, :team)
-                    .order(Arel.sql("#{cycle_started_sql} DESC"))
+                    .order(Arel.sql("#{cycle_started_sql} DESC"), id: :desc)
     sessions = paginate_scope(ordered_scope)
 
     {

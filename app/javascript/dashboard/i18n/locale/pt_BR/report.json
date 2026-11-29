@@ -805,7 +805,7 @@
   },
   "SERVICE_SESSION_REPORTS": {
     "HEADER": "Relatórios de Atendimentos",
-    "DESCRIPTION": "Acompanhe cada ciclo de atendimento, da abertura/reabertura até a resolução, como uma sessão individual. As métricas por ciclo dependem da configuração lock-to-single-conversation da caixa e dos eventos de relatório.",
+    "DESCRIPTION": "Um atendimento realizado exige pelo menos 5 mensagens públicas de atendentes humanos no mesmo ciclo encerrado. Notas internas, mensagens automáticas e envios com falha não contam. Sessões abertas continuam visíveis na fila operacional.",
     "LOADING": "Carregando relatórios de atendimentos...",
     "ERRORS": {
       "FETCH_FAILED": "Falha ao carregar relatórios de atendimentos"
@@ -813,7 +813,8 @@
     "DOWNLOAD": "Baixar CSV",
     "COMMON": {
       "NOT_AVAILABLE": "N/D",
-      "UNASSIGNED_TEAM": "Sem time"
+      "UNASSIGNED_TEAM": "Sem time",
+      "UNASSIGNED_AGENT": "Sem agente"
     },
     "STATUS": {
       "OPEN": "Aberto",
@@ -833,12 +834,12 @@
     },
     "METRICS": {
       "OPEN_SESSIONS": "Atendimentos Abertos",
-      "CLOSED_SESSIONS": "Atendimentos Concluídos",
-      "TOTAL_SESSIONS": "Total de Atendimentos",
-      "TOTAL_SESSIONS_HINT": "Snapshot de abertos mais atendimentos concluídos no período selecionado. Não é um total estritamente comparável.",
+      "CLOSED_SESSIONS": "Sessões encerradas qualificadas",
+      "TOTAL_SESSIONS": "Atendimentos realizados",
+      "TOTAL_SESSIONS_HINT": "Ciclos encerrados com pelo menos 5 mensagens válidas do suporte humano. Sessões abertas não entram neste total.",
       "AVG_SESSION_DURATION": "Duração Média",
       "AVG_FIRST_RESPONSE_TIME": "Tempo Médio de Primeira Resposta",
-      "REOPEN_RATE": "Taxa de Reabertura",
+      "REOPEN_RATE": "Proporção de atendimentos reabertos",
       "P95_FIRST_RESPONSE_TIME": "P95 de Primeira Resposta",
       "P95_SESSION_RESOLUTION_TIME": "P95 de Resolução da Sessão",
       "OPEN_SESSIONS_AVG_AGE": "Idade Média das Sessões Abertas",
@@ -857,7 +858,7 @@
       "SESSION_DURATION": "Duração da Sessão",
       "RESOLVED_AT": "Resolvido em",
       "OPEN_SESSIONS": "Atendimentos Abertos",
-      "CLOSED_SESSIONS": "Atendimentos Concluídos",
+      "CLOSED_SESSIONS": "Sessões encerradas qualificadas",
       "AVG_SESSION_DURATION": "Duração Média"
     }
   },
