@@ -23,9 +23,11 @@ Allow users to choose, per channel/inbox, between:
 - **Default for new inboxes:** `lock_to_single_conversation = true` (fork migration `20260618120000`)
 - No global account-level setting in this phase
 - Keep backward compatibility: existing inboxes unchanged until manually toggled or ops SQL applied (see **Existing Inbox Backfill Policy**)
-- **Report behavior is conditional on the toggle:**
-  - Toggle OFF → zero change in reports (existing behavior preserved)
+- **Stored cycle metrics are conditional on the toggle:**
+  - Toggle OFF → existing duration/event behavior preserved
   - Toggle ON → per-cycle metrics (resolution time, first response, CSAT adapt to reopen cycles)
+
+The separate [Service Session Reports qualification rule](../service-session-reports/implementation-plan.md) requires a closed cycle with at least five valid public human-agent messages to count as completed service, with either toggle value. It preserves open/pending backlog visibility and does not change native reports, stored events or CSAT. The qualification implementation is in local commit `e9f977eaa`, pending main integration/publication; see that document for its status and validation evidence.
 
 ## Current State (Technical Summary)
 
