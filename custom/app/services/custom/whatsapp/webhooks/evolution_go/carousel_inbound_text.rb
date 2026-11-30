@@ -21,7 +21,7 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::CarouselInboundText
     interactive = inbound_field_dig.dig_field(message, 'interactiveMessage')
     return unless interactive.is_a?(Hash)
 
-    inbound_field_dig.dig_field(interactive.with_indifferent_access, 'carouselMessage')
+    interactive_content_field(interactive.with_indifferent_access, 'carouselMessage')
   end
 
   def carousel_intro(message)
@@ -60,9 +60,6 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::CarouselInboundText
     labels = inbound_button_labels(inbound_field_dig.dig_field(card, 'buttons'))
     return labels if labels.present?
 
-    native = inbound_field_dig.dig_field(card, 'nativeFlowMessage')
-    return [] unless native.is_a?(Hash)
-
-    inbound_button_labels(inbound_field_dig.dig_field(native.with_indifferent_access, 'buttons'))
+    dig_native_flow_button_labels(card)
   end
 end
