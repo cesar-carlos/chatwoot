@@ -1,5 +1,7 @@
 import contextlib
 import importlib.util
+import hashlib
+import hmac
 import pathlib
 import tempfile
 import threading
@@ -57,6 +59,31 @@ class BufferTest(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as error:
                 self.enqueue(port)
             self.assertEqual(error.exception.code, 503)
+
+    def test_unknown_route_and_wrong_token_are_not_acknowledged(self):
+        rules = {'/webhooks/evolution_go/test': {'kind': 'token', 'token': 'test'}}
+        with server(buffer.handler_for(self.path, rules)) as port:
+            self.assertEqual(self.enqueue(port), 202)
+            for path, status in [('/webhooks/evolution_go/test?token=wrong', 401),
+                                 ('/webhooks/evolution_go/unknown?token=test', 404)]:
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    self.enqueue(port, path)
+                self.assertEqual(error.exception.code, status)
+        with buffer.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM events').fetchone()[0], 1)
+
+    def test_meta_signature_is_verified_before_storage(self):
+        rules = {'/webhooks/whatsapp/test': {'kind': 'meta', 'secret': 'secret'}}
+        body = b'{"entry":[]}'
+        signature = 'sha256=' + hmac.new(b'secret', body, hashlib.sha256).hexdigest()
+        with server(buffer.handler_for(self.path, rules)) as port:
+            req = urllib.request.Request(f'http://127.0.0.1:{port}/webhooks/whatsapp/test',
+                                         data=body, headers={'X-Hub-Signature-256': signature})
+            self.assertEqual(urllib.request.urlopen(req).status, 202)
+            req.data = b'{"entry":[1]}'
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(req)
+            self.assertEqual(error.exception.code, 401)
 
     def test_failed_delivery_retains_event_then_success_marks_it_once(self):
         with server(buffer.handler_for(self.path)) as port:

@@ -8,12 +8,15 @@ the application remains responsible for authentication and deduplication.
 
 import argparse
 import contextlib
+import hashlib
+import hmac
 import json
 import os
 import sqlite3
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PREFIXES = ('/webhooks/evolution_go/', '/webhooks/whatsapp/', '/webhooks/wavoip/')
@@ -37,7 +40,7 @@ def connect(path):
         db.close()
 
 
-def handler_for(path):
+def handler_for(path, allowlist=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
             pass  # Paths contain authentication tokens.
@@ -74,6 +77,33 @@ def handler_for(path):
             body = self.rfile.read(size)
             if len(body) != size:
                 return self.respond(400)
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeError):
+                return self.respond(400)
+            if allowlist is not None:
+                route = urllib.parse.urlsplit(self.path)
+                rule = allowlist.get(urllib.parse.unquote(route.path))
+                if rule is None:
+                    return self.respond(404)
+                if rule['kind'] == 'token':
+                    query = urllib.parse.parse_qs(route.query)
+                    token = query.get('token', [''])[-1].strip()
+                    if not token and isinstance(payload, dict):
+                        token = str(payload.get('token', '')).strip()
+                    bearer = self.headers.get('Authorization', '')
+                    if not token and bearer.lower().startswith('bearer '):
+                        token = bearer[7:].strip()
+                    if not hmac.compare_digest(token.encode(), rule['token'].encode()):
+                        return self.respond(401)
+                elif rule['kind'] == 'meta' and rule.get('secret'):
+                    expected = 'sha256=' + hmac.new(rule['secret'].encode(), body, hashlib.sha256).hexdigest()
+                    if not hmac.compare_digest(self.headers.get('X-Hub-Signature-256', '').encode(), expected.encode()):
+                        return self.respond(401)
+                elif rule['kind'] == 'meta' and not rule.get('allow_unsigned', False):
+                    return self.respond(401)
+                elif rule['kind'] == 'wavoip' and size > 65536:
+                    return self.respond(413)
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_HEADERS}
             try:
                 with connect(path) as db:
@@ -121,11 +151,18 @@ def main():
     parser.add_argument('action', choices=['serve', 'replay', 'stats'])
     parser.add_argument('--database', required=True)
     parser.add_argument('--port', type=int, default=3101)
+    parser.add_argument('--allowlist', help='Private JSON route/authentication rules; required to serve')
     args = parser.parse_args()
     if args.action == 'serve':
+        if not args.allowlist:
+            parser.error('--allowlist is required for serve')
+        with open(args.allowlist) as source:
+            allowlist = json.load(source)
+        if not allowlist:
+            parser.error('allowlist must not be empty')
         with connect(args.database):
             pass
-        HTTPServer(('127.0.0.1', args.port), handler_for(args.database)).serve_forever()
+        HTTPServer(('127.0.0.1', args.port), handler_for(args.database, allowlist)).serve_forever()
     elif args.action == 'replay':
         raise SystemExit(0 if replay(args.database, args.port) else 1)
     else:

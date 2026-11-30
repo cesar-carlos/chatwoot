@@ -32,6 +32,9 @@ sendo preparada com [`docker-compose.fork-migration.yaml`](../../../docker-compo
   em loopback e confirma os POSTs dos providers atendidos somente após commit
   SQLite durável. Tokens, headers e payloads ficam em arquivo privado; nunca
   registrar paths com tokens. APIs comuns recebem 503 durante a janela.
+  O modo `serve` exige `--allowlist` com rotas e autenticação extraídas dos
+  canais ativos. Rejeita instâncias desconhecidas e tokens/assinaturas inválidos;
+  o modo Cloud legado sem app secret só pode ser preservado explicitamente.
 - Reentrega é **pelo menos uma vez**: em falha entre o aceite do Chatwoot e o
   registro local da entrega, o evento pode repetir. A autenticação e deduplicação
   continuam no Chatwoot. Replays com resposta não-2xx ficam pendentes e interrompem
