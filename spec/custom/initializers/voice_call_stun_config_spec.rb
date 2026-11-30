@@ -1,7 +1,7 @@
 require 'rails_helper'
 require 'rake'
 
-RSpec.describe 'Voice call STUN configuration initializer' do
+RSpec.describe InstallationConfig, 'voice call STUN initializer' do
   let(:initializer) { Rails.root.join('custom/config/initializers/voice_call_stun_config.rb') }
 
   before do
@@ -24,6 +24,13 @@ RSpec.describe 'Voice call STUN configuration initializer' do
     config = InstallationConfig.find_by!(name: 'VOICE_CALL_STUN_URLS')
     expect(config.value).to eq('stun:stun.l.google.com:19302')
     expect(config.locked).to be(false)
+  end
+
+  it 'initializes normally when only the Rake namespace has been loaded' do
+    stub_const('Rake', Module.new)
+    expect(InstallationConfig).to receive(:find_or_create_by!).with(name: 'VOICE_CALL_STUN_URLS').and_call_original
+
+    load initializer
   end
 
   it 'preserves existing custom STUN settings' do
