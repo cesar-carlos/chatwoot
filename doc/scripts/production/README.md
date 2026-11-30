@@ -123,6 +123,22 @@ Nunca publicar a chave, os dumps, as configurações ou o buffer no Git.
   `deploy-b213933677`. Não houve limpeza global de imagens ou volumes Docker.
   Os backups atuais, o release nativo e os bancos nativos foram preservados.
 
+Após essa validação, o administrador autorizou uma segunda limpeza: remoção
+da cópia extra `/root/chatwoot-container-migration/backups/storage`, das imagens
+Docker sem uso e dos quatro volumes sem vínculo com qualquer container.
+Foram consideradas também referências de containers parados e dependências
+de imagens; não foi usado `--force`. Os 20 containers mantiveram seus IDs,
+imagens, estados e horários de início, sem reinicialização.
+
+O pacote final de 411.251.232 bytes, a chave, os manifests, os dumps e os anexos
+ativos em `/root/chatwoot/storage` foram preservados. **A cópia completa de
+anexos do ponto de corte agora depende do arquivo externo
+`storage-base.tar.gz.enc`**, combinado com o pacote final mantido no VPS.
+Antes da exclusão, foram conferidos o checksum e a leitura do pacote final,
+a presença da cópia externa verificada e a consistência entre o inventário
+base, as 1.615 exclusões e o inventário final. A auditoria dessa limpeza fica
+em `/root/chatwoot-container-migration/authorized-cleanup-results.json`.
+
 Verificação operacional (sem exibir arquivos de ambiente):
 
 ```bash
@@ -133,10 +149,15 @@ curl --fail --silent --show-error https://chat.se7esistemassinop.com.br/api
 
 ### Recuperação e rollback
 
-O conjunto de recuperação fica em `/root/chatwoot-container-migration/backups`:
-dump PostgreSQL final, snapshot Redis DB 0, cópia final de storage, configuração
-privada anterior, inventários antes/depois, pacote criptografado e registros
-dos webhooks. O código exato da imagem também foi arquivado no computador
+Parte do conjunto de recuperação fica em `/root/chatwoot-container-migration/backups`:
+dump PostgreSQL final, snapshot Redis DB 0, configuração privada anterior,
+inventários antes/depois, pacote criptografado e registros dos webhooks.
+A cópia base dos anexos e a chave também estão no computador administrativo,
+no diretório informado acima. Para reconstruir os anexos do ponto de corte,
+descriptografar essa base em um diretório isolado, aplicar o delta e as exclusões
+de `storage-deleted.json` somente nessa árvore restaurada e conferir
+`storage-final-inventory.json`. O pacote final do VPS sozinho não contém todos
+os anexos. O código exato da imagem também foi arquivado no computador
 administrativo como `source-af8b40cb4.tar.gz`.
 
 Para inspecionar o pacote, extrair em um diretório novo e privado; não extrair
