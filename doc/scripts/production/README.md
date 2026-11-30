@@ -1,13 +1,14 @@
-# Chatwoot Native Production Setup - Ubuntu 24.04
+# Chatwoot Production — Fork e Ubuntu 24.04
 
-Scripts para configurar e manter Chatwoot em produção sem Docker.
+Operação do fork em containers e referência dos scripts de instalação nativa.
 
 ## Migração do fork para containers
 
-O host `hostinger_prod` usa releases em `/root/chatwoot/.codex/releases`, RVM e
-PM2. Os scripts nativos abaixo presumem outra topologia e não devem ser
-executados diretamente nesse host. A migração autorizada em 29/nov/2026 está
-sendo preparada com [`docker-compose.fork-migration.yaml`](../../../docker-compose.fork-migration.yaml).
+O host `hostinger_prod` foi migrado em 29/nov/2026 (America/Cuiaba) de releases
+em `/root/chatwoot/.codex/releases`, RVM e PM2 para
+[`docker-compose.fork-migration.yaml`](../../../docker-compose.fork-migration.yaml).
+Os scripts nativos abaixo presumem outra topologia e não devem ser executados
+diretamente nesse host.
 
 - Construir a imagem do fork a partir de um `git archive` do SHA revisado,
   nunca a partir do diretório de produção com `.env`, storage e backups.
@@ -51,6 +52,122 @@ sendo preparada com [`docker-compose.fork-migration.yaml`](../../../docker-compo
 
 Os scripts operacionais não fazem deploy automático. Testes do buffer:
 `python3 -B doc/scripts/production/test_webhook_buffer.py`.
+
+### Imagem e ensaio de 29/nov/2026
+
+- Base do fork: `origin/main` em `cc67d6c8cf4b0aa8d9162570c4a78b306f01fa4d`,
+  Chatwoot **4.20.2**. A imagem acrescenta as correções de preparação para
+  containers da branch `codex/production-containers` até `af8b40cb4`:
+  isolamento do contexto, revisão do build de assets e dependência FFmpeg.
+- Imagem local: `chatwoot-fork:af8b40cb4`, ID
+  `sha256:d9ae95283994d7500ca4123821f55a47970d3e5258f9bbb392347233be26fde8`.
+  O arquivo `/app/.git_sha` registra o commit completo. A imagem não contém
+  `.env` nem o diretório `local` do host.
+- O restore de ensaio preservou o locale `C.UTF-8` da origem e aplicou as
+  **23 migrações** pendentes. As contagens das 12 tabelas verificadas, incluindo
+  998.445 mensagens, e os fingerprints de providers, Wavoip, branding e flags
+  de contas permaneceram iguais, descontando a nova flag upstream `data_import`.
+- `zeitwerk:check`, carregamento das classes Evolution Go, conversão de áudio
+  sintético, API de saúde, login e 17 assets de frontend/branding passaram.
+  O ensaio usou uma rede Docker interna, sem worker ou acesso aos providers.
+- A regressão do initializer STUN tem cinco exemplos RSpec aprovados e lint
+  aprovado. O buffer de webhooks tem seis testes simulados aprovados.
+- A regra de relatórios com cinco interações está em
+  `codex/service-session-qualification`; ela não fazia parte dessa base da
+  `main` e não deve ser apresentada como incluída nesta imagem.
+
+Os arquivos privados da operação ficam em `/root/chatwoot-container-migration`,
+e o Compose de execução em `/root/chatwoot-containers/compose.yaml`. O backup
+inicial de anexos, criptografado, fica no computador administrativo em
+`D:\Developer\Node\chatwoot\local\production-backups\2026-11-29-containers`.
+O arquivo `storage-base.tar.gz.enc` foi lido integralmente e contém 168.611
+arquivos, com 39.140.264.432 bytes de anexos. **Por decisão do administrador,
+o pacote final `final-recovery.tar.gz.enc` fica somente no VPS**, em
+`/root/chatwoot-container-migration/backups`. Ele tem 411.251.232 bytes e foi
+descriptografado e validado no próprio servidor. A cópia local de anexos não
+é um backup completo do estado final: a recuperação também precisa do pacote
+final, dos registros de validação e da chave privada `backup.key`.
+
+Os arquivos `.enc` usam OpenSSL AES-256-CBC com PBKDF2 e 200.000 iterações.
+Conservar os checksums SHA-256 e os registros de validação junto aos arquivos.
+Nunca publicar a chave, os dumps, as configurações ou o buffer no Git.
+
+### Estado após o corte
+
+- Rails e Sidekiq executam a imagem acima. PostgreSQL e Redis têm volumes
+  dedicados e acesso publicado somente em loopback. Os quatro serviços usam
+  `restart: unless-stopped`; Nginx permanece no host.
+- O snapshot final registrou 13 contas, 74 usuários, 22.375 contatos,
+  13.583 conversas, 998.445 mensagens e 38 caixas de entrada. O restore e as
+  migrações preservaram as contagens e os fingerprints conferidos.
+- A árvore final de anexos tem 166.996 arquivos e 38.543.298.778 bytes.
+  A comparação com a cópia inicial registrou zero arquivos novos/alterados
+  e 1.615 caminhos já ausentes na origem, registrados em `storage-deleted.json`.
+  A sincronização alterou apenas a cópia de backup; não removeu anexos da origem.
+- O estado final foi capturado com os writers nativos parados. O marcador
+  dessa parada é `2026-11-30T01:24:00Z`; o tráfego foi restabelecido em
+  `2026-11-30T01:35:31Z`. O Nginx entrou em manutenção pouco antes da parada.
+- Dois webhooks recebidos durante a manutenção foram reentregues com sucesso,
+  sem pendências. O serviço `chatwoot-migration-buffer` está desabilitado;
+  `webhook-buffer-final.sqlite3` conserva o registro privado das entregas.
+- `chatwoot-web` e `chatwoot-worker` foram retirados do PM2, e seu estado foi
+  salvo. As outras duas aplicações geridas pelo PM2 permaneceram inalteradas.
+  O container Evolution Go não foi atualizado nem reiniciado pela migração.
+- A API pública responde 4.20.2, com banco e filas saudáveis. Na verificação
+  pós-corte, Rails e Sidekiq não tinham reinícios ou logs ERROR/FATAL. A fila
+  de falhas históricas continuou com 7.727 registros, já existentes na origem;
+  não houve reenvio em massa desses jobs.
+- Foram removidos o banco `chatwoot_rehearsal`, sua rede temporária, seus
+  dumps/snapshots descartáveis, o contexto de build, dois containers de build
+  falhos, quatro imagens intermediárias identificadas e o backup antigo
+  `deploy-b213933677`. Não houve limpeza global de imagens ou volumes Docker.
+  Os backups atuais, o release nativo e os bancos nativos foram preservados.
+
+Verificação operacional (sem exibir arquivos de ambiente):
+
+```bash
+cd /root/chatwoot-containers
+docker compose ps
+curl --fail --silent --show-error https://chat.se7esistemassinop.com.br/api
+```
+
+### Recuperação e rollback
+
+O conjunto de recuperação fica em `/root/chatwoot-container-migration/backups`:
+dump PostgreSQL final, snapshot Redis DB 0, cópia final de storage, configuração
+privada anterior, inventários antes/depois, pacote criptografado e registros
+dos webhooks. O código exato da imagem também foi arquivado no computador
+administrativo como `source-af8b40cb4.tar.gz`.
+
+Para inspecionar o pacote, extrair em um diretório novo e privado; não extrair
+sobre a aplicação em execução:
+
+```bash
+set -o pipefail
+mkdir -m 700 /root/chatwoot-restore-review
+cd /root/chatwoot-container-migration/backups
+sha256sum -c final-recovery.sha256
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+  -pass file:backup.key -in final-recovery.tar.gz.enc \
+  | tar -xz -C /root/chatwoot-restore-review
+```
+
+O rollback exige nova manutenção e parada de Rails/Sidekiq nos containers
+antes de qualquer troca de banco ou inicialização do release nativo. Não usar
+`db:rollback` como estratégia: há migrações de dados sem reversão completa.
+Preservar primeiro um novo snapshot da instalação em containers.
+
+O release anterior é `/root/chatwoot/.codex/releases/b213933677`; as definições
+para recriar somente seus dois processos estão em
+`backups/config-before/pm2-restore.json`. A instalação anterior usa PostgreSQL
+5432 e Redis 6379 DB 0; o Redis nativo também atende outra aplicação no DB 1.
+Nunca restaurar ou esvaziar o Redis nativo inteiro, nem executar `down -v`.
+
+**Após a liberação do tráfego, o banco nativo ficou desatualizado.** Reativá-lo
+diretamente perderia novas escritas e poderia repetir envios. Antes de voltar
+ao release anterior, reconciliar dados, filas e efeitos externos ocorridos
+após o corte e validar o restore isoladamente. O histórico do buffer auxilia
+essa análise, mas não substitui o backup das novas escritas da aplicação.
 
 ## Arquitetura
 
