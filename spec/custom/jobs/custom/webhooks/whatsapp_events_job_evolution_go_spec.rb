@@ -42,6 +42,22 @@ RSpec.describe Custom::Webhooks::WhatsappEventsJobEvolutionGo do
     end.to change(Message, :count).by(1)
   end
 
+  it 'persists a Go native button message once when its webhook is redelivered' do
+    payload = {
+      event: 'MESSAGE', evolution_go_instance_name: 'test-go-instance', channel_id: channel.id,
+      data: { Info: { ID: 'native-inbound', Chat: '5511999999999@s.whatsapp.net',
+                      IsFromMe: false, Timestamp: Time.current.to_i }, Message: {
+                        interactiveMessage: { body: { text: 'Choose' }, InteractiveMessage: { NativeFlowMessage: {
+                          buttons: [{ name: 'quick_reply', buttonParamsJSON: { display_text: 'Sales', id: 'sales' }.to_json }]
+                        } } }
+                      } }
+    }
+
+    expect { Webhooks::WhatsappEventsJob.perform_now(payload) }.to change(Message, :count).by(1)
+    expect(inbox.messages.find_by!(source_id: 'native-inbound').content).to eq("Choose\n\n[Sales]")
+    expect { Webhooks::WhatsappEventsJob.perform_now(payload) }.not_to change(Message, :count)
+  end
+
   it 'dispatches READ_RECEIPT events as statuses' do
     payload = JSON.parse(Rails.root.join('spec/fixtures/evolution_go/read_receipt.json').read)
     payload['event'] = 'READ_RECEIPT'

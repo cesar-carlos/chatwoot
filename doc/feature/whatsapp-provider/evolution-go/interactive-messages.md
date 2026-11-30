@@ -182,3 +182,13 @@ A documentação do Go registra homologação móvel de uma lista com uma opçã
 um carrossel com dois cards na release `0.7.3-cesar.3`; outras combinações,
 Android/iOS/Web e botões URL/call/copy precisam de homologação própria.
 Os testes do Chatwoot usam HTTP simulado e não enviam mensagens reais. A consulta de resultados é coberta pelo contrato local `docs/swagger.json` e pelos modelos/handler de `pkg/poll` do Go; o funcionamento com uma instância real ainda requer homologação.
+
+
+### Revisão do recebimento — 2026-11-30
+
+- Corrigida a leitura dos wrappers protobuf oneof do Go para Native Flow e carrosséis, incluindo os botões dos cards. Os rótulos usam `display_text` dos parâmetros do botão, em vez do nome técnico (`quick_reply`, por exemplo).
+- Respostas legadas reconhecem `Response.SelectedDisplayText`, `selectedButtonID`, `selectedRowID` e `selectedID`, preservando os formatos anteriores.
+- Mensagens interativas, listas, botões, templates e enquetes preservam `contextInfo` com referência à mensagem citada.
+- Parâmetros de botões com JSON inválido ou que não represente um objeto não interrompem o recebimento; o texto disponível continua sendo apresentado.
+- O recebimento continua como texto legível, sem recriar os controles clicáveis ou anexos dos cards. Respostas continuam chegando pelo evento `Message`; `ButtonClick` isolado não é consumido.
+- Validação: 113 exemplos RSpec aprovados, incluindo 13 novos cenários de normalização e um de persistência/reentrega. Oito cenários reproduziram falhas antes da correção. Payloads simulados do Go cobrem wrappers view-once, IDs, contexto, JSON não-objeto e processamento de enquetes; RuboCop e `git diff --check` aprovados. Nenhuma chamada ao WhatsApp real ou alteração em produção.

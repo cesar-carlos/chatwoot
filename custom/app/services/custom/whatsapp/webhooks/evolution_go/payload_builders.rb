@@ -43,6 +43,13 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::PayloadBuilders
     listResponseMessage
     interactiveResponseMessage
     richResponseMessage
+    interactiveMessage
+    listMessage
+    buttonsMessage
+    templateMessage
+    pollCreationMessage
+    pollCreationMessageV2
+    pollCreationMessageV3
   ].freeze
 
   # Drops decrypted inline base64 before a payload is stored in Redis.
@@ -176,27 +183,27 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::PayloadBuilders
   end
 
   def interactive_reply_body(message)
-    message = (message || {}).with_indifferent_access
     native = Custom::Whatsapp::EvolutionGo::NativeFlowReply.body(message)
     return native if native.present?
 
     button = message['buttonsResponseMessage']
     if button.present?
       button = button.with_indifferent_access
-      return button['selectedDisplayText'].presence || button['selectedButtonId'].presence
+      return button['selectedDisplayText'].presence || button.dig('Response', 'SelectedDisplayText').presence ||
+             button['selectedButtonID'].presence || button['selectedButtonId'].presence
     end
 
     template = message['templateButtonReplyMessage']
     if template.present?
       template = template.with_indifferent_access
-      return template['selectedDisplayText'].presence || template['selectedId'].presence
+      return template['selectedDisplayText'].presence || template['selectedID'].presence || template['selectedId'].presence
     end
 
     list = message['listResponseMessage']
     return if list.blank?
 
     list = list.with_indifferent_access
-    list.dig('singleSelectReply', 'selectedRowId').presence ||
+    list.dig('singleSelectReply', 'selectedRowID').presence || list.dig('singleSelectReply', 'selectedRowId').presence ||
       list['title'].presence ||
       list['description'].presence
   end
@@ -243,29 +250,37 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::PayloadBuilders
 
   def dig_native_flow_button_labels(interactive)
     dig = Custom::Whatsapp::EvolutionGo::FieldDig
-    native_flow = dig.dig_field(interactive, 'nativeFlowMessage')
+    native_flow = interactive_content_field(interactive, 'nativeFlowMessage')
     return [] unless native_flow.is_a?(Hash)
 
     buttons = dig.dig_field(native_flow.with_indifferent_access, 'buttons')
     Array.wrap(buttons).filter_map { |button| native_flow_button_label(button) }.uniq
   end
 
+  # encoding/json preserves the protobuf oneof wrapper; protojson flattens it.
+  def interactive_content_field(interactive, key)
+    dig = Custom::Whatsapp::EvolutionGo::FieldDig
+    direct = dig.dig_field(interactive, key)
+    return direct if direct.is_a?(Hash)
+
+    wrapper = dig.dig_field(interactive, 'interactiveMessage')
+    dig.dig_field(wrapper, key) if wrapper.is_a?(Hash)
+  end
+
   def native_flow_button_label(button)
-    return if button.blank?
+    return unless button.is_a?(Hash)
 
     button = button.with_indifferent_access
     dig = Custom::Whatsapp::EvolutionGo::FieldDig
     params_json = dig.dig_field(button, 'buttonParamsJSON').presence ||
                   dig.dig_field(button, 'buttonParamsJson').presence
     if params_json.present?
-      parsed = JSON.parse(params_json)
+      parsed = Custom::Whatsapp::EvolutionGo::NativeFlowReply.parse_params(params_json)
       label = parsed['display_text'].presence || parsed['displayText'].presence
       return label if label.present?
     end
 
     dig.dig_field(button, 'displayText').presence || dig.dig_field(button, 'name').presence
-  rescue JSON::ParserError
-    dig.dig_field(button, 'name').presence
   end
 
   def add_reply_context!(message_hash, data)
