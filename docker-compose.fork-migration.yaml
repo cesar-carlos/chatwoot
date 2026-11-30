@@ -58,6 +58,8 @@ services:
 
   postgres:
     image: ${CHATWOOT_POSTGRES_IMAGE:?Set the pinned pgvector PostgreSQL 16 image}
+    environment:
+      POSTGRES_INITDB_ARGS: '--locale=C.UTF-8'
     env_file:
       - path: ${CHATWOOT_RUNTIME_ROOT:-/root/chatwoot-containers}/postgres.env
         format: raw
