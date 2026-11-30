@@ -29,7 +29,8 @@ bundle install && pnpm install
 
 ## Lint
 
-- JS/Vue: `pnpm eslint` or `pnpm eslint path/to/changed-file.js`
+- JS/Vue, changed files: `pnpm exec eslint path/to/changed-file.js`
+- JS/Vue, full configured app scope: `pnpm run eslint`. Appending a filename to this script does not remove its existing app-wide glob.
 - Ruby: `bundle exec rubocop path/to/changed-file.rb` (use `-a` only when auto-correction is intended)
 
 ## Test
@@ -41,8 +42,10 @@ bundle install && pnpm install
 ## Worktree (Codex)
 
 - Fetch `origin`, then create one git worktree + branch per task from `origin/main`; do not assume local `main` is current
-- Local setup under `.codex/` with `Procfile.worktree`
-- `.codex/environments/environment.toml` generates per-worktree DB name, Rails port, Vite port, and Redis DB index to avoid collisions
+- On Windows, run the Rails/Linux shell commands in WSL 2; Docker may provide local PostgreSQL and Redis services.
+- `.codex/environments/environment.toml` is not supplied by this repository. If local setup automation exists, inspect it before relying on it; otherwise configure the worktree explicitly.
+- Give each worktree separate development/test databases, Rails/Vite ports, and Redis namespaces or instances. Confirm the effective database, Redis, storage and external-service settings before starting servers, workers, seeds or migrations; use local development/test resources.
+- A local `Procfile.worktree` is optional and Git-ignored; create it only when needed for the configured ports and processes. Do not copy production credentials into development.
 - Separate Overmind socket/title per worktree
 
 ## Git hooks
