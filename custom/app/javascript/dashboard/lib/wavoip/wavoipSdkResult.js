@@ -28,7 +28,7 @@ const SIMULTANEOUS_LIMIT_PATTERN =
 
 const deviceFailureReasons = err => {
   const devices = err?.devices || [];
-  return devices.map(d => d.reason || d.token || '').filter(Boolean);
+  return devices.map(d => d.reason || '').filter(Boolean);
 };
 
 const isSimultaneousLimitError = err => {
@@ -66,6 +66,10 @@ export function formatWavoipPeerRejectError(reason, t) {
     typeof reason === 'string'
       ? reason
       : reason?.message || reason?.code || reason?.reason || '';
+
+  if (['NOT_PRIMARY_CALL_APP', 'INTEGRATION_FORBIDDEN'].includes(message)) {
+    return t(`CONVERSATION.WAVOIP_CALL.${message}`);
+  }
 
   if (PEER_REJECT_PERMISSION_PATTERN.test(String(message))) {
     return t('CONVERSATION.WAVOIP_CALL.OUTBOUND_PERMISSION_DENIED');

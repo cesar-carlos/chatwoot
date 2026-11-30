@@ -4,6 +4,7 @@ import { VOICE_CALL_PROVIDERS } from 'dashboard/helper/inbox';
 import { VOICE_CALL_DIRECTION } from 'dashboard/components-next/message/constants';
 
 const acceptIncomingCallMock = vi.fn();
+const endActiveCallMock = vi.fn();
 const rejectIncomingCallMock = vi.fn();
 const connectForInboxMock = vi.fn();
 const teardownWavoipActiveCallMock = vi.fn();
@@ -18,6 +19,7 @@ vi.mock('customDashboard/lib/voice/voiceSessionRegistry', async () => {
     ...actual,
     getBrowserVoiceSession: () => ({
       connectForInbox: connectForInboxMock,
+      endActiveCall: endActiveCallMock,
       acceptIncomingCall: acceptIncomingCallMock,
       rejectIncomingCall: rejectIncomingCallMock,
     }),
@@ -68,6 +70,7 @@ describe('useCallSession Wavoip actions', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     acceptIncomingCallMock.mockReset();
+    endActiveCallMock.mockReset();
     rejectIncomingCallMock.mockReset();
     connectForInboxMock.mockReset();
     teardownWavoipActiveCallMock.mockReset();
@@ -182,5 +185,39 @@ describe('useCallSession Wavoip actions', () => {
       inboxId: 5,
       conversationId: 1,
     });
+  });
+  it('keeps an outbound card when SDK cancellation is unconfirmed', async () => {
+    endActiveCallMock.mockResolvedValue(false);
+    const store = useCallsStore();
+    store.addCall({
+      callSid: 'cancel_retry',
+      inboxId: 5,
+      conversationId: 1,
+      provider: VOICE_CALL_PROVIDERS.WAVOIP,
+      callDirection: VOICE_CALL_DIRECTION.OUTBOUND,
+    });
+    await useCallActions().rejectIncomingCall('cancel_retry');
+    expect(endActiveCallMock).toHaveBeenCalledWith('cancel_retry');
+    expect(store.calls.some(call => call.callSid === 'cancel_retry')).toBe(
+      true
+    );
+  });
+
+  it('retains an inbound card when rejection fails', async () => {
+    rejectIncomingCallMock.mockRejectedValue(new Error('offline'));
+    const store = useCallsStore();
+    store.addCall({
+      callSid: 'reject_retry',
+      inboxId: 5,
+      conversationId: 1,
+      provider: VOICE_CALL_PROVIDERS.WAVOIP,
+      callDirection: VOICE_CALL_DIRECTION.INCOMING,
+    });
+    await expect(
+      useCallActions().rejectIncomingCall('reject_retry')
+    ).rejects.toThrow('offline');
+    expect(store.calls.some(call => call.callSid === 'reject_retry')).toBe(
+      true
+    );
   });
 });

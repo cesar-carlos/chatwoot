@@ -32,7 +32,8 @@ class Webhooks::WavoipController < ActionController::API
   end
 
   def webhook_payload
-    raw = params.to_unsafe_hash.except('controller', 'action', 'webhook_key')
+    # Read the body separately: Rails route params replace the provider's action.
+    raw = request.request_parameters
     filter_whitelisted(raw)
   end
 

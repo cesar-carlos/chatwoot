@@ -326,6 +326,9 @@
       "DISMISS_FAILED": "Não foi possível dispensar a chamada. Ela pode continuar tocando nas outras abas."
     },
     "WAVOIP_CALL": {
+      "NOT_PRIMARY_CALL_APP": "Outro aplicativo recebe as chamadas deste número. Verifique o roteamento de chamadas na Meta e no Wavoip.",
+      "INTEGRATION_FORBIDDEN": "A Meta recusou esta chamada. Verifique as permissões e o status da integração no Wavoip.",
+      "END_NOT_CONFIRMED": "O encerramento da chamada não foi confirmado. Ela permanece disponível; verifique o status e tente novamente.",
       "HANDLED_REMOTELY": "Outro agente atendeu esta chamada.",
       "ACCEPTED_ELSEWHERE": "Outro agente atendeu esta chamada.",
       "REJECTED_ELSEWHERE": "Esta chamada foi recusada por outro agente.",

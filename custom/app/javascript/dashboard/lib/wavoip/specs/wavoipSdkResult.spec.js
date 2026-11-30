@@ -68,4 +68,20 @@ describe('wavoipSdkResult', () => {
       'CONVERSATION.WAVOIP_CALL.PEER_REJECTED'
     );
   });
+  it('never displays a device token when the reason is absent', () => {
+    const t = vi.fn(key => key);
+    expect(
+      formatWavoipStartCallError({ devices: [{ token: 'secret-token' }] }, t)
+    ).toBe('CONVERSATION.WAVOIP_CALL.DEVICE_NOT_READY');
+    expect(JSON.stringify(t.mock.calls)).not.toContain('secret-token');
+  });
+
+  it.each(['NOT_PRIMARY_CALL_APP', 'INTEGRATION_FORBIDDEN'])(
+    'translates the SDK 2.8 rejection %s',
+    code => {
+      expect(formatWavoipPeerRejectError(code, key => key)).toBe(
+        `CONVERSATION.WAVOIP_CALL.${code}`
+      );
+    }
+  );
 });

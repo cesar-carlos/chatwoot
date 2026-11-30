@@ -335,6 +335,9 @@
       "DISMISS_FAILED": "Couldn't dismiss the call. It may keep ringing in your other tabs."
     },
     "WAVOIP_CALL": {
+      "NOT_PRIMARY_CALL_APP": "Another app handles calls for this number. Check the call routing in Meta and Wavoip.",
+      "INTEGRATION_FORBIDDEN": "Meta refused this call. Check the integration permissions and status in Wavoip.",
+      "END_NOT_CONFIRMED": "The call has not been confirmed as ended. It remains available; check its status and try again.",
       "HANDLED_REMOTELY": "Another agent answered this call.",
       "ACCEPTED_ELSEWHERE": "Another agent answered this call.",
       "REJECTED_ELSEWHERE": "This call was declined by another agent.",

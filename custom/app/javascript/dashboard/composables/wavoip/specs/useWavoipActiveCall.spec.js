@@ -131,7 +131,10 @@ describe('useWavoipActiveCall', () => {
       cancel: vi.fn().mockResolvedValue({ err: 'IS_NOT_OFFER' }),
       end: vi.fn(),
     };
-    setRingingOutgoingCall(ringing, { providerCallId: 'ring_keep', inboxId: 4 });
+    setRingingOutgoingCall(ringing, {
+      providerCallId: 'ring_keep',
+      inboxId: 4,
+    });
 
     await endActiveCall('ring_keep');
 
@@ -157,5 +160,26 @@ describe('useWavoipActiveCall', () => {
 
     expect(active.end).toHaveBeenCalled();
     expect(active.cancel).not.toHaveBeenCalled();
+  });
+  it('keeps the SDK call available when cancellation throws', async () => {
+    const ringing = { cancel: vi.fn().mockRejectedValue(new Error('offline')) };
+    setRingingOutgoingCall(ringing, {
+      providerCallId: 'retry_cancel',
+      inboxId: 4,
+    });
+    expect(await endActiveCall('retry_cancel')).toBe(false);
+    expect(getRingingProviderCallId()).toBe('retry_cancel');
+  });
+
+  it('returns false when cancellation has no acknowledgement', async () => {
+    const ringing = {
+      cancel: vi.fn().mockResolvedValue({ err: 'ACK_TIMEOUT' }),
+    };
+    setRingingOutgoingCall(ringing, {
+      providerCallId: 'retry_ack',
+      inboxId: 4,
+    });
+    expect(await endActiveCall('retry_ack')).toBe(false);
+    expect(getRingingProviderCallId()).toBe('retry_ack');
   });
 });

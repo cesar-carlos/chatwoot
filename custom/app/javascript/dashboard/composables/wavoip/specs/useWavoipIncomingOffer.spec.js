@@ -304,4 +304,19 @@ describe('useWavoipIncomingOffer', () => {
     await expect(first).resolves.toBe(offer);
     await expect(second).resolves.toBe(offer);
   });
+  it('retains the pending offer when the SDK rejects the rejection request', async () => {
+    const session = useWavoipIncomingOffer();
+    session.attachToInbox(7);
+    offerHandlers.offer({
+      id: 'reject_retry',
+      peer: { phone: '5511999999999' },
+      reject: vi.fn().mockResolvedValue({ err: 'ACK_TIMEOUT' }),
+      on: vi.fn(),
+      off: vi.fn(),
+    });
+    await expect(session.rejectOffer('reject_retry')).rejects.toThrow(
+      'not confirmed'
+    );
+    expect(session.getPendingOffer('reject_retry')).toBeTruthy();
+  });
 });
