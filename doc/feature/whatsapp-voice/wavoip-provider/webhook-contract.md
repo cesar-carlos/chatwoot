@@ -10,6 +10,8 @@ Especificação fixa para autenticação, idempotência, resolução de inbox e 
 
 ---
 
+O controller extrai o payload do corpo HTTP, preservando `action: CREATE/UPDATE`; parâmetros de rota Rails não compõem o evento. Campos fora da whitelist continuam descartados.
+
 ## 1. Autenticação HTTP
 
 Wavoip documenta a configuração de uma URL, mas não assinatura HMAC nem header
@@ -30,7 +32,7 @@ URL exibida ao admin (campo API `wavoip_webhook_url`):
 {FRONTEND_URL}/webhooks/wavoip/{webhook_key}
 ```
 
-Exemplo produção (account 2, inbox 42): `https://chat.se7esistemassinop.com.br/webhooks/wavoip/mz5uFxCZ4tVZn94Nm5osnqCQ`
+Exemplo: `https://chat.example.com/webhooks/wavoip/{webhook_key}`.
 
 > **Erro comum:** `/webhooks/wavoip/42` — `42` é o inbox id, não a `webhook_key`. O path correto
 > usa a chave opaca gerada na criação do canal.

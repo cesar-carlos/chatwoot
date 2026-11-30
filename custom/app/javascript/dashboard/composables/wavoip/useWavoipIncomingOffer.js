@@ -286,11 +286,9 @@ export function useWavoipIncomingOffer() {
   const rejectOffer = async callId => {
     const entry = pendingOffers.get(callId);
     if (!entry?.offer) return;
-    try {
-      await entry.offer.reject?.();
-    } finally {
-      removePendingOffer(callId);
-    }
+    const result = await entry.offer.reject();
+    if (result?.err) throw new Error('Wavoip rejection was not confirmed');
+    removePendingOffer(callId);
   };
 
   return {

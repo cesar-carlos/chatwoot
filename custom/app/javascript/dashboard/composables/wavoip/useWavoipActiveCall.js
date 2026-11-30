@@ -167,8 +167,8 @@ const releaseSdkCall = async sdkCall => {
     return !CANCEL_KEEP_ALIVE_ERRORS.has(result?.err);
   }
 
-  await sdkCall.end?.();
-  return true;
+  const result = await sdkCall.end?.();
+  return !result?.err;
 };
 
 export const endActiveCall = async callIdOverride => {
@@ -188,8 +188,9 @@ export const endActiveCall = async callIdOverride => {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.debug('[Wavoip] end SDK call failed', error);
+      released = false;
     }
-    if (!released) return targetId;
+    if (!released) return false;
 
     clearActiveCall();
     clearRingingOutgoingCall();

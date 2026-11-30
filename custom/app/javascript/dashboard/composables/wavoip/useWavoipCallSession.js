@@ -143,8 +143,12 @@ export function useWavoipCallSession() {
 
   const endActiveCallSession = async callIdOverride => {
     const targetId = callIdOverride || getActiveProviderCallId();
-    await endSdkActiveCall(callIdOverride);
-    if (!targetId) return;
+    const ended = await endSdkActiveCall(callIdOverride);
+    if (ended === false) {
+      useAlert(t('CONVERSATION.WAVOIP_CALL.END_NOT_CONFIRMED'));
+      return false;
+    }
+    if (!targetId) return undefined;
     const storeCall = useCallsStore().calls.find(
       c => c.callSid === targetId || c.wavoipOfferId === targetId
     );
@@ -154,6 +158,7 @@ export function useWavoipCallSession() {
       storeCall?.wavoipOfferId,
       storeCall?.callId
     );
+    return undefined;
   };
 
   const cleanupSession = () => {

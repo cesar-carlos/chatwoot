@@ -21,9 +21,15 @@ RSpec.describe Webhooks::WavoipController, type: :request do
     it 'accepts a valid webhook_key and enqueues processing' do
       expect do
         post "/webhooks/wavoip/#{channel.webhook_key}", params: payload
-      end.to have_enqueued_job(Wavoip::ProcessWebhookJob).with(inbox.id, hash_including('type' => 'CALL'))
+      end.to have_enqueued_job(Wavoip::ProcessWebhookJob).with(inbox.id, hash_including('type' => 'CALL', 'action' => 'CREATE'))
 
       expect(response).to have_http_status(:accepted)
+    end
+
+    it 'preserves the provider UPDATE action from the JSON body' do
+      expect do
+        post "/webhooks/wavoip/#{channel.webhook_key}", params: payload.merge(action: 'UPDATE'), as: :json
+      end.to have_enqueued_job(Wavoip::ProcessWebhookJob).with(inbox.id, hash_including('action' => 'UPDATE'))
     end
 
     it 'returns payload_too_large when the body exceeds 64KB' do

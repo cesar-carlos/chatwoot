@@ -4,7 +4,9 @@ Mapeamento da documentação oficial do pacote npm para implementação no Chatw
 
 **Índice completo doc oficial:** [official-docs.md](./official-docs.md)
 
-**Versão verificada em 24 out. 2026:** `2.7.0`. Atualizações exigem repetir os testes de contrato.
+**Versão verificada no npm em 30 nov. 2026:** `2.8.0` (publicada em 26 nov. 2026). Atualizações exigem repetir os testes de contrato.
+
+**Delta 2.7.0 → 2.8.0:** contratos públicos usados pelo fork preservados. Novos motivos `NOT_PRIMARY_CALL_APP` e `INTEGRATION_FORBIDDEN` recebem mensagens em inglês e português. O bundle também corrige o fluxo interno de aceite WebRTC; a verificação local não substitui homologação de áudio real. Fonte: [pacote publicado no npm](https://registry.npmjs.org/@wavoip%2fwavoip-api/2.8.0), comparado com o pacote 2.7.0.
 
 **Delta 2.6.3 → 2.7.0:** desistir antes do atendimento usa `call.cancel()`. `end()` ainda existe e, nesse caso, delega para `cancel()` com um aviso de depreciação. `IS_NOT_OFFER` e `ACK_TIMEOUT` preservam a mídia — o dashboard não limpa a chamada nesses erros. `CallStatus` ganha `CANCELLED`; instâncias antigas do device continuam emitindo `ENDED`.
 
@@ -184,7 +186,7 @@ const { call, err } = await wavoip.startCall({
 | `unanswered` | bolha `no_answer` |
 | `ended` | teardown se cancelou antes de atender |
 
-Erro `err.devices[]` — exibir qual token falhou (útil multi-inbox).
+Erro `err.devices[]` — exibir o motivo disponível; nunca usar o token do dispositivo como mensagem de erro. Sem motivo, usar a mensagem genérica traduzida.
 
 ---
 
@@ -365,3 +367,13 @@ Checklist runtime (antes de `startCall` / aceitar `offer`):
 `Device.restricted` é informativo (banner). Não bloqueia `startCall` / `accept` — o backend Wavoip decide (contatos conhecidos ainda passam).
 
 Se `WAITING_PAYMENT` ou `EXTERNAL_INTEGRATION_ERROR` → desabilitar botão ligar + banner no inbox settings.
+
+
+## Revisão local — 30 nov. 2026
+
+- Webhook lê o corpo da requisição separadamente dos parâmetros de rota Rails, preservando `action: CREATE/UPDATE` e a whitelist. O campo `action` de roteamento não pode substituir a ação do provedor.
+- Cancelamento com `IS_NOT_OFFER`/`ACK_TIMEOUT`, erro de `end()` ou exceção mantém a sessão disponível. O retorno `false` impede que as camadas de sessão/interface removam o card ou parem o cronômetro; a UI informa que o encerramento não foi confirmado.
+- Recusa de oferta só remove a oferta pendente após sucesso. Erros retornados pelo SDK e exceções preservam a oferta e o card para nova tentativa.
+- SDK fixado em 2.8.0, sem atualização das demais dependências transitivas.
+- Validação: 291 exemplos RSpec, 228 testes frontend Wavoip e 3 testes do fluxo compartilhado aprovados (522 no total). Inclui importação real do pacote, com APIs de navegador simuladas e sem abrir conexões; regressões de webhook, cancelamento/recusa e mensagens de erro. ESLint, RuboCop, inventário de marcadores e `git diff --check` verificados.
+- Sem acesso à produção, deploy, migrações ou chamadas reais. Qualidade de áudio, microfone, permissões do navegador, NAT/TURN e comportamento do dispositivo precisam de homologação real antes do deploy.

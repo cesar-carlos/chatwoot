@@ -174,7 +174,8 @@ const buildCallActions = ({
       // WhatsApp: pass call.callId so a wiped module state still hits /terminate.
       // Wavoip: pass callSid (SDK / store key).
       const endId = isWhatsappVoiceCall(call) ? call?.callId : call?.callSid;
-      await browserSession.endActiveCall(endId);
+      // FORK: keep the live Wavoip call and timer when cancellation is unconfirmed.
+      if ((await browserSession.endActiveCall(endId)) === false) return;
       globalDurationTimer?.stop();
       if (isWhatsappVoiceCall(call)) callsStore.clearActiveCall();
       return;
@@ -312,6 +313,7 @@ const buildCallActions = ({
     // Silence the ringtone for this agent immediately — before the async SDK
     // reject so there's no audible gap while the provider round-trips.
     silenceCallRingtone(callSid, call);
+    let dismissAfterAction = true;
     try {
       const browserSession = resolveBrowserVoiceSession(call, {
         whatsappSession,
@@ -321,13 +323,18 @@ const buildCallActions = ({
       if (browserSession) {
         if (call.callDirection === VOICE_CALL_DIRECTION.OUTBOUND) {
           // Outbound still ringing: terminate, don't reject (inbound verb).
-          const endId = isWhatsappVoiceCall(call) ? call.callId : undefined;
-          await browserSession.endActiveCall?.(endId);
+          const endId = isWhatsappVoiceCall(call) ? call.callId : call.callSid;
+          // FORK: cancellation errors must leave a Wavoip call available to retry.
+          dismissAfterAction = !isWavoipVoiceCall(call);
+          const ended = await browserSession.endActiveCall?.(endId);
+          dismissAfterAction = ended !== false;
         } else if (isWhatsappVoiceCall(call) && call?.callId) {
           await browserSession.rejectIncomingCall(call.callId);
         } else if (isWavoipVoiceCall(call)) {
           // FORK: reject/dismiss Wavoip call via SDK session
+          dismissAfterAction = false;
           await browserSession.rejectIncomingCall?.(call.callSid);
+          dismissAfterAction = true;
         }
       } else if (call?.inboxId && call?.conversationId) {
         // Twilio incoming reject: agent hasn't joined the Device yet, so
@@ -342,8 +349,11 @@ const buildCallActions = ({
         TwilioVoiceClient.endClientCall();
       }
     } finally {
-      markCallDismissed(callSid);
-      callsStore.dismissCall(callSid);
+      // FORK: a pending Wavoip cancellation is not a confirmed hangup.
+      if (dismissAfterAction) {
+        markCallDismissed(callSid);
+        callsStore.dismissCall(callSid);
+      }
     }
   };
 
