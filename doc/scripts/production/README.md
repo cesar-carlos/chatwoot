@@ -2,6 +2,68 @@
 
 Operação do fork em containers e referência dos scripts de instalação nativa.
 
+## Atualização integrada da main — 30/nov/2026
+
+A atualização autorizada foi ativada no host `hostinger_prod` a partir do commit
+`88664616c2d6940dbd62713d30559c128efbf915`, integrado à `main` do fork.
+Rails e Sidekiq usam a imagem `chatwoot-fork:88664616c2d6940dbd62713d30559c128efbf915`;
+a imagem anterior `chatwoot-fork:af8b40cb4` foi preservada para rollback.
+O repositório em `/root/chatwoot` recebeu `git pull --ff-only origin main`.
+
+- Foram integradas as branches de relatórios qualificados, automação interativa,
+  revisão de recebimento Evolution Go, Wavoip, conexão pessoal ChatGPT, rules e
+  operação em containers. Conflitos antigos de testes/documentação Evolution Go
+  preservaram os contratos já corrigidos na main.
+- Validação local: suíte Ruby principal com 828 exemplos aprovados, suíte
+  complementar com 66 exemplos aprovados (há sobreposição), 434 testes frontend,
+  seis testes dos utilitários operacionais, lint direcionado, build de assets,
+  `git diff --check` e inventário com 771 marcadores FORK.
+- A imagem foi construída de um `git archive`, sem arquivos privados do host.
+  O dump foi restaurado em PostgreSQL temporário numa rede Docker interna.
+  As duas migrações ChatGPT, ausência de migrações pendentes, `zeitwerk:check`
+  e saúde da API passaram nessa imagem. As contagens de conversas e mensagens
+  permaneceram iguais após a migração isolada.
+- Em produção, foram aplicadas somente as duas migrações aditivas ChatGPT.
+  Jobs ativos foram aguardados antes da recriação de Rails/Sidekiq. PostgreSQL,
+  Redis, Nginx, Evolution Go e o bind mount de anexos não foram substituídos.
+  Houve uma breve indisponibilidade durante a inicialização do Rails.
+- Após a troca: API com banco/filas em `ok`, login HTTP 200, cinco assets HTTP 200
+  e nenhum restart dos containers da aplicação na janela de verificação.
+  Não foram disparados testes manuais de mensagens ou chamadas para clientes.
+- `CHATGPT_WEB_ENABLED`, `CHATGPT_WEB_APPROVED` e
+  `CHATGPT_WEB_BACKGROUND_APPROVED` permanecem `false`.
+  A habilitação externa da OpenAI continua pendente.
+
+### Backup e recuperação desta atualização
+
+Os arquivos privados permanecem somente no VPS, em
+`/root/chatwoot-backups/pre-update-20261130`. O conjunto validado contém
+`database.dump.enc`, `config-corrected.tar.gz.enc`, `redis.rdb.enc`,
+`SHA256SUMS` e o dump imediatamente anterior ao deploy
+`database-before-deploy.dump.enc`, com `final-database.sha256`.
+A chave protegida existente continua em
+`/root/chatwoot-container-migration/backups/backup.key`.
+`config.tar.gz.enc` é um arquivamento interrompido, fora do manifesto validado;
+não usá-lo para recuperação. Ele foi mantido após bloqueio da revisão automática
+à sua exclusão. Os anexos ativos foram preservados no bind mount; este conjunto
+não contém uma nova cópia completa dos anexos.
+
+Para um rollback autorizado da aplicação, restaurar os arquivos privados
+`compose.env.before-deploy` e `app.env.before-deploy` desse diretório nos
+respectivos `.env` e `app.env` de `/root/chatwoot-containers`, e executar
+nesse diretório `docker compose up -d --no-deps --force-recreate rails sidekiq`.
+Verificar imagem, API, painel e workers. As tabelas aditivas podem permanecer:
+não executar rollback destrutivo de banco nem restaurar dump sobre atendimentos
+novos. Não remover a imagem anterior nem os backups durante os testes.
+
+### Pendência operacional observada
+
+Os metadados das filas apontaram falhas de notificações push/FCM
+(`MultiJson::ParseError` e `Notification::FcmService::TokenUnavailable`).
+As mesmas classes já existiam no histórico anterior ao deploy; o código FCM e
+push não mudou entre as imagens anterior e atual. A investigação deve ocorrer
+separadamente, sem exportar payloads, destinatários ou credenciais dos logs.
+
 ## Migração do fork para containers
 
 O host `hostinger_prod` foi migrado em 29/nov/2026 (America/Cuiaba) de releases
