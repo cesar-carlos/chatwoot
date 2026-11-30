@@ -1,0 +1,90 @@
+# FORK: native-host migration with dedicated data services and persistent uploads.
+name: chatwoot-production
+
+x-app: &app
+  image: ${CHATWOOT_IMAGE:?Set the immutable fork image}
+  env_file:
+    - path: ${CHATWOOT_RUNTIME_ROOT:-/root/chatwoot-containers}/app.env
+      format: raw
+  network_mode: host
+  environment:
+    RAILS_ENV: production
+    NODE_ENV: production
+    INSTALLATION_ENV: docker
+    RAILS_LOG_TO_STDOUT: 'true'
+    RAILS_SERVE_STATIC_FILES: 'true'
+    POSTGRES_HOST: 127.0.0.1
+    POSTGRES_PORT: '55432'
+    REDIS_URL: redis://127.0.0.1:56379/0
+    HTTP_PROXY: ''
+    HTTPS_PROXY: ''
+    ALL_PROXY: ''
+    http_proxy: ''
+    https_proxy: ''
+    all_proxy: ''
+  volumes:
+    - ${CHATWOOT_STORAGE_PATH:-/root/chatwoot/storage}:/app/storage
+  restart: unless-stopped
+  stop_grace_period: 60s
+  logging:
+    driver: json-file
+    options:
+      max-size: 20m
+      max-file: '3'
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  rails:
+    <<: *app
+    # Retain host networking so existing localhost provider URLs remain valid.
+    # Only the web server binds here; Nginx remains on the host.
+    command: ['bundle', 'exec', 'rails', 'server', '-b', '127.0.0.1', '-p', '3000']
+    mem_limit: 4g
+    healthcheck:
+      test: ['CMD', 'node', '-e', "require('http').get({host:'127.0.0.1',port:3000,path:'/api',headers:{'X-Forwarded-Proto':'https'}},r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{let j=JSON.parse(b);process.exit(r.statusCode===200&&j.data_services==='ok'&&j.queue_services==='ok'?0:1)}catch{process.exit(1)}})}).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  sidekiq:
+    <<: *app
+    command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    mem_limit: 3g
+
+  postgres:
+    image: ${CHATWOOT_POSTGRES_IMAGE:?Set the pinned pgvector PostgreSQL 16 image}
+    environment:
+      POSTGRES_INITDB_ARGS: '--locale=C.UTF-8'
+    env_file:
+      - path: ${CHATWOOT_RUNTIME_ROOT:-/root/chatwoot-containers}/postgres.env
+        format: raw
+    ports: ['127.0.0.1:55432:5432']
+    volumes:
+      - ${CHATWOOT_RUNTIME_ROOT:-/root/chatwoot-containers}/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    mem_limit: 1536m
+    shm_size: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: ${CHATWOOT_REDIS_IMAGE:?Set the pinned Redis 7 image}
+    command: ['redis-server', '--appendonly', 'yes', '--appendfsync', 'everysec']
+    ports: ['127.0.0.1:56379:6379']
+    volumes:
+      - ${CHATWOOT_RUNTIME_ROOT:-/root/chatwoot-containers}/redis:/data
+    restart: unless-stopped
+    mem_limit: 1024m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 12

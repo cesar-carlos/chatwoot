@@ -1,6 +1,12 @@
 .bundle
 .env
 .env.*
+# FORK: exclude local worktrees, deployment backups and host credentials.
+local
+.codex
+.agents
+.aws
+.ssh
 docker-compose.*
 docker/Dockerfile
 docker/dockerfiles

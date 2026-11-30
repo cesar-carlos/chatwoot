@@ -82,7 +82,8 @@ RUN if [ "$RAILS_ENV" = "production" ]; then \
   fi
 
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm i
+# FORK: production builds must reproduce the reviewed lockfile.
+RUN pnpm install --frozen-lockfile
 
 COPY . /app
 
@@ -96,8 +97,9 @@ RUN if [ "$RAILS_ENV" = "production" ]; then \
   && rm -rf spec tests node_modules tmp/cache; \
   fi
 
-# Generate .git_sha file with current commit hash
-RUN git rev-parse HEAD > /app/.git_sha
+# FORK: accept an archived build context without Git metadata or host secrets.
+ARG GIT_SHA
+RUN if [ -n "$GIT_SHA" ]; then printf '%s\n' "$GIT_SHA" > /app/.git_sha; else git rev-parse HEAD > /app/.git_sha; fi
 
 # Remove unnecessary files
 RUN rm -rf /gems/ruby/3.4.0/cache/*.gem \
@@ -131,12 +133,14 @@ ENV RAILS_ENV ${RAILS_ENV}
 ENV BUNDLE_PATH="/gems"
 
 # apk upgrade picks up Alpine security fixes released after the base image
+# FORK: FFmpeg is required by the fork's audio preprocessing/transcription service.
 RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   build-base \
   openssl \
   tzdata \
   postgresql-client \
   imagemagick \
+  ffmpeg \
   git \
   vips \
   && gem install bundler -v "$BUNDLER_VERSION"
