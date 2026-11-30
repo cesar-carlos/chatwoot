@@ -22,6 +22,8 @@ import AccessToken from './AccessToken.vue';
 import MfaSettingsCard from './MfaSettingsCard.vue';
 import GroqToken from './GroqToken.vue'; // FORK: audio transcription token config
 import ActiveSessions from './ActiveSessions.vue';
+// FORK: account-scoped personal ChatGPT connection.
+import ChatgptConnection from 'customDashboard/chatgpt/ChatgptConnection.vue';
 import Policy from 'dashboard/components/policy.vue';
 import RadioCard from 'dashboard/components-next/radioCard/RadioCard.vue';
 import {
@@ -31,6 +33,7 @@ import {
 
 export default {
   components: {
+    ChatgptConnection, // FORK: personal ChatGPT connection
     MessageSignature,
     SectionLayout,
     FontSize,
@@ -440,5 +443,7 @@ export default {
         @update-groq-token="updateGroqToken"
       />
     </SectionLayout>
+    <!-- FORK: personal ChatGPT settings, hidden while the feature is disabled. -->
+    <ChatgptConnection />
   </div>
 </template>

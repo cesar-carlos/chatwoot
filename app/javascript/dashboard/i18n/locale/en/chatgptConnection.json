@@ -1,0 +1,22 @@
+{
+  "CHATGPT_CONNECTION": {
+    "TITLE": "Personal ChatGPT connection",
+    "DESCRIPTION": "Use your ChatGPT plan for manual text tasks and compatible Copilot operations. Automation, audio and indexing retain their API provider. Personal background processing requires separate approval.",
+    "PENDING": "Web access is awaiting OpenAI enablement.",
+    "EXCLUDED": "An administrator must add you to the pilot.",
+    "CONNECT": "Continue with ChatGPT",
+    "DISCONNECT": "Disconnect",
+    "API": "Configured API",
+    "CHATGPT": "My ChatGPT plan",
+    "PROVIDER": "Provider",
+    "SAVE": "Save preference",
+    "ERROR": "Could not complete the request. No automatic switch to paid API was made.",
+    "REVOKE_WARNING": "Disconnected locally. Remote revocation was not confirmed; disconnect this app in ChatGPT settings.",
+    "MODEL": "Model",
+    "PILOT": "Pilot participants",
+    "PILOT_HELP": "Select the attendants who may connect their own ChatGPT accounts.",
+    "SAVE_PILOT": "Save pilot",
+    "API_DEPENDENCIES": "Allow configured API usage (which may be billed) by knowledge search and other tool dependencies. This does not enable fallback.",
+    "ATTACHMENTS": "Include up to three recent public conversation attachments (images, PDF or text, up to 5 MB each) in summaries and reply suggestions, when supported."
+  }
+}

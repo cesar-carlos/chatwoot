@@ -13,3 +13,6 @@ filter_regex = /\A(?!.*\bwebsite_token\b).*token/i
 
 # Apply the regex for filtering
 Rails.application.config.filter_parameters += [filter_regex]
+
+# FORK: OAuth callback and PKCE secrets must never reach Rails diagnostics.
+Rails.application.config.filter_parameters += [:code, :state, :nonce, :code_verifier, :chatgpt_authorization]

@@ -1,0 +1,4 @@
+en:
+  chatgpt_connection:
+    unavailable: "ChatGPT is unavailable for this operation. Reconnect or explicitly select the configured API in your profile."
+    invalid_input: "Invalid connection settings."
