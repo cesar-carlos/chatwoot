@@ -1,5 +1,16 @@
 # Revisão da documentação — Evolution Go (`evolution_go`)
 
+## Revisão de 29/nov/2026 — editor interativo e enquetes
+
+Reconciliados README, status, backlog, referência da API, webhooks, contrato interativo, diagnóstico e checklist com o código do worktree `codex/evolution-go-interactive` e a documentação/fonte local do Evolution Go (`docs/wiki/guias-api/api-interactive.md`, `docs/fork/CAROUSEL-NATS.md`, `docs/swagger.json`, `pkg/poll` e parser de cliques).
+
+- Removida a afirmação de integração completa e corrigidas referências que excluíam enquete/call/copy do escopo implementado.
+- Documentados snapshots persistidos/versionados, retry por voto ainda não persistido, bloqueio de edição textual, limpeza de mídia e recuperação conservadora de blobs.
+- Registradas **EG-1** (resposta Native Flow), **EG-2** (votantes após retirada) e **EG-3** (alterações no mesmo segundo). Posteriormente, EG-1–EG-3 foram corrigidos localmente com regressões permanentes. EG-3 inclui Go F-034 e reconciliação por milissegundos/ID no Chatwoot. Estado atual e evidências em [status.md](./status.md).
+- Evidência inicial: 399 exemplos backend e 43 testes frontend aprovados; três probes reproduziram as falhas. Evidência após as correções: 417 exemplos backend aprovados, incluindo 27 focados em webhook/reconciliação; no Go, PostgreSQL descartável, vet e três execuções com race detector aprovados. O frontend não mudou em EG-3. Os probes iniciais são históricos; as correções têm regressões permanentes.
+- Revisão documental final: status e checklist alinhados ao resultado final, dependência Go F-034 e ordem de futura homologação explícitas; empate exato, ausência de precisão e dados antigos permanecem documentados como limites.
+- A atualização documental não altera a aplicação, não homologa o WhatsApp real e não publica ou implanta em produção. Revisões anteriores abaixo são registros históricos, não substituem o status atual.
+
 ---
 
 ## Histórico de revisões

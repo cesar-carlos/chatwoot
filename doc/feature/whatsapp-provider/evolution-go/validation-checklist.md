@@ -6,6 +6,36 @@ Validação operacional contra uma **instância Evolution Go já provisionada pe
 
 **Postman:** [Evolution GO collection](https://www.postman.com/agenciadgcode/evolution-api/collection/nk736ze/evolution-go) · environment em `spec/fixtures/evolution_go/postman-environment.json`
 
+## Estado da revisão local — 29/nov/2026
+
+Após as correções EG-1–EG-3, passaram **417 exemplos backend**, incluindo **27 exemplos focados** de webhook/reconciliação. Os **43 testes frontend** passaram antes de EG-3, que não alterou a interface. No Go, testes de poll com PostgreSQL descartável, consumidores whatsmeow, `go vet` e três execuções com `-race` passaram. A reprodução inicial de falhas com 399 exemplos e três probes é histórica; não representa o estado final.
+
+Esses resultados não concluem este checklist real. Os recursos descrevem worktrees locais; nenhuma implantação dessas correções foi realizada. Execute a homologação em instância/número de teste dedicados e somente com autorização para chamadas reais. Produção não faz parte desta validação.
+
+### Dependências para futura homologação
+
+- [ ] Disponibilizar uma versão Go que contenha **F-034**; a release `0.7.3-cesar.7` usada como base não contém esta correção local.
+- [ ] Disponibilizar a reconciliação correspondente do Chatwoot depois do Go corrigido.
+- [ ] Habilitar o evento `Message`, manter o worker `default` ativo e confirmar entrega do webhook autenticado.
+- [ ] Registrar versão/commit dos dois projetos e verificar `senderTimestampMS`, `votedAt` com fração de segundo e o `voteMessageId` atual em dados de teste.
+- [ ] Não esperar reconstrução retroativa dos IDs/horários de votos antigos; confirmar um novo voto de teste após a atualização.
+
+### Regressões locais e limite antes da homologação
+
+- [x] **EG-1:** receber respostas Native Flow via `Message` com texto/ID e contexto corretos, incluindo wrapper Go e parâmetros inválidos. `ButtonClick` continua ignorado.
+- [x] **EG-2:** retirar todas as escolhas e obter zero votantes ativos; manter total correto em enquetes com múltiplas escolhas, com testes simulados.
+- [x] **EG-3 local:** alterar duas vezes no mesmo segundo e entregar eventos fora de ordem sem consolidar snapshot antigo; PostgreSQL descartável no Go e HTTP simulado no Chatwoot. Empate exato mantém tratamento conservador. Homologação real ainda pendente.
+
+### Recursos interativos — homologação real pendente
+
+- [ ] Listas, reply/link/call/copy e carrossel em Android/iOS/Web; registrar versão do Go e dos clientes.
+- [ ] Upload JPEG/PNG/MP4: confirmar acesso do Go à URL assinada; alternar imagem/vídeo sem reutilizar a mídia anterior.
+- [ ] Enquete: votar, alterar e retirar voto; confirmar atualização via worker/webhook e consulta manual, inclusive após recarregar o atendimento.
+- [ ] Confirmar que interativos nativos e formatos legados não oferecem edição textual.
+- [ ] Verificar “digitando” em conversa pública e ausência de envio em nota privada.
+
+O contrato e as pendências atuais estão em [interactive-messages.md](./interactive-messages.md) e [status.md](./status.md).
+
 ---
 
 ## 0. Pré-requisitos (operador)

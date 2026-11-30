@@ -1,6 +1,6 @@
 # Evolution Go — provider `evolution_go`
 
-Landing page do provider Evolution Go (implementado).
+Índice do provider Evolution Go. Revisão local em **29/nov/2026**: EG-1–EG-3 corrigidos com testes simulados; EG-3 depende também da correção Go F-034. Consulte [status e evidências](./status.md); este estado não indica implantação em produção.
 
 ## Estado atual
 
@@ -42,6 +42,7 @@ O que muda: cliente REST, normalizer, auth, rotas, settings e payloads.
 | Entender o plano de implementação | [implementation-plan.md](./implementation-plan.md) |
 | Ver diferenças para Evolution API Node | [differences-from-evolution-api.md](./differences-from-evolution-api.md) |
 | Conferir decisões fechadas | [decisions.md](./decisions.md) |
+| Compor botões, listas, carrosséis e enquetes (editor/API) | [interactive-messages.md](./interactive-messages.md) |
 | Encaminhar mensagem (pseudo-forward) | [../../message-forward/README.md](../../message-forward/README.md) |
 | Mapear contratos REST | [api-reference.md](./api-reference.md) |
 | Mapear eventos / normalizer | [webhook-events.md](./webhook-events.md) |
@@ -70,7 +71,11 @@ O que muda: cliente REST, normalizer, auth, rotas, settings e payloads.
 - **pseudo-forward** de mensagem no Chatwoot (mesmo inbox) — ADR §34 · docs em [../../message-forward/](../../message-forward/)
 - sem provisionar o servidor Go dentro deste repositório
 
-**Pendente:** E2E com servidor real; enquete, Pix, botão de ligação, copiar código e status (sem content_type no Chatwoot); proxy edit em instância existente; forward nativo WhatsApp (API Go); encrypted edit residual ([#92](https://github.com/evolution-foundation/evolution-go/issues/92)) quando Go não entrega `editedMessage`.
+**Editor e API interativa:** botões reply/link/call/copy, listas com seções, carrosséis e envio de enquetes via `content_attributes.evolution_go_interactive`. Consulte [contrato e limites](./interactive-messages.md).
+
+**Revisão:** respostas Native Flow (EG-1), votantes ativos (EG-2) e identificação/ordem de votos no mesmo segundo (EG-3) corrigidos localmente. Empate exato de horário e eventos sem milissegundos têm tratamento conservador. Detalhes em [status.md](./status.md).
+
+**Pendente:** E2E com servidor real; Pix e status; proxy edit em instância existente; forward nativo WhatsApp (API Go); encrypted edit residual ([#92](https://github.com/evolution-foundation/evolution-go/issues/92)) quando Go não entrega `editedMessage`. Resultados de enquetes são atualizados por webhook, com consulta manual adicional pelo editor/API interativa.
 
 ## Onde este provider encosta no código atual
 

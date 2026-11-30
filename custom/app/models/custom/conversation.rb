@@ -2,6 +2,7 @@ module Custom::Conversation
   extend ActiveSupport::Concern
 
   prepended do
+    has_many_attached :evolution_go_interactive_media
     # FK has no ON DELETE CASCADE — must delete executions before the conversation.
     has_many :conversation_workflow_rule_executions, dependent: :delete_all
     before_save :capture_team_notification_transition

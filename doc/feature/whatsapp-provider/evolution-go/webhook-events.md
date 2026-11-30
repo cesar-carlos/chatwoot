@@ -10,6 +10,13 @@ Formato dos webhooks que a Evolution Go envia ao Chatwoot e como o **`EvolutionG
 
 ## Envelope padrão
 
+### Revisão local de 29/nov/2026
+
+- `Message` com `pollUpdateMessage` é consumido antes da criação de mensagens: localiza a enquete pela inbox, ID original e chat, e agenda a consulta em 5 segundos na fila `default`. Há até três tentativas para resultados pendentes/erros da API. O snapshot persiste na mensagem original e emite `message.updated` quando muda; não cria uma nova mensagem de atendimento. Veja [resultados e limites](./interactive-messages.md).
+- Respostas legadas e `interactiveResponseMessage` (Native Flow, inclusive wrapper oneof Go) são normalizadas como texto, preservando o contexto. **EG-1 corrigido localmente** com testes simulados.
+- `ButtonClick` normaliza para `BUTTON_CLICK`, mas não tem handler no dispatcher. Configurar esse evento no Go não basta para exibir a escolha no Chatwoot. Uma futura implementação precisa evitar duplicação quando o mesmo clique chegar também por `Message`.
+- Retirada de votos deixa de contar no total quando `votes` está presente (**EG-2 corrigido**). **EG-3 corrigido com Go F-034:** o job carrega `senderTimestampMS`, compara `votedAt` sem truncar milissegundos e exige ID igual quando o horário empata. Eventos sem essa precisão ou em empate exato têm tratamento conservador; detalhes em [status.md](./status.md).
+
 Evolution Go POST na `webhookUrl` configurada em `POST /instance/connect`:
 
 ```json
@@ -34,7 +41,7 @@ Evolution Go POST na `webhookUrl` configurada em `POST /instance/connect`:
 | Campo | Uso no Chatwoot |
 |-------|-----------------|
 | `event` | Roteamento no prepend `WhatsappEventsJob` |
-| `instance` | Validar `provider_config.instance_name` |
+| `instance` | Não autentica nem seleciona o canal; o controller usa `instance_name` da rota e valida o token do canal, removendo `instance` do payload enfileirado |
 | `data` | Payload a normalizar |
 
 ### Diferenças vs Evolution API (Node)

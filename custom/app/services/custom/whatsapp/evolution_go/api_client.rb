@@ -65,6 +65,10 @@ class Custom::Whatsapp::EvolutionGo::ApiClient
     )
   end
 
+  def poll_results(message_id)
+    get("/polls/#{ERB::Util.url_encode(message_id)}/results", headers: instance_headers)
+  end
+
   def create_instance(name:, token: nil, proxy: nil)
     body = { name: name, token: token.presence || SecureRandom.uuid }
     body[:proxy] = proxy if proxy.present?
@@ -169,6 +173,13 @@ class Custom::Whatsapp::EvolutionGo::ApiClient
       body[api_key] = value unless value.nil?
     end
     post('/send/button', body, headers: instance_headers)
+  end
+
+  def send_interactive(number:, interactive:, **options)
+    paths = { 'buttons' => '/send/button', 'list' => '/send/list', 'carousel' => '/send/carousel', 'poll' => '/send/poll' }
+    payload = interactive.payload.deep_symbolize_keys.merge(number: normalize_number(number))
+    assign_delivery_options!(payload, options)
+    post(paths.fetch(interactive.data[:type]), payload, headers: instance_headers)
   end
 
   def send_list(number:, title:, description:, footer_text:, button_text:, sections:, **options)

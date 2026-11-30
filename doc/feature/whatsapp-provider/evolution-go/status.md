@@ -2,7 +2,19 @@
 
 **Escopo do fork:** integração Chatwoot ↔ Evolution Go (REST + webhooks).
 
-**Última revisão:** 24/out/2026 (pareamento, enriquecimento por JID, envio sem retry) · **Integração completa; E2E operador pendente**
+**Última revisão:** 29/nov/2026 · **EG-1–EG-3 corrigidos localmente; homologação real pendente.** Esta revisão descreve o worktree `codex/evolution-go-interactive` e a dependência Go `codex/poll-vote-order`, sem afirmar publicação ou implantação dessas correções em produção.
+
+## Correções e limites da revisão
+
+| ID | Estado | Comportamento atual e dependências |
+|----|------------|-----------------------------------------|
+| EG-1 | Corrigido localmente | `Message` com `interactiveResponseMessage` agora extrai texto/ID de Native Flow, incluindo o wrapper oneof do Go, e preserva o contexto de resposta. Parâmetros JSON inválidos usam o texto visível quando disponível. `ButtonClick` permanece ignorado; o evento `Message` é a fonte da resposta. |
+| EG-2 | Corrigido localmente | Quando a resposta contém `votes`, `total_votes` conta apenas registros com `selectedOptions` não vazio. Retirada completa resulta em zero e múltiplas escolhas contam um único votante. Dados de votos malformados são rejeitados; respostas sem `votes` mantêm o agregado legado do provider. |
+| EG-3 | Corrigido localmente nos dois repositórios | Go preserva `senderTimestampMS`, atualiza o ID junto às escolhas e impede upsert de voto mais antigo. Chatwoot usa milissegundos e exige ID igual em empate de horário. Requer a correção Go F-034; empate exato de milissegundo ou ausência dessa precisão permanece conservador, sem confirmação de um ID diferente como atualizado. |
+
+### Evidência da revisão local
+
+Antes das correções, passaram 399 exemplos backend e 43 testes frontend; três probes reproduziram EG-1–EG-3. Após EG-3, passaram **417 exemplos RSpec em 59 arquivos**, incluindo **27 exemplos focados** de freshness/webhook; RuboCop dos quatro arquivos desta correção e `git diff --check` aprovados. No Go, testes de poll com PostgreSQL descartável, testes dos consumidores whatsmeow, `go vet` e três repetições com `-race` passaram. As regressões são permanentes; o frontend não mudou. Não houve chamadas reais ao WhatsApp nem alterações de produção. A correção Go está no worktree local `codex/poll-vote-order` (F-034), ainda sem release.
 
 ---
 
@@ -10,6 +22,7 @@
 
 | Área | Estado |
 |------|--------|
+| Editor e API interativa | ✅ listas com seções, reply/link/call/copy, carrossel e envio de enquete; [contrato](./interactive-messages.md) · homologação WhatsApp real pendente |
 | Fase 0 infra | ✅ |
 | Fase 1 MVP texto + QR + health | ✅ |
 | Fase 2 mídia, READ_RECEIPT, settings | ✅ |
@@ -37,7 +50,7 @@
 | Contacts refresh paced (3s stagger + lock TTL) | ✅ 17/jul/2026 |
 | Sync contact from conversation MoreActions | ✅ 2/ago/2026 · grupo → `GroupMetadataFetchJob`; 1:1 → `ContactEnrichmentJob` `force: true` |
 | Same-origin Active Storage download (alias hosts) | ✅ 13/jul/2026 |
-| Inbound contact + button/list reply text | ✅ jul/2026 |
+| Inbound contact + button/list reply text | ✅ formatos legados e Native Flow via `Message` (EG-1 corrigido localmente) |
 | Contact enrichment on inbound (Go path) | ✅ jul/2026 |
 | Gates UI (`isGatewayWhatsAppChannel`) | ✅ |
 | Phone echo sync (`SEND_MESSAGE` / `fromMe`) | ✅ |
@@ -51,7 +64,7 @@
 | QR deferred to modal (no sync fetch on create) | ✅ jul/2026 |
 | Read receipt batch processing | ✅ jul/2026 |
 | `GET evolution_go_connection`, `POST evolution_go_logout`, `POST evolution_go_server_check` | ✅ |
-| Fase 3 (cards, article, input_select) | ✅ 24/out/2026 · menu sem texto duplicado, rótulo localizado, eco de link extra suprimido · enquete / Pix / call / copy / status continuam de fora |
+| Fase 3 (cards, article, input_select) | ✅ formatos legados; enquete/call/copy disponíveis pelo contrato interativo novo; Pix/status fora do escopo |
 | Message reactions (inbound chip + outbound menu) | ✅ 16/jul/2026 · improvements (actor/timeout/Node) · 18/jul LID + menu UX |
 | 1:1 LID vs PN (inbound persist + LID-only) | ✅ 27/ago/2026 · ADR §37 |
 | Dedup lock por inbox (dois canais Go na mesma conta) | ✅ 27/ago/2026 · ADR §38 |
@@ -144,7 +157,9 @@ Lista completa: [provider-config-mapping.md](./provider-config-mapping.md). Inbo
 
 ## Próximo passo
 
+Prioridade: revisar as correções locais dos dois repositórios e homologar os cenários reais abaixo. EG-1–EG-3 têm regressões permanentes; a correção Go F-034 precisa estar disponível antes da reconciliação nova. Nenhuma implantação foi realizada. Consulte também o [backlog](./tasks.md).
+
 1. **E2E** — [validation-checklist.md](./validation-checklist.md) com servidor Go real (sync webhook, pair, location, logout, grupos, typing presence, reply context, **edit plaintext vs `secretEncryptedMessage`**, revoke)
 2. **Proxy edit** — aguarda validação `advanced-settings` (UI hoje: banner create-only)
-3. **Fora do inbox** — enquete, Pix, ligação, copiar código e status não têm content_type no Chatwoot
+3. **Mensagens interativas** — editor/API de botões, listas, carrosséis e enquetes em [interactive-messages.md](./interactive-messages.md). Rascunhos persistentes, upload/prévia e atualização de votos por webhook, com consulta manual adicional, implementados. Pix e status continuam fora do escopo.
 4. **Edit/delete** — UI + anti-loop + plaintext protocol ✅ 17/jul; E2E com fixture real de produção; encrypted-only permanece skip residual ([#92](https://github.com/evolution-foundation/evolution-go/issues/92))

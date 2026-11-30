@@ -40,6 +40,13 @@ export function messageCanBeEdited(message) {
 
   const attrs = message.content_attributes || message.contentAttributes || {};
   if (attrs.deleted) return false;
+  if (attrs.evolution_go_interactive) return false;
+  if (
+    ['input_select', 'cards', 'article'].includes(
+      message.content_type || message.contentType
+    )
+  )
+    return false;
 
   // Text messages and media captions (content + attachments) are editable.
   // Attachment-only messages have no WhatsApp text body to edit.

@@ -27,7 +27,7 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::TypingListener do
     event = Events::Base.new('conversation.typing_on', Time.zone.now, conversation: conversation, is_private: false)
 
     expect(Custom::Whatsapp::EvolutionGo::PresenceSyncJob).to receive(:perform_later).with(
-      conversation.id, true, false
+      conversation.id, true, is_private: false
     )
 
     listener.conversation_typing_on(event)

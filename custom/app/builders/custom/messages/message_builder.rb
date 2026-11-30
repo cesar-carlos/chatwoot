@@ -4,6 +4,10 @@ module Custom::Messages::MessageBuilder
   def perform
     assert_reply_assigned_only_allowed!
     assert_wavoip_public_reply_allowed!
+    Custom::Whatsapp::EvolutionGo::InteractiveRequest.validate!(
+      conversation: @conversation, params: @params, attributes: content_attributes,
+      private_message: @private, message_type: @message_type
+    )
     merge_cloned_attachment_blobs!
     super
   end

@@ -213,6 +213,9 @@ Rails.application.routes.draw do
               post :filter
             end
             scope module: :conversations do
+              # FORK: Evolution Go interactive media and poll result access.
+              post 'evolution_go_media', to: 'evolution_go_interactive#create'
+              get 'evolution_go_polls/:message_id', to: 'evolution_go_interactive#show'
               resources :campaign_history, only: [:index] if ChatwootApp.enterprise?
               resources :messages, only: [:index, :create, :destroy, :update] do
                 # FORK: in-conversation message search

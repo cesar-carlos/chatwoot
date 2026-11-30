@@ -44,6 +44,12 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::EditSyncService do
     allow(Custom::Whatsapp::EvolutionGo::ApiClient).to receive(:for_channel).with(channel).and_return(api_client)
   end
 
+  it 'also blocks automatic text sync for interactive messages' do
+    message.update!(content_attributes: message.content_attributes.merge(evolution_go_interactive: { type: 'poll' }))
+    expect(api_client).not_to receive(:edit_message)
+    expect(described_class.new(message: message).perform).to be(false)
+  end
+
   it 'calls Evolution Go edit API with markdown converted body' do
     expect(api_client).to receive(:edit_message) do |args|
       expect(args[:chat]).to eq('5511999999999@s.whatsapp.net')
