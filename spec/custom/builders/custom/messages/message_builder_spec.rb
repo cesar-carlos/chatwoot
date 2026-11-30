@@ -3,6 +3,18 @@
 require 'rails_helper'
 
 RSpec.describe Messages::MessageBuilder do
+  describe 'automation metadata' do
+    it 'preserves message attributes alongside the rule identity' do
+      conversation = create(:conversation)
+      rule = create(:automation_rule, account: conversation.account)
+      message = described_class.new(nil, conversation, {
+                                      content: 'Hello',
+                                      content_attributes: { automation_rule_id: rule.id, custom_data: { source: 'test' } }
+                                    }).perform
+      expect(message.content_attributes).to include('automation_rule_id' => rule.id, 'custom_data' => { 'source' => 'test' })
+    end
+  end
+
   describe 'Wavoip voice-only inbox' do
     let(:account) { create(:account) }
     let(:channel) { create(:channel_wavoip, account: account) }

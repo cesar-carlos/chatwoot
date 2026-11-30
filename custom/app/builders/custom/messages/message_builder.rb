@@ -14,6 +14,13 @@ module Custom::Messages::MessageBuilder
 
   private
 
+  # Keep interactive metadata when the upstream builder adds the automation origin.
+  def automation_rule_id
+    return super if @automation_rule.blank?
+
+    { content_attributes: content_attributes.merge(automation_rule_id: @automation_rule) }
+  end
+
   def process_attachments
     attach_shared_contact_from_crm
     super

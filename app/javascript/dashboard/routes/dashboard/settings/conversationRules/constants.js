@@ -110,6 +110,8 @@ export const WORKFLOW_CONDITIONS = [
 ];
 
 const DISALLOWED_ACTIONS = [
+  // FORK: interactive delivery is implemented only by AutomationRules::ActionService.
+  'send_evolution_go_interactive',
   'mute_conversation',
   'snooze_conversation',
   'open_conversation',

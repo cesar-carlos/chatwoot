@@ -236,7 +236,8 @@
       "CHANGE_PRIORITY": "Alterar Prioridade",
       "ADD_SLA": "Adicionar SLA",
       "OPEN_CONVERSATION": "Abrir conversa",
-      "PENDING_CONVERSATION": "Marcar conversa como pendente"
+      "PENDING_CONVERSATION": "Marcar conversa como pendente",
+      "SEND_EVOLUTION_GO_INTERACTIVE": "Enviar mensagem interativa — Evolution Go"
     },
     "MESSAGE_TYPES": {
       "INCOMING": "Mensagem Recebida",
@@ -274,6 +275,7 @@
       "CONTACT": "Contato",
       "AGENT": "Agente",
       "PHONE": "WhatsApp origem (celular/Web)"
-    }
+    },
+    "INTERACTIVE_HELP": "Esta ação envia apenas em caixas Evolution Go. Use URLs permanentes de imagem/vídeo no carrossel; uploads de conversas não estão disponíveis aqui. Variáveis Liquid são aceitas nos textos, mas não nos IDs ou destinos dos botões."
   }
 }

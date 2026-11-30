@@ -3,6 +3,10 @@
 module Custom::AutomationRules::ActionService
   VOICE_ONLY_SKIP_LOG = '[AutomationRules] Skipped action on voice-only inbox'
 
+  def send_evolution_go_interactive(params)
+    Custom::AutomationRules::InteractiveAction.new(rule: @rule, conversation: @conversation).perform(params)
+  end
+
   def send_message(message)
     super
   rescue CustomExceptions::Wavoip::VoiceOnlyInbox => e

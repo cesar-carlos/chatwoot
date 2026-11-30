@@ -236,7 +236,8 @@
       "CHANGE_PRIORITY": "Change Priority",
       "ADD_SLA": "Add SLA",
       "OPEN_CONVERSATION": "Open conversation",
-      "PENDING_CONVERSATION": "Mark conversation as pending"
+      "PENDING_CONVERSATION": "Mark conversation as pending",
+      "SEND_EVOLUTION_GO_INTERACTIVE": "Send interactive message — Evolution Go"
     },
     "MESSAGE_TYPES": {
       "INCOMING": "Incoming Message",
@@ -274,6 +275,7 @@
       "CONTACT": "Contact",
       "AGENT": "Agent",
       "PHONE": "WhatsApp origin (phone/Web)"
-    }
+    },
+    "INTERACTIVE_HELP": "Only Evolution Go inboxes can send this action. Use permanent image/video URLs for carousel media; conversation uploads are not available here. Liquid variables are supported in visible text, not button IDs or destinations."
   }
 }

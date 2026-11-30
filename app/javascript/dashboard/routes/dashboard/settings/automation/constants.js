@@ -885,6 +885,12 @@ export const AUTOMATION_RULE_EVENTS = [
 ];
 
 export const AUTOMATION_ACTION_TYPES = [
+  // FORK: Evolution Go interactive automation action.
+  {
+    key: 'send_evolution_go_interactive',
+    label: 'SEND_EVOLUTION_GO_INTERACTIVE',
+    inputType: 'evolution_go_interactive',
+  },
   {
     key: 'assign_agent',
     label: 'ASSIGN_AGENT',

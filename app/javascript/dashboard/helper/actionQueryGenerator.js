@@ -29,6 +29,8 @@ const generatePayloadForObject = item => {
 const generatePayload = data => {
   const actions = JSON.parse(JSON.stringify(data));
   let payload = actions.map(item => {
+    // FORK: preserve the nested interactive payload across create/edit.
+    if (item.action_name === 'send_evolution_go_interactive') return item;
     if (Array.isArray(item.action_params)) {
       item.action_params = formatArray(item.action_params);
     } else if (typeof item.action_params === 'object') {

@@ -7,8 +7,8 @@ import InteractiveButtonsEditor from './InteractiveButtonsEditor.vue';
 import { newCard } from './interactiveDraft';
 
 defineProps({
-  accountId: { type: Number, required: true },
-  conversationId: { type: Number, required: true },
+  accountId: { type: Number, default: null },
+  conversationId: { type: Number, default: null },
 });
 const emit = defineEmits(['uploading']);
 const cards = defineModel({ type: Array, required: true });
@@ -63,6 +63,7 @@ const label = key => t(`CONVERSATION.EVOLUTION_GO_INTERACTIVE.${key}`);
         maxlength="60"
       />
       <InteractiveMediaUpload
+        v-if="conversationId && accountId"
         :key="card.mediaType"
         v-model="card.mediaUrl"
         :media-type="card.mediaType"
