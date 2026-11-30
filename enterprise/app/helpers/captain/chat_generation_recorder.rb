@@ -5,6 +5,9 @@ module Captain::ChatGenerationRecorder
   private
 
   def record_llm_generation(chat, message)
+    # FORK: personal plan usage must not be priced as a commercial API generation.
+    return Rails.logger.info('[ChatGPT] provider=chatgpt status=completed') if chat.provider.slug == 'chatgpt'
+
     return unless valid_llm_message?(message)
 
     # Create a generation span with model and token info for Langfuse cost calculation.

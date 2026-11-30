@@ -3,6 +3,13 @@
 # FORK: run RubyLLM chats with account OpenAI hook key (BYOK) when available.
 module Custom::Llm::BaseAiService
   def chat(model: @model, temperature: @temperature, thinking: nil, feature: @llm_feature, **)
+    if @run.respond_to?(:personal_chatgpt?) && @run.personal_chatgpt?
+      service = @run.personal_chatgpt_service
+      service.ensure_api_dependencies!
+      @llm_credential = { source: :chatgpt }
+      return Custom::Llm::ChatgptPlan::Chat.new(service: service, failure_class: Captain::Copilot::LimitExceededError)
+    end
+
     options = Captain::ResponsesConfig.options(model: model, temperature: temperature, feature: feature)
     thinking ||= options[:thinking]
     llm_chat = open_llm_chat(model: model, options: options, **)

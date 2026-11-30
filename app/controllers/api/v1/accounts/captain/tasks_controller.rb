@@ -59,6 +59,7 @@ class Api::V1::Accounts::Captain::TasksController < Api::V1::Accounts::BaseContr
       render json: { error: result[:error] }, status: :unprocessable_content
     else
       response_data = { message: result[:message] }
+      response_data[:provider] = result[:provider] if result[:provider] # FORK: identify personal ChatGPT processing without API cost attribution.
       response_data[:follow_up_context] = result[:follow_up_context] if result[:follow_up_context]
       render json: response_data
     end

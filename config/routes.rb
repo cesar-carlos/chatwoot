@@ -1,4 +1,13 @@
 Rails.application.routes.draw do
+  # FORK: personal ChatGPT web connection, independently gated from API credentials.
+  get '/auth/chatgpt/callback', to: 'custom/chatgpt_callbacks#show'
+  scope '/api/v1/accounts/:account_id', module: 'custom' do
+    resource :chatgpt_connection, only: [:show, :create, :update, :destroy] do
+      get :models
+      get :pilot
+      put :pilot, action: :update_pilot
+    end
+  end
   # FORK: White-label PWA manifest with legacy URL compatibility
   get '/manifest.webmanifest', to: 'custom/web_app_manifests#show'
   get '/manifest.json', to: 'custom/web_app_manifests#show'

@@ -36,7 +36,7 @@ class Captain::Copilot::TurnService < Llm::BaseAiService
 
   def generate_response
     llm = build_chat.with_tool_options(calls: :one, concurrency: false)
-    protocol = Captain::ResponsesConfig.options(model: @model, temperature: temperature, feature: @llm_feature)[:protocol]
+    protocol = llm_protocol # FORK: preserve the protocol negotiated by the personal ChatGPT adapter.
     @transcript = Captain::Copilot::TurnTranscript.new(@run, llm, protocol: protocol)
     @transcript.load
     @transcript.save(@token)

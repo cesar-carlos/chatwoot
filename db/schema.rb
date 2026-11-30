@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_100456) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_30_000001) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -26,6 +26,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_100456) do
       SELECT public.unaccent('public.unaccent', $1)
     $$ LANGUAGE sql IMMUTABLE PARALLEL SAFE;
   SQL
+
+  create_table "chatgpt_connections", force: :cascade do |t|
+    t.jsonb "preferences", default: {}, null: false
+    t.bigint "account_user_id", null: false
+    t.text "credentials"
+    t.string "subject"
+    t.string "client_id"
+    t.string "model"
+    t.string "provider", default: "api", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_user_id"], name: "index_chatgpt_connections_on_account_user_id", unique: true
+  end
 
   create_table "access_tokens", force: :cascade do |t|
     t.string "owner_type"
@@ -2124,4 +2137,5 @@ $function$
   # no candidate create_trigger statement could be found, creating an adapter-specific one
   execute("CREATE TRIGGER conversations_before_insert_row_tr BEFORE INSERT ON \"conversations\" FOR EACH ROW EXECUTE FUNCTION conversations_before_insert_row_tr()")
 
+  add_foreign_key "chatgpt_connections", "account_users", on_delete: :cascade
 end
