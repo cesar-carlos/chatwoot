@@ -133,12 +133,14 @@ ENV RAILS_ENV ${RAILS_ENV}
 ENV BUNDLE_PATH="/gems"
 
 # apk upgrade picks up Alpine security fixes released after the base image
+# FORK: FFmpeg is required by the fork's audio preprocessing/transcription service.
 RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   build-base \
   openssl \
   tzdata \
   postgresql-client \
   imagemagick \
+  ffmpeg \
   git \
   vips \
   && gem install bundler -v "$BUNDLER_VERSION"
