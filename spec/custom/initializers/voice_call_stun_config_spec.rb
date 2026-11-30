@@ -1,7 +1,7 @@
 require 'rails_helper'
 require 'rake'
 
-RSpec.describe InstallationConfig, 'voice call STUN initializer' do
+RSpec.describe 'Voice call STUN configuration initializer' do # rubocop:disable RSpec/DescribeClass
   let(:initializer) { Rails.root.join('custom/config/initializers/voice_call_stun_config.rb') }
 
   before do
