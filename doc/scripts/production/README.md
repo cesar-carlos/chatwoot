@@ -2,6 +2,53 @@
 
 Scripts para configurar e manter Chatwoot em produção sem Docker.
 
+## Migração do fork para containers
+
+O host `hostinger_prod` usa releases em `/root/chatwoot/.codex/releases`, RVM e
+PM2. Os scripts nativos abaixo presumem outra topologia e não devem ser
+executados diretamente nesse host. A migração autorizada em 29/nov/2026 está
+sendo preparada com [`docker-compose.fork-migration.yaml`](../../../docker-compose.fork-migration.yaml).
+
+- Construir a imagem do fork a partir de um `git archive` do SHA revisado,
+  nunca a partir do diretório de produção com `.env`, storage e backups.
+  O Dockerfile aceita `--build-arg GIT_SHA=<sha>` e respeita o lockfile pnpm.
+- Fixar `CHATWOOT_IMAGE`, `CHATWOOT_POSTGRES_IMAGE` e `CHATWOOT_REDIS_IMAGE`
+  no `.env` operacional privado. Fixar imagens de dados por digest.
+- O Compose exige suporte a `env_file.format: raw`. Os valores de `app.env`
+  e `postgres.env` são literais, sem aspas de shell, e os arquivos têm modo
+  0600. Não converter segredos contendo espaços, `$` ou `#` por interpolação.
+- PostgreSQL e Redis dedicados publicam somente em 127.0.0.1:55432 e :56379.
+  Rails e Sidekiq usam a rede do host para preservar URLs existentes de
+  providers em localhost; Rails escuta apenas em 127.0.0.1:3000. Nginx fica
+  no host. Não iniciar Rails enquanto o processo PM2 ocupar a mesma porta.
+- Anexos permanecem no bind mount `/root/chatwoot/storage`. O banco e as
+  filas são restaurados em diretórios exclusivos do novo stack. Não reutilizar
+  PGDATA de outro servidor, nem executar `down -v` ou `docker system prune`.
+- Ensaiar o restore e as migrações numa rede Docker `--internal`, sem worker
+  ou acesso aos providers reais. A imagem fornece Ruby 3.4.13; comandos
+  `bundle exec` dentro dela não dependem de rbenv/RVM do host.
+- A troca requer manutenção, término dos jobs ativos, backup consistente e
+  retenção de webhooks. [`webhook_buffer.py`](webhook_buffer.py) escuta apenas
+  em loopback e confirma os POSTs dos providers atendidos somente após commit
+  SQLite durável. Tokens, headers e payloads ficam em arquivo privado; nunca
+  registrar paths com tokens. APIs comuns recebem 503 durante a janela.
+- Reentrega é **pelo menos uma vez**: em falha entre o aceite do Chatwoot e o
+  registro local da entrega, o evento pode repetir. A autenticação e deduplicação
+  continuam no Chatwoot. Replays com resposta não-2xx ficam pendentes e interrompem
+  o lote; não apagar eventos para forçar conclusão.
+- [`redis_migration_snapshot.py`](redis_migration_snapshot.py) captura somente
+  DB 0 no Redis nativo, após parar os writers. Restaura apenas em localhost:56379,
+  preservando payloads binários e o vencimento absoluto dos TTLs. **A restauração
+  esvazia DB 0 desse destino**: conferir o container e a porta antes de executá-la.
+  Não modificar DB 1 do Redis nativo, usado por outra aplicação.
+- Preservar release, runtime e bancos nativos para rollback. Depois de novas
+  escritas/envios, não reativar a instalação antiga sem reconciliar dados e
+  efeitos externos. Limpar apenas artefatos inventariados após validar o novo
+  backup; manter o conjunto de recuperação desta migração.
+
+Os scripts operacionais não fazem deploy automático. Testes do buffer:
+`python3 -B doc/scripts/production/test_webhook_buffer.py`.
+
 ## Arquitetura
 
 ```
