@@ -1,3 +1,8 @@
+// FORK: validate the interactive editor before saving automation rules.
+import {
+  validInteractiveAction,
+  INTERACTIVE_ACTION,
+} from 'customDashboard/components/evolution_go/automationInteractive';
 export const ATTRIBUTE_KEY_REQUIRED = 'ATTRIBUTE_KEY_REQUIRED';
 export const FILTER_OPERATOR_REQUIRED = 'FILTER_OPERATOR_REQUIRED';
 export const VALUE_REQUIRED = 'VALUE_REQUIRED';
@@ -146,6 +151,12 @@ export const validateConditions = conditions => {
  * @returns {string|null} An error message if validation fails, or null if validation passes.
  */
 export const validateSingleAction = action => {
+  // FORK: interactive actions require a valid structured message.
+  if (action.action_name === INTERACTIVE_ACTION) {
+    return validInteractiveAction(action.action_params)
+      ? null
+      : ACTION_PARAMETERS_REQUIRED;
+  }
   const noParamActions = [
     'mute_conversation',
     'snooze_conversation',

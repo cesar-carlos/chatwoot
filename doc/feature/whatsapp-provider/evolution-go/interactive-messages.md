@@ -6,6 +6,78 @@ Ele respeita a permissão de resposta da conversa, fica indisponível em notas
 privadas e mantém o rascunho normal de texto. Erros de criação mantêm o formulário
 preenchido. O rascunho interativo é salvo neste navegador, por usuário, conta, inbox e conversa; persiste ao navegar/recarregar e é removido após criar a mensagem ou ao usar **Descartar rascunho**. Não é sincronizado entre dispositivos. Campos inválidos mostram mensagens traduzidas após sair do campo ou tentar enviar. O envio remoto usa a fila e os estados de entrega existentes.
 
+## Ação de automação
+
+Em **Configurações → Automação → Adicionar ação → Enviar mensagem interativa — Evolution Go**,
+selecione **Botões**, **Lista**, **Carrossel** ou **Enquete**. A ação reutiliza os campos e
+validadores do atendimento e funciona nas execuções imediatas e programadas.
+Botões aceitam resposta rápida ou os tipos link, ligação e copiar código, respeitando
+as mesmas restrições de combinação do envio manual.
+
+O contrato salvo em `actions` é:
+
+```json
+{
+  "action_name": "send_evolution_go_interactive",
+  "action_params": [{
+    "content": "Olá {{contact.name}}, qual horário prefere?",
+    "interactive": {"type": "poll", "options": ["Manhã", "Tarde"], "maxAnswer": 1}
+  }]
+}
+```
+
+`interactive` usa o mesmo contrato de `content_attributes.evolution_go_interactive`.
+A API valida a estrutura ao criar/editar a regra e rejeita dados inválidos com `422`.
+Na execução, a ação cria uma mensagem pública de saída pelo `Messages::MessageBuilder`,
+com `automation_rule_id`, mantendo a fila de entrega, o histórico e a proteção existente
+contra eventos disparados pela própria automação. Não há envio direto ao Go pelo editor.
+Cada execução cria uma enquete independente; seus resultados usam o webhook existente.
+
+Use a condição **Caixa de entrada** para direcionar a regra. Se a conversa pertencer
+a outro provider, a ação interativa é ignorada com registro no log; as outras ações
+da regra continuam. As permissões administrativas e o isolamento por conta da API
+de automações permanecem aplicáveis. A exclusão existente de grupos continua válida.
+
+Variáveis Liquid são interpoladas no corpo e nos textos visíveis (títulos, descrições,
+rodapés, rótulos e opções), com nova validação após a interpolação. IDs, URLs, telefones
+e códigos para copiar permanecem literais. Uma expansão que exceda limites ou torne
+as opções duplicadas impede a criação da mensagem e segue o tratamento de erros da
+automação. O status de execução da regra não equivale à confirmação de entrega no WhatsApp.
+
+**Mídias na automação:** o carrossel aceita URLs permanentes HTTP(S) de imagem/vídeo.
+O upload associado à conversa está disponível somente no atendimento; não copie URLs
+temporárias para regras recorrentes. A validade e a disponibilidade remota da mídia
+dependem do servidor de origem. Não foi adicionado upload de arquivos na regra.
+
+Implementação local de 30/nov/2026; sem deploy ou migrações de produção. Testes simulados
+ficam em `spec/custom/requests/automation_interactive_actions_spec.rb`,
+`spec/custom/services/custom/automation_rules/interactive_action_spec.rb` e
+`custom/app/javascript/dashboard/components/evolution_go/specs/automationInteractive.spec.js`.
+
+Validação local: **173 exemplos RSpec e 77 testes Vitest aprovados** (incluindo
+regressões do builder, API, automações programadas e editor do atendimento).
+RuboCop sem infrações; ESLint sem erros, com o aviso preexistente `vue/no-root-v-if`
+no compositor. `git diff --check` e inventário `bin/fork-inventory` verificados.
+As chamadas ao Go foram simuladas; isso não comprova a renderização nos clientes reais
+do WhatsApp nem a disponibilidade das URLs de mídia.
+
+### Revisão final — 30/nov/2026
+
+Três problemas foram reproduzidos com regressões e corrigidos:
+
+- O corpo era interpolado no serviço e novamente no callback da mensagem. Agora o
+  callback recebe o template original, preservando uma única interpolação e a proteção
+  de blocos de código. Valores de contato contendo sintaxe Liquid permanecem literais.
+- O compartilhamento da lista de ações fazia a nova opção aparecer no **Fluxo de
+  Conversa**, cujo executor não implementa esse envio. A opção fica restrita à Automação.
+- O rascunho da enquete reutilizava a referência da lista de opções original. Agora
+  recebe uma cópia, evitando alterações na origem antes de emitir o novo payload.
+
+Nesta revisão, **55 exemplos RSpec e 79 testes Vitest passaram**, incluindo quatro
+novas regressões que falhavam antes das correções. Lint e `git diff --check` aprovados
+(mantido apenas o aviso preexistente do compositor). Nenhuma API real ou produção
+foi acessada; carrosséis na automação continuam usando URLs, sem upload na regra.
+
 ## Mídias e resultados de enquetes
 
 O carrossel aceita subtítulo, URL ou upload de JPEG/PNG (até 5 MB) e MP4 (até 16 MB), limitado também por `MAXIMUM_FILE_UPLOAD_SIZE`. A prévia aparece antes do envio. O servidor identifica o MIME pelo conteúdo e vincula os arquivos à conversa no Active Storage. Os arquivos permanecem armazenados com a conversa mesmo se o rascunho for descartado; seguem a exclusão da conversa. Não é criada uma mensagem ao fazer upload.

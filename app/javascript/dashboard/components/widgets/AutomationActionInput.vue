@@ -11,6 +11,9 @@ import WorkflowContactMessageInput from 'dashboard/routes/dashboard/settings/con
 // FORK: Liquid variable chips + preview for send_message / add_private_note
 import AutomationMessageVariables from 'dashboard/routes/dashboard/settings/automation/components/AutomationMessageVariables.vue';
 
+// FORK: Evolution Go automation editor.
+import AutomationInteractiveInput from 'customDashboard/components/evolution_go/AutomationInteractiveInput.vue';
+
 const CONTACT_EMAIL_TOKEN = '{{contact.email}}';
 
 export default {
@@ -24,6 +27,8 @@ export default {
     NextInput,
     WorkflowContactMessageInput,
     AutomationMessageVariables,
+    // FORK: Evolution Go automation editor.
+    AutomationInteractiveInput,
   },
   props: {
     modelValue: {
@@ -272,6 +277,11 @@ export default {
         @insert-variable="insertMessageVariable"
       />
       <!-- FORK: send_message_to_contact fields -->
+      <!-- FORK: Evolution Go automation editor. -->
+      <AutomationInteractiveInput
+        v-if="inputType === 'evolution_go_interactive'"
+        v-model="action_params"
+      />
       <WorkflowContactMessageInput
         v-if="inputType === 'contact_message'"
         v-model:action-params="contactMessageParams"

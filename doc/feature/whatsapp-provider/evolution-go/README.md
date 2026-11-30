@@ -42,7 +42,7 @@ O que muda: cliente REST, normalizer, auth, rotas, settings e payloads.
 | Entender o plano de implementação | [implementation-plan.md](./implementation-plan.md) |
 | Ver diferenças para Evolution API Node | [differences-from-evolution-api.md](./differences-from-evolution-api.md) |
 | Conferir decisões fechadas | [decisions.md](./decisions.md) |
-| Compor botões, listas, carrosséis e enquetes (editor/API) | [interactive-messages.md](./interactive-messages.md) |
+| Compor botões, listas, carrosséis e enquetes (atendimento, automações e API) | [interactive-messages.md](./interactive-messages.md) |
 | Encaminhar mensagem (pseudo-forward) | [../../message-forward/README.md](../../message-forward/README.md) |
 | Mapear contratos REST | [api-reference.md](./api-reference.md) |
 | Mapear eventos / normalizer | [webhook-events.md](./webhook-events.md) |
