@@ -1,8 +1,8 @@
 class V2::Reports::ServiceSessions::ClosedSessionsBuilder < V2::Reports::ServiceSessions::BaseBuilder
   def build
     ordered_scope = closed_sessions_scope
-                    .includes(conversation: [:contact, :assignee, :inbox, :team])
-                    .order(event_end_time: :desc)
+                    .includes(:user, :inbox, conversation: [:contact, :team])
+                    .order(event_end_time: :desc, id: :desc)
     total_count = ordered_scope.count
     sessions = paginate_scope(ordered_scope)
 
@@ -22,8 +22,8 @@ class V2::Reports::ServiceSessions::ClosedSessionsBuilder < V2::Reports::Service
       conversation_id: conversation.id,
       display_id: conversation.display_id,
       contact: serialize_resource(conversation.contact),
-      assignee: serialize_resource(conversation.assignee),
-      inbox: serialize_resource(conversation.inbox),
+      assignee: serialize_resource(event.user),
+      inbox: serialize_resource(event.inbox),
       team: serialize_resource(conversation.team),
       session_duration: session_duration_for(event),
       session_duration_business_hours: event.value_in_business_hours,

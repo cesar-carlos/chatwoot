@@ -1,12 +1,14 @@
 class V2::Reports::ServiceSessions::BaseBuilder
   include DateRangeHelper
   include V2::Reports::ServiceSessions::MetricsHelper
+  include V2::Reports::ServiceSessions::Qualification
 
   CONVERSATION_LABEL_JOIN_SQL = <<~SQL.squish.freeze
     INNER JOIN taggings
       ON taggings.taggable_id = conversations.id
      AND taggings.taggable_type = 'Conversation'
      AND taggings.context = 'labels'
+    INNER JOIN tags service_session_tags ON service_session_tags.id = taggings.tag_id
   SQL
 
   attr_reader :account, :params
@@ -48,20 +50,7 @@ class V2::Reports::ServiceSessions::BaseBuilder
   def closed_sessions_scope(apply_label_filter: true)
     scope = account.reporting_events.where(name: 'conversation_resolved')
     scope = apply_reporting_event_filters(scope, apply_label_filter: apply_label_filter)
-    apply_closed_date_filter(scope)
-  end
-
-  def first_response_scope(apply_label_filter: true)
-    scope = account.reporting_events.where(name: 'first_response')
-    scope = apply_reporting_event_filters(scope, apply_label_filter: apply_label_filter)
-    apply_closed_date_filter(scope)
-  end
-
-  def reopen_events_scope(apply_label_filter: true)
-    scope = account.reporting_events.where(name: 'conversation_opened')
-    scope = scope.where('reporting_events.value > 0')
-    scope = apply_reporting_event_filters(scope, apply_label_filter: apply_label_filter)
-    apply_closed_date_filter(scope)
+    qualified_sessions(apply_closed_date_filter(scope))
   end
 
   def apply_conversation_filters(scope, apply_label_filter: true)
@@ -85,19 +74,18 @@ class V2::Reports::ServiceSessions::BaseBuilder
   def apply_label_filter_to_conversations(scope)
     return scope if label_ids.blank?
 
-    scope
-      .joins(CONVERSATION_LABEL_JOIN_SQL)
-      .where(taggings: { tag_id: label_ids })
-      .distinct
+    scope.where(id: labeled_conversation_ids)
   end
 
   def apply_label_filter_to_reporting_events(scope)
     return scope if label_ids.blank?
 
-    scope
-      .joins(conversation: :taggings)
-      .where(taggings: { taggable_type: 'Conversation', context: 'labels', tag_id: label_ids })
-      .distinct
+    scope.where(conversation_id: labeled_conversation_ids)
+  end
+
+  def labeled_conversation_ids
+    titles = account.labels.where(id: label_ids).select(:title)
+    account.conversations.joins(CONVERSATION_LABEL_JOIN_SQL).where(service_session_tags: { name: titles }).select(:id)
   end
 
   def apply_open_session_date_filter(scope)

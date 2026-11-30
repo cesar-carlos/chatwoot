@@ -1,207 +1,196 @@
 # Service Session Reports
 
-Contrato da feature no fork. O código de API, builders, UI e i18n (`en`, `pt_BR`) está implementado. A validação em staging continua aberta.
+Contrato do relatório personalizado do fork, revisado em 29/nov/2026.
 
-## O que é uma sessão
+A regra de qualificação e as correções desta revisão estão no commit `e9f977eaa`, na branch local `codex/service-session-qualification`, baseada em `origin/main` (`cc67d6c8c`). Este documento descreve essa implementação local; ela ainda não está integrada à main nem publicada. Integração, publicação e deploy são etapas separadas. Nenhuma operação de produção faz parte desta revisão.
 
-Sessão fechada é um evento `conversation_resolved`. A duração gravada nesse evento já nasce do ciclo:
+Escopo: apenas o relatório personalizado de sessões e seus endpoints `service_session_reports`. Os contadores e relatórios nativos do Chatwoot não recebem o mínimo de cinco mensagens nesta implementação.
 
-- lock desligado: `Custom::Conversations::ResolutionCycle` usa `conversation.created_at`
-- lock ligado: o mais recente entre `created_at`, o último `conversation_opened.event_end_time` e `additional_attributes.evolution_pending_since`
+## Atendimento realizado
 
-`evolution_pending_since` cobre o ciclo Evolution que começa no primeiro inbound pós-resolve, enquanto a conversa ainda está `pending`. A mesma regra está em `Custom::Conversations::ResolutionCycle`.
+Um atendimento realizado é um ciclo encerrado (`conversation_resolved`) com **pelo menos 5 mensagens públicas enviadas por atendentes humanos ao cliente dentro daquele ciclo**.
 
-Sessão aberta é uma conversa `open` ou `pending`. O relatório calcula o início na hora da query, em `MetricsHelper::OPEN_SESSION_STARTED_AT_SQL`:
+- Cada registro de mensagem válido conta uma interação; não é exigido um par pergunta/resposta. Mensagens de vários atendentes podem compor o mínimo.
+- A mensagem deve ser `outgoing`, não privada, com `sender_type = User`, `sender_id` preenchido e status `sent`, `delivered` ou `read`.
+- Notas internas, mensagens recebidas, atividades, bots, automações, workflows, campanhas, encaminhamentos a terceiros, mensagens excluídas e envios com falha não contam.
+- Mídias enviadas como mensagens públicas humanas também podem contar. Vários anexos no mesmo registro contam apenas uma mensagem.
+- Ecos externos sem autoria humana identificada não qualificam o ciclo. O relatório não tenta inferir autoria.
+- O mínimo está centralizado em `Qualification::MINIMUM_SUPPORT_INTERACTIONS`.
+- Cinco mensagens reduzem contagens por simples abertura/fechamento, mas não comprovam a qualidade do atendimento e excluem atendimentos legítimos resolvidos com menos mensagens.
 
-- lock desligado: `conversations.created_at`, mesmo que exista `conversation_opened` mais recente
-- lock ligado: `GREATEST(created_at, último conversation_opened, evolution_pending_since)`
+`sent` é o status registrado no Chatwoot: a qualificação não exige confirmação de entrega ou leitura pelo cliente. A identificação de envio automático depende dos metadados `automation_rule_id`, `conversation_workflow_rule_id` e `campaign_id`; o relatório não analisa o texto para detectar automações sem essas marcações. Registros com `message_type = template` também ficam fora, pois a consulta exige `outgoing`.
 
-A API bifurca esse início pelo toggle. Sessões fechadas não recalculam: leem `reporting_events.value` / `value_in_business_hours`.
+### Exemplos de contagem
 
-## Acesso
+| Situação | Atendimentos realizados | Fila aberta |
+| --- | --- | --- |
+| Ciclo encerrado com 4 mensagens humanas válidas | 0 | Não |
+| Ciclo encerrado com 5 mensagens humanas válidas | 1 | Não |
+| Ciclo encerrado com 3 mensagens de um atendente e 2 de outro | 1, atribuído ao responsável no encerramento | Não |
+| Ciclo encerrado com 4 mensagens humanas e 10 automáticas | 0 | Não |
+| Conversa aberta com 5 mensagens humanas | 0 enquanto não encerrar | Sim |
+| Ciclo anterior qualificado, seguido de reabertura encerrada com apenas 4 novas mensagens | Apenas o ciclo anterior, se seu encerramento estiver na janela | Não |
 
-- `ReportPolicy#view?`: administrador, ou permissão Enterprise `report_manage`
-- rota `service-sessions` com `FEATURE_FLAGS.REPORTS` e permissões `administrator`, `report_manage`
-- sem feature flag própria
-- agente sem `report_manage` recebe 401
+A contagem não exige uma quantidade mínima de mensagens recebidas do cliente. Atribuição por agente representa o responsável registrado no encerramento, não a distribuição de mensagens entre os autores.
 
-## API
+## Limites do ciclo
 
-Base: `GET /api/v2/accounts/:account_id/service_session_reports`
+A qualificação usa mensagens com `created_at >= event_start_time` e `created_at <= event_end_time`, estritamente posteriores ao encerramento anterior da mesma conversa e conta. O encerramento anterior é ordenado por `(event_end_time, id)`.
 
-| Action | Papel |
+Essa fronteira vale com o lock de conversa única ligado ou desligado. Mensagens antigas não qualificam uma reabertura. Encerramentos duplicados no mesmo instante não reutilizam as mensagens do primeiro. Uma mensagem exatamente no instante do encerramento anterior pertence ao ciclo anterior.
+
+O relatório consulta os registros existentes; não altera eventos, mensagens, callbacks, CSAT, rollups ou relatórios nativos. A nova qualificação também se aplica a períodos históricos quando consultados. Remoção de mensagens e alterações posteriores de status podem mudar a qualificação: não há snapshot permanente de auditoria nesta entrega.
+
+As durações gravadas nos eventos continuam seguindo `Custom::Conversations::ResolutionCycle`: com lock desligado, começam em `conversation.created_at`; com lock ligado, no maior valor entre criação, último `conversation_opened` e `evolution_pending_since`. A proteção contra reutilização de mensagens é adicional e não reescreve durações históricas.
+
+Veja o [contrato de histórico único por canal](../conversation-single-history-per-channel/implementation-plan.md). O lock controla reutilização e métricas gravadas; não habilita nem desabilita o mínimo de interações deste relatório. `session_started_at` nas sessões encerradas continua refletindo `event_start_time` do evento, não o instante da quinta mensagem nem a fronteira adicional do encerramento anterior.
+
+## Fila operacional
+
+Conversas `open` e `pending` permanecem visíveis, mesmo sem mensagens humanas. Elas não entram no total de atendimentos realizados.
+
+O início usado na listagem e no aging permanece em `MetricsHelper::OPEN_SESSION_STARTED_AT_SQL`:
+
+- Lock desligado: criação da conversa.
+- Lock ligado: maior valor entre criação, último `conversation_opened` e `evolution_pending_since`.
+
+`evolution_pending_since` cobre o ciclo Evolution iniciado pelo primeiro inbound após a resolução, enquanto a conversa ainda está pendente.
+
+## Indicadores e compatibilidade
+
+| Campo | Contrato atual |
 | --- | --- |
-| `summary` | contagens, médias, P95, reopen rate, aging |
-| `open` | sessões abertas paginadas |
-| `closed` | sessões fechadas paginadas |
-| `by_agent` | uma linha por usuário da conta |
-| `by_inbox` | uma linha por inbox |
-| `by_team` | uma linha por time, mais sem time quando houver |
-| `by_label` | uma linha por etiqueta (`name` = `label.title`) |
+| `open_sessions_count` | Sessões abertas cujo início cai na janela; sem mínimo de interações |
+| `closed_sessions_count` | Ciclos qualificados encerrados na janela |
+| `total_sessions` | Igual a `closed_sessions_count`: atendimentos realizados; não soma a fila aberta |
+| `avg_session_duration`, `p95_session_resolution_time` | Durações gravadas nos encerramentos qualificados |
+| `avg_first_response_time`, `p95_first_response_time` | Primeiro evento `first_response` dentro de cada ciclo qualificado encerrado na janela; a resposta pode ser anterior ao início do filtro de datas |
+| `reopen_rate` | Fração dos encerramentos qualificados que têm um encerramento anterior, mesmo fora da janela ou não qualificado; entre 0 e 1, arredondado em quatro casas; zero sem amostra |
+| `open_sessions_avg_age_seconds`, `open_sessions_p95_age_seconds` | Snapshot da fila atual com filtros de entidade, sem janela de datas e sem mínimo de mensagens |
+| `open_sessions_aging_buckets` | Contagens acumuladas com idade maior que 24h, 72h e 7d |
 
-Query params:
+Médias e percentis sem amostra retornam `null`; a UI mostra N/D. Sem evento de primeira resposta naquele ciclo, o relatório não aproveita a resposta de um ciclo anterior nem inventa uma medida.
 
-- `since`, `until`: unix timestamp, opcionais
-- `business_hours`: `true` / `false`
-- `inbox_id`, `team_id`
-- `user_ids`, `label_ids`: CSV. A UI envia um único id por tipo
-- `page` (default `1`), `per_page` (default `25`, máximo `100`)
+`business_hours=true` usa `value_in_business_hours` nas durações, médias e percentis. Não altera contagens, qualificação, proporção de reabertura ou aging.
 
-Janela: se os dois limites vêm juntos e `since > until`, 422 `errors.reports.invalid_date_range`. Se a diferença passa de `6.months`, 422 `errors.reports.date_range_too_long`. Com só um lado, o outro fica sem teto e o limite de 6 meses não se aplica. O mesmo recorte dos summary reports.
+**Mudança de contrato:** `total_sessions` antes somava abertas e encerradas. `reopen_rate` antes dividia eventos de reabertura por encerramentos independentes, podendo superar 100%. Consumidores externos destes endpoints devem adotar as definições acima junto com a atualização do frontend.
 
-`business_hours=true` troca `value` por `value_in_business_hours` nas médias, nos P95 e em `session_duration` das fechadas. Contagens, `reopen_rate` e aging não mudam.
+## API e acesso
 
-### Summary
+Base: `GET /api/v2/accounts/:account_id/service_session_reports`.
 
-```json
-{
-  "open_sessions_count": 1,
-  "closed_sessions_count": 2,
-  "total_sessions": 3,
-  "avg_session_duration": 120.0,
-  "avg_first_response_time": 30.0,
-  "reopen_rate": 0.5,
-  "p95_first_response_time": 60,
-  "p95_session_resolution_time": 300,
-  "open_sessions_avg_age_seconds": 3600,
-  "open_sessions_p95_age_seconds": 7200,
-  "open_sessions_aging_buckets": { "over_24h": 1, "over_72h": 0, "over_7d": 0 }
-}
+| Endpoint | Resultado |
+| --- | --- |
+| `summary` | Objeto com os indicadores acima |
+| `open`, `closed` | `{ sessions, page, per_page, total_count, total_pages }` |
+| `by_agent`, `by_inbox`, `by_team`, `by_label` | Array de `{ id, name, open_sessions_count, closed_sessions_count, avg_session_duration }` |
+
+Autorização: administrador ou papel Enterprise com `report_manage`, via `ReportPolicy#view?`. Agente sem permissão recebe 401. Todas as consultas partem da conta autorizada. A rota frontend exige `FEATURE_FLAGS.REPORTS` e permissão de administrador ou `report_manage`; não há flag exclusiva.
+
+Parâmetros:
+
+- `since`, `until`: segundos Unix inteiros não negativos, opcionais. Datas inválidas, formatos estruturados e valores fora do limite suportado retornam 422. Quando ambos são enviados, início deve ser menor ou igual ao fim e a janela não pode exceder `6.months`. Um limite isolado continua permitido.
+- `business_hours`: booleano ou string `true`/`false`.
+- `inbox_id`, `team_id`: IDs inteiros positivos.
+- `user_ids`, `label_ids`: CSV de IDs positivos; a interface oferece um valor por tipo. Tokens vazios, inválidos e arrays são rejeitados com 422.
+- `page`: inteiro positivo, padrão 1, máximo 2.147.483.647.
+- `per_page`: inteiro positivo, padrão 25, limitado a 100.
+
+Valores opcionais ausentes, `null` ou string vazia são tratados como não informados. O maior timestamp aceito é `253402300799`; IDs e `per_page` aceitam no máximo `9223372036854775807` antes do limite efetivo de página. Strings booleanas `1`/`0` não substituem `true`/`false`. As fronteiras de data são inclusivas. O limite de `6.months` usa a duração ActiveSupport em segundos; não calcula seis meses de calendário a partir da data inicial.
+
+Erros de validação retornam 422 com `{ "error": "mensagem traduzida" }`: `errors.reports.invalid_filters`, `errors.reports.invalid_date_range` ou `errors.reports.date_range_too_long`. Um ID válido de outra conta não amplia o escopo da consulta; filtros sem correspondência não retornam suas sessões.
+
+Exemplo de leitura em ambiente local/staging já configurado, usando um token de usuário autorizado e datas Unix:
+
+```bash
+curl --get "$BASE_URL/api/v2/accounts/$ACCOUNT_ID/service_session_reports/summary" \
+  --header "api_access_token: $TOKEN" \
+  --data-urlencode "since=$SINCE" \
+  --data-urlencode "until=$UNTIL" \
+  --data-urlencode "business_hours=false"
 ```
 
-Médias e P95 vêm `null` sem amostra. A UI mostra N/D.
+Para conferir a listagem correspondente, substituir `summary` por `closed` e enviar `page=1&per_page=25`. `total_count` deve coincidir com `closed_sessions_count` do resumo para os mesmos filtros e dados estáveis; `total_sessions` também deve ter esse valor.
 
-- `open_sessions_count`: abertas cujo início do ciclo cai em `since`/`until`
-- `closed_sessions_count`: `conversation_resolved` com `event_end_time` na janela
-- `total_sessions`: snapshot de abertas na janela mais fechadas na janela. Não é um total único
-- `avg_session_duration` / `p95_session_resolution_time`: duração gravada no `conversation_resolved`
-- `avg_first_response_time` / `p95_first_response_time`: eventos `first_response` com `event_end_time` na janela (momento da resposta, não o fechamento). Novo evento por ciclo só existe com o lock ligado, porque `first_reply_created_at` é zerado na reabertura
-- `reopen_rate`: `conversation_opened` com `value > 0` e `event_end_time` na janela, dividido pelas fechadas da janela. `value` é o tempo desde a resolução anterior; `0` é a primeira abertura e não entra. Sem fechadas, `0.0`. Arredondado em 4 casas. Pode passar de 1, porque reaberturas e fechamentos não são pareados
-- aging: snapshot atual de `open`/`pending`, com os filtros de inbox, time, agente e label, sem janela de datas. Idade = agora menos o mesmo início de ciclo. Buckets `>24h`, `>72h`, `>7d` se acumulam
+Abertas ordenam por início do ciclo e ID, ambos decrescentes. Encerradas ordenam por `event_end_time` e ID, ambos decrescentes, para estabilizar a paginação.
 
-### Open / closed
+A listagem encerrada usa o agente e a inbox gravados no evento, alinhados ao agrupamento. Contato e time continuam sendo os atuais da conversa. Etiquetas também representam a classificação atual. O ID recebido é `Label.id` da conta, convertido para o título associado ao tag; não é `taggings.tag_id`.
 
-```json
-{
-  "sessions": [],
-  "page": 1,
-  "per_page": 25,
-  "total_count": 0,
-  "total_pages": 0
-}
-```
+O filtro de etiquetas usa subconsulta para não multiplicar eventos nem distorcer médias quando uma conversa tem várias etiquetas. No agrupamento por etiqueta, a mesma sessão pode aparecer em várias linhas; somar essas linhas não produz um total único.
 
-Abertas ordenam pelo início do ciclo, da mais nova para a mais antiga. `last_activity_at` não entra na ordem nem no filtro. Cada item traz `id` (conversation), `display_id`, `contact`, `assignee`, `inbox`, `team`, `session_started_at`, `status` (`open` ou `pending`), `waiting_since`.
+O agrupamento por agente lista membros atuais e agentes presentes nos eventos históricos ou na fila filtrada. Mantém agentes removidos da conta e acrescenta uma linha sem agente (`id: 0`) quando necessário. Se um evento ainda aponta para um usuário que não existe, esse ID permanece na linha e o nome fica indisponível. Times incluem uma linha sem time (`id: 0`, nome traduzido) quando há sessões correspondentes. Entidades atuais podem aparecer com contagens zeradas; os agrupamentos não têm paginação.
 
-Fechadas ordenam por `event_end_time DESC`. `id` é o reporting event. Também vêm `conversation_id`, `display_id`, contato, assignee, inbox, team, `session_duration` (respeita `business_hours`), `session_duration_business_hours` (sempre o valor em horário comercial), `resolved_at`, `session_started_at` (`event_start_time` gravado na resolução).
+## Interface e CSV
 
-### Agrupamentos
+Menu Reports → Service Sessions, com abas Summary, Open, Closed, By Agent, By Inbox, By Team e By Label. Textos EN e pt_BR explicam a qualificação e diferenciam fila aberta de atendimentos realizados.
 
-Array puro, sem paginação. Cada linha: `id`, `name`, `open_sessions_count`, `closed_sessions_count`, `avg_session_duration`.
+Filtros e paginação permanecem na URL. O composable `useServiceSessionReports` reutiliza `useAbortableRequest`, cancela consultas anteriores e ignora respostas obsoletas inclusive quando o transporte termina após o cancelamento. Filtros novos limpam os resultados anteriores; falhas não permitem exportar dados de uma página antiga. Troca de conta invalida o cache.
 
-Agente, inbox e label incluem entidades zeradas. Time também, e acrescenta `id: 0`, `name: null` só quando existe sessão aberta ou fechada sem time. A UI traduz essa linha como "Sem time".
+CSV é gerado no navegador: abertas/encerradas exportam a página atual; agrupamentos exportam a lista carregada; resumo não exporta. Timestamps são Unix. Aspas, separadores e quebras de linha são escapados; valores que poderiam executar fórmulas são neutralizados.
 
-Abertas agrupam por `assignee_id`, `inbox_id`, `team_id` ou etiqueta da conversa. Fechadas agrupam por `reporting_events.user_id` (assignee no momento do resolve), `inbox_id`, `conversations.team_id` ou etiqueta. O filtro `user_ids` segue a mesma divisão: assignee nas abertas, `user_id` do evento nas fechadas, no first response e no reopen.
-
-## UI
-
-- página `ServiceSessionReportsIndex.vue`, menu Reports → Service Sessions
-- abas Summary, Open, Closed, By Agent, By Inbox, By Team, By Label
-- datas e business hours em `ReportFilters`; inbox, time, agente e etiqueta em `ServiceSessionEntityFilter` (um valor por tipo, sincronizado na URL)
-- `page` na URL só para Open/Closed
-- status `open` / `pending` traduzidos (`SERVICE_SESSION_REPORTS.STATUS`)
-- CSV client-side da aba carregada. Open/Closed exportam a página atual (25). Agrupamentos exportam a lista inteira. Summary não exporta. Timestamps no CSV ficam em unix
-
-## Arquivos
+## Implementação e testes
 
 Backend:
 
-- `custom/app/controllers/api/v2/accounts/service_session_reports_controller.rb` (herda `Api::V1::Accounts::BaseController`)
-- `custom/app/builders/v2/reports/service_sessions/` (`base_builder`, `metrics_helper`, `summary`, `open`, `closed`, `agent`, `inbox`, `team`, `label`)
-- `config/routes.rb` (`# FORK:`)
-- `db/migrate/20260226124500_add_period_indexes_to_reporting_events_for_service_sessions.rb`
-- `db/migrate/20261024143000_remove_unused_current_session_opened_at_from_conversations.rb`
+- `custom/app/builders/v2/reports/service_sessions/`: escopos, qualificação, validação de filtros e agregações.
+- `custom/app/controllers/api/v2/accounts/service_session_reports_controller.rb`: autorização e fronteira da API.
+- `spec/custom/builders/v2/reports/service_sessions/` e `spec/custom/controllers/api/v2/accounts/service_session_reports_controller_spec.rb`.
+- `spec/support/service_session_helpers.rb`: mensagens históricas simuladas, sem callbacks de envio.
 
 Frontend:
 
-- `app/javascript/dashboard/api/serviceSessionReports.js`
-- `app/javascript/dashboard/routes/dashboard/settings/reports/ServiceSessionReportsIndex.vue`
-- `app/javascript/dashboard/routes/dashboard/settings/reports/components/ServiceSessionEntityFilter.vue`
-- `app/javascript/dashboard/routes/dashboard/settings/reports/helpers/reportFilterHelper.js` (`// FORK:`)
-- `app/javascript/dashboard/routes/dashboard/settings/reports/reports.routes.js` (`// FORK:`)
-- `app/javascript/dashboard/components-next/sidebar/Sidebar.vue` (`// FORK:`)
-- i18n `en` e `pt_BR` em `report.json`; label do menu em `settings.json`
+- `ServiceSessionReportsIndex.vue`, `dashboard/api/serviceSessionReports.js`.
+- `custom/app/javascript/dashboard/composables/useServiceSessionReports.js`.
+- `custom/app/javascript/dashboard/helpers/serviceSessionCsv.js`.
+- Regressões em `spec/custom/javascript/dashboard/` e testes existentes do filtro de relatórios.
 
-## `current_session_opened_at`
+As regressões cobrem mínimo 0/4/5/6, exclusão de mensagens inelegíveis, múltiplos atendentes, reabertura com ambos os locks, encerramentos duplicados, isolamento por conta, agente histórico, filtros inválidos, permissões, etiquetas com IDs diferentes dos tags, paginação, primeira resposta por ciclo, concorrência de requisições e CSV.
 
-A coluna entrou em `schema.rb` num dump de schema sem migration e sem leitor ou escritor. Os relatórios não usam essa coluna. A migration `20261024143000` remove a coluna e o índice quando existem.
+Nenhuma nova migration é necessária. Há índices existentes compatíveis com os filtros de mensagens por conversa/conta/tipo/data e de eventos por conversa/nome/data e conta/nome/data. Seu uso efetivo depende do plano escolhido pelo PostgreSQL; não foi comprovado com volume representativo nesta revisão. A existência do índice não substitui essa validação.
 
-Se a listagem de abertas ficar cara, uma coluna de início de ciclo pode voltar numa migration própria. Até lá, a fonte é o SQL de `MetricsHelper`.
+A coluna `current_session_opened_at` continua sem uso; sua remoção pertence à migration histórica `20261024143000`, não a esta mudança.
 
-## Specs
+## Validação e próximos ambientes
 
-- `spec/custom/builders/v2/reports/service_sessions/summary_builder_spec.rb` — janela, aging sem data, lock off/on, `evolution_pending_since`, business hours, P95, reopen rate acima de 1
-- `spec/custom/builders/v2/reports/service_sessions/open_sessions_builder_spec.rb` — ordem pelo início do ciclo e paginação
-- `spec/custom/builders/v2/reports/service_sessions/agent_builder_spec.rb` — assignee versus usuário do evento
-- `spec/custom/builders/v2/reports/service_sessions/team_builder_spec.rb` — linha sem time só quando há sessão
-- `spec/custom/controllers/api/v2/accounts/service_session_reports_controller_spec.rb` — auth, janela de 6 meses, metadata de `open`
+Testes executados em WSL, com banco `chatwoot_session_qualification_test` e Redis local DB 13. Nenhuma API real de WhatsApp ou operação de produção é necessária para esta regra.
 
-Não há spec de inbox/label builder nem comparação automática com os relatórios antigos.
+Resultado da revisão local em 29/nov/2026:
 
-## Fora deste relatório
+- RSpec: 71 exemplos, zero falhas, cobrindo builders e endpoints do relatório.
+- Vitest: 47 testes, zero falhas, incluindo a tela montada, API, concorrência, filtros e CSV.
+- RuboCop e ESLint dos arquivos alterados sem violações; `zeitwerk:check` aprovado.
+- Build Vite aprovado; permanecem os avisos preexistentes de tamanho dos chunks e base Browserslist desatualizada.
+- `git diff --check` aprovado; inventário com 752 marcadores `FORK:` (quatro comentários adicionados nesta revisão).
 
-- traduções além de `en` e `pt_BR`
-- SLA de thread reaberta
-- unificar Twitter/Email no resolver
-- mudar o contrato dos relatórios já existentes
-- flag de menu exclusiva
+Essas evidências pertencem à implementação de `e9f977eaa`; a revisão posterior de documentação não executa novamente as suítes. Os quatro exemplos de `agent_builder_spec.rb` também passaram após a extração final de método exigida pelo lint; são parte dos 71 exemplos, não quatro casos adicionais.
 
-## Pendente em staging
+### Reproduzir a validação simulada
 
-- [ ] branch e migration `20261024143000` aplicadas
-- [ ] `EXPLAIN` das queries principais usa `index_reporting_events_on_account_name_event_end_time` e `index_reporting_events_on_account_inbox_name_event_end_time`
-- [ ] smoke 200 de `summary`, `open`, `closed`, `by_agent`, `by_inbox`, `by_team`, `by_label`
-- [ ] `since`/`until`, `business_hours`, `inbox_id`, `team_id`, `user_ids`, `label_ids`
-- [ ] inbox com lock ligado: início do ciclo coerente com `conversation_opened` e, no Evolution pending, com `evolution_pending_since`
-- [ ] inbox com lock desligado: abertas contam a partir de `created_at`
-- [ ] UI: abas, loading, vazio, erro, i18n `en` e `pt_BR`, CSV da página atual
-- [ ] relatórios existentes sem regressão
-- [ ] Go/No-Go registrado (data, responsável, observação)
-
-## Runbook ON/OFF
-
-Inputs: `ACCOUNT_ID`, `INBOX_ON_ID`, `INBOX_OFF_ID`, `SINCE`, `UNTIL`, `TOKEN`, `BASE_URL`.
+Em uma cópia Linux com dependências instaladas, confirmar previamente banco, Redis, storage e credenciais exclusivamente de teste conforme as [regras de desenvolvimento](../../../.cursor/rules/chatwoot-dev-commands.mdc). Não apontar estes comandos para produção.
 
 ```bash
-bundle exec rails runner "
-account = Account.find(ENV.fetch('ACCOUNT_ID'))
-on_inbox = account.inboxes.find(ENV.fetch('INBOX_ON_ID'))
-off_inbox = account.inboxes.find(ENV.fetch('INBOX_OFF_ID'))
-puts \"ON inbox lock_to_single_conversation=#{on_inbox.lock_to_single_conversation}\"
-puts \"OFF inbox lock_to_single_conversation=#{off_inbox.lock_to_single_conversation}\"
-"
+eval "$(rbenv init -)"
+RAILS_ENV=test VITE_RUBY_AUTO_BUILD=false bundle exec rspec \
+  spec/custom/builders/v2/reports/service_sessions \
+  spec/custom/controllers/api/v2/accounts/service_session_reports_controller_spec.rb
+
+pnpm exec vitest run \
+  spec/custom/javascript/dashboard/components/serviceSessionReports.spec.js \
+  spec/custom/javascript/dashboard/composables/useServiceSessionReports.spec.js \
+  spec/custom/javascript/dashboard/helper/serviceSessionReportsApi.spec.js \
+  spec/custom/javascript/dashboard/helper/serviceSessionCsv.spec.js \
+  app/javascript/dashboard/routes/dashboard/settings/reports/helpers/reportFilterHelper.spec.js \
+  --minWorkers=1 --maxWorkers=2
 ```
 
-Summary por inbox:
+### Aceite em staging
 
-```bash
-curl -sS -H "Authorization: Bearer $TOKEN" \
-  "$BASE_URL/api/v2/accounts/$ACCOUNT_ID/service_session_reports/summary?since=$SINCE&until=$UNTIL&inbox_id=$INBOX_ON_ID&business_hours=false"
-```
+Antes de um deploy autorizado, validar em staging:
 
-Esperado no summary: `open_sessions_count`, `closed_sessions_count`, `total_sessions`, `avg_session_duration`, `avg_first_response_time`, `reopen_rate`, `p95_first_response_time`, `p95_session_resolution_time`, `open_sessions_avg_age_seconds`, `open_sessions_p95_age_seconds`, `open_sessions_aging_buckets`.
-
-Open, closed e by_agent, repetir com `INBOX_OFF_ID`:
-
-```bash
-curl -sS -H "Authorization: Bearer $TOKEN" \
-  "$BASE_URL/api/v2/accounts/$ACCOUNT_ID/service_session_reports/open?since=$SINCE&until=$UNTIL&inbox_id=$INBOX_ON_ID"
-```
-
-`open` e `closed` respondem `sessions`, `page`, `per_page`, `total_count`, `total_pages`. Agrupamentos respondem um array.
-
-`business_hours=true` pode mudar médias e P95. Contagens e aging permanecem.
-
-Na UI, alternar as sete abas, datas, business hours, um filtro de entidade, estado vazio e os dois idiomas. CSV de Open/Closed cobre só a página visível.
-
-Fechar o pendente de staging quando API e UI passarem nos dois toggles, sem erro novo de reports no log e sem regressão dos relatórios atuais.
+- Resolução com 4 mensagens não conta; com 5 conta em resumo, listagem, agrupamentos e CSV.
+- Uma nova reabertura precisa de 5 novas mensagens; notas, automações e falhas não ajudam a atingir o mínimo.
+- A fila aberta continua visível, inclusive com zero mensagens humanas.
+- Filtros de conta, agente, caixa, time, etiqueta, período e horário comercial; agentes sem permissão continuam bloqueados.
+- Comparar resultados históricos considerando a mudança de contrato documentada; conferir consumidores externos.
+- Executar `EXPLAIN (ANALYZE, BUFFERS)` com volume representativo, especialmente resumo com período amplo e filtros por etiquetas.
+- Conferir interface e CSV nos dois idiomas.

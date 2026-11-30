@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-RSpec.describe V2::Reports::ServiceSessions::SummaryBuilder do
+RSpec.describe V2::Reports::ServiceSessions::SummaryBuilder, :service_sessions do
   let(:account) { create(:account) }
   let(:inbox) { create(:inbox, account: account) }
   let(:user) { create(:user, account: account, role: :agent) }
@@ -72,8 +72,9 @@ RSpec.describe V2::Reports::ServiceSessions::SummaryBuilder do
           value: 30,
           value_in_business_hours: 20,
           event_start_time: 3.days.ago,
-          event_end_time: 2.days.ago
+          event_end_time: 2.days.ago - 1.hour
         )
+        account.reporting_events.where(name: 'conversation_resolved').each { |event| insert_support_messages(event) }
       end
 
       it 'returns basic session metrics' do
@@ -81,7 +82,7 @@ RSpec.describe V2::Reports::ServiceSessions::SummaryBuilder do
 
         expect(report[:open_sessions_count]).to eq(1)
         expect(report[:closed_sessions_count]).to eq(1)
-        expect(report[:total_sessions]).to eq(2)
+        expect(report[:total_sessions]).to eq(1)
         expect(report[:avg_session_duration]).to eq(120.0)
         expect(report[:avg_first_response_time]).to eq(30.0)
         expect(report[:reopen_rate]).to eq(0.0)
@@ -324,13 +325,14 @@ RSpec.describe V2::Reports::ServiceSessions::SummaryBuilder do
             event_end_time: 1.day.ago
           )
         end
+        account.reporting_events.where(name: 'conversation_resolved').each { |event| insert_support_messages(event) }
       end
 
-      it 'divides reopen events by closed sessions and ignores first opens' do
+      it 'excludes later reopens that have not produced a qualified closed cycle' do
         report = builder.build
 
         expect(report[:closed_sessions_count]).to eq(1)
-        expect(report[:reopen_rate]).to eq(2.0)
+        expect(report[:reopen_rate]).to eq(0.0)
       end
     end
   end

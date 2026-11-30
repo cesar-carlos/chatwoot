@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+// FORK: protect report CSV cells supplied by contacts and agents.
+import { escapeServiceSessionCsvValue as escapeCsvValue } from 'customDashboard/helpers/serviceSessionCsv';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { formatTime } from '@chatwoot/utils';
@@ -9,7 +11,8 @@ import ReportFilters from './components/ReportFilters.vue';
 import ServiceSessionEntityFilter from './components/ServiceSessionEntityFilter.vue';
 import PaginationFooter from 'dashboard/components-next/pagination/PaginationFooter.vue';
 import V4Button from 'dashboard/components-next/button/Button.vue';
-import ServiceSessionReportsAPI from 'dashboard/api/serviceSessionReports';
+// FORK: keep report requests and qualification results consistent across filter changes.
+import { useServiceSessionReports } from 'customDashboard/composables/useServiceSessionReports';
 import {
   downloadCsvFile,
   generateFileName,
@@ -27,9 +30,10 @@ const router = useRouter();
 const LIST_PER_PAGE = 25;
 const entityUrlParams = parseServiceSessionEntityURLParams(route.query);
 
-const isLoading = ref(false);
-const summary = ref(null);
-const tabData = ref({});
+const { isLoading, summary, tabData, reset, fetchReport } =
+  useServiceSessionReports(() =>
+    useAlert(t('SERVICE_SESSION_REPORTS.ERRORS.FETCH_FAILED'))
+  );
 const listPage = ref(parseServiceSessionListURLParams(route.query).page);
 const filters = ref({
   since: null,
@@ -51,16 +55,6 @@ const tabs = computed(() => [
   { id: 'byTeam', label: t('SERVICE_SESSION_REPORTS.TABS.BY_TEAM') },
   { id: 'byLabel', label: t('SERVICE_SESSION_REPORTS.TABS.BY_LABEL') },
 ]);
-
-const tabFetchers = {
-  summary: 'summary',
-  open: 'open',
-  closed: 'closed',
-  byAgent: 'byAgent',
-  byInbox: 'byInbox',
-  byTeam: 'byTeam',
-  byLabel: 'byLabel',
-};
 
 const isListTab = tabId => tabId === 'open' || tabId === 'closed';
 
@@ -195,25 +189,7 @@ function buildRequestParams(tabId) {
 }
 
 async function fetchDataForTab(tabId, force = false) {
-  const method = tabFetchers[tabId];
-  if (!method) return;
-  if (!force && tabData.value[tabId] && tabId !== 'summary') return;
-
-  isLoading.value = true;
-  try {
-    const { data } = await ServiceSessionReportsAPI[method](
-      buildRequestParams(tabId)
-    );
-    if (tabId === 'summary') {
-      summary.value = data;
-    } else {
-      tabData.value = { ...tabData.value, [tabId]: data };
-    }
-  } catch {
-    useAlert(t('SERVICE_SESSION_REPORTS.ERRORS.FETCH_FAILED'));
-  } finally {
-    isLoading.value = false;
-  }
+  await fetchReport(tabId, buildRequestParams(tabId), force);
 }
 
 async function onFilterChange({ from, to, businessHours }) {
@@ -224,7 +200,7 @@ async function onFilterChange({ from, to, businessHours }) {
     businessHours,
   };
   resetListPage();
-  tabData.value = {};
+  reset();
   await fetchDataForTab(activeTab.value, true);
 }
 
@@ -237,7 +213,7 @@ async function onEntityFilterChange(entityFilters) {
     labelIds: entityFilters.label_ids,
   };
   resetListPage();
-  tabData.value = {};
+  reset();
   await fetchDataForTab(activeTab.value, true);
 }
 
@@ -257,9 +233,21 @@ async function onListPageChange(page) {
   await fetchDataForTab(activeTab.value, true);
 }
 
+watch(
+  () => route.params.accountId,
+  () => {
+    reset();
+    fetchDataForTab(activeTab.value, true);
+  }
+);
+
 const formatName = row => {
   if (row?.id === 0) {
-    return t('SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_TEAM');
+    return t(
+      activeTab.value === 'byAgent'
+        ? 'SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_AGENT'
+        : 'SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_TEAM'
+    );
   }
 
   return (
@@ -281,14 +269,6 @@ const formatStatus = status => {
 
 const formatSessionDuration = row => formatSeconds(row.session_duration);
 
-const escapeCsvValue = value => {
-  const stringValue = value == null ? '' : String(value);
-  if (/[",\n]/.test(stringValue)) {
-    return `"${stringValue.replace(/"/g, '""')}"`;
-  }
-  return stringValue;
-};
-
 const SERVICE_SESSION_PRESERVED_QUERY_KEYS = [
   'inbox_id',
   'team_id',
@@ -299,7 +279,11 @@ const SERVICE_SESSION_PRESERVED_QUERY_KEYS = [
 
 const csvNameForRow = row => {
   if (row?.id === 0) {
-    return t('SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_TEAM');
+    return t(
+      activeTab.value === 'byAgent'
+        ? 'SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_AGENT'
+        : 'SERVICE_SESSION_REPORTS.COMMON.UNASSIGNED_TEAM'
+    );
   }
 
   return row?.name || row?.title || '';
