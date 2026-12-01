@@ -130,26 +130,31 @@ const summaryCards = computed(() => {
     {
       key: 'openAvgAge',
       label: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AVG_AGE'),
+      hint: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AGE_HINT'),
       value: formatSeconds(value.open_sessions_avg_age_seconds),
     },
     {
       key: 'openP95Age',
       label: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_P95_AGE'),
+      hint: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AGE_HINT'),
       value: formatSeconds(value.open_sessions_p95_age_seconds),
     },
     {
       key: 'openOver24h',
       label: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_OVER_24H'),
+      hint: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AGE_HINT'),
       value: formatCount(value.open_sessions_aging_buckets?.over_24h),
     },
     {
       key: 'openOver72h',
       label: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_OVER_72H'),
+      hint: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AGE_HINT'),
       value: formatCount(value.open_sessions_aging_buckets?.over_72h),
     },
     {
       key: 'openOver7d',
       label: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_OVER_7D'),
+      hint: t('SERVICE_SESSION_REPORTS.METRICS.OPEN_SESSIONS_AGE_HINT'),
       value: formatCount(value.open_sessions_aging_buckets?.over_7d),
     },
   ];
@@ -255,6 +260,19 @@ const formatName = row => {
   );
 };
 
+const conversationLink = displayId => ({
+  name: 'inbox_conversation',
+  params: {
+    accountId: route.params.accountId,
+    conversation_id: String(displayId),
+  },
+});
+
+const formatConversation = displayId =>
+  Number.isFinite(displayId)
+    ? `#${displayId}`
+    : t('SERVICE_SESSION_REPORTS.COMMON.NOT_AVAILABLE');
+
 const formatUnixTime = value =>
   Number.isFinite(value)
     ? new Date(value * 1000).toLocaleString()
@@ -294,6 +312,7 @@ const csvValue = value => (value == null ? '' : String(value));
 const csvRowsForActiveTab = () => {
   if (activeTab.value === 'open') {
     return openRows.value.map(row => [
+      csvValue(row.display_id),
       csvNameForRow(row.contact),
       csvNameForRow(row.assignee),
       csvNameForRow(row.inbox),
@@ -304,6 +323,7 @@ const csvRowsForActiveTab = () => {
 
   if (activeTab.value === 'closed') {
     return closedRows.value.map(row => [
+      csvValue(row.display_id),
       csvNameForRow(row.contact),
       csvNameForRow(row.assignee),
       csvNameForRow(row.inbox),
@@ -327,6 +347,7 @@ const csvRowsForActiveTab = () => {
 const csvHeadersForActiveTab = () => {
   if (activeTab.value === 'open') {
     return [
+      t('SERVICE_SESSION_REPORTS.TABLE.CONVERSATION'),
       t('SERVICE_SESSION_REPORTS.TABLE.CONTACT'),
       t('SERVICE_SESSION_REPORTS.TABLE.AGENT'),
       t('SERVICE_SESSION_REPORTS.TABLE.INBOX'),
@@ -337,6 +358,7 @@ const csvHeadersForActiveTab = () => {
 
   if (activeTab.value === 'closed') {
     return [
+      t('SERVICE_SESSION_REPORTS.TABLE.CONVERSATION'),
       t('SERVICE_SESSION_REPORTS.TABLE.CONTACT'),
       t('SERVICE_SESSION_REPORTS.TABLE.AGENT'),
       t('SERVICE_SESSION_REPORTS.TABLE.INBOX'),
@@ -460,6 +482,9 @@ const downloadReports = () => {
         <thead>
           <tr class="text-left border-b border-n-weak">
             <th class="p-3">
+              {{ $t('SERVICE_SESSION_REPORTS.TABLE.CONVERSATION') }}
+            </th>
+            <th class="p-3">
               {{ $t('SERVICE_SESSION_REPORTS.TABLE.CONTACT') }}
             </th>
             <th class="p-3">
@@ -478,7 +503,7 @@ const downloadReports = () => {
         </thead>
         <tbody>
           <tr v-if="!openRows.length">
-            <td class="p-3 text-n-slate-11" colspan="5">
+            <td class="p-3 text-n-slate-11" colspan="6">
               {{ $t('SERVICE_SESSION_REPORTS.EMPTY_STATE.NO_DATA') }}
             </td>
           </tr>
@@ -487,6 +512,14 @@ const downloadReports = () => {
             :key="row.id"
             class="border-b border-n-weak"
           >
+            <td class="p-3">
+              <router-link
+                :to="conversationLink(row.display_id)"
+                class="text-n-brand hover:underline"
+              >
+                {{ formatConversation(row.display_id) }}
+              </router-link>
+            </td>
             <td class="p-3">{{ formatName(row.contact) }}</td>
             <td class="p-3">{{ formatName(row.assignee) }}</td>
             <td class="p-3">{{ formatName(row.inbox) }}</td>
@@ -512,6 +545,9 @@ const downloadReports = () => {
         <thead>
           <tr class="text-left border-b border-n-weak">
             <th class="p-3">
+              {{ $t('SERVICE_SESSION_REPORTS.TABLE.CONVERSATION') }}
+            </th>
+            <th class="p-3">
               {{ $t('SERVICE_SESSION_REPORTS.TABLE.CONTACT') }}
             </th>
             <th class="p-3">
@@ -530,7 +566,7 @@ const downloadReports = () => {
         </thead>
         <tbody>
           <tr v-if="!closedRows.length">
-            <td class="p-3 text-n-slate-11" colspan="5">
+            <td class="p-3 text-n-slate-11" colspan="6">
               {{ $t('SERVICE_SESSION_REPORTS.EMPTY_STATE.NO_DATA') }}
             </td>
           </tr>
@@ -539,6 +575,14 @@ const downloadReports = () => {
             :key="row.id"
             class="border-b border-n-weak"
           >
+            <td class="p-3">
+              <router-link
+                :to="conversationLink(row.display_id)"
+                class="text-n-brand hover:underline"
+              >
+                {{ formatConversation(row.display_id) }}
+              </router-link>
+            </td>
             <td class="p-3">{{ formatName(row.contact) }}</td>
             <td class="p-3">{{ formatName(row.assignee) }}</td>
             <td class="p-3">{{ formatName(row.inbox) }}</td>

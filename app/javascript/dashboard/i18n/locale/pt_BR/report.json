@@ -805,7 +805,7 @@
   },
   "SERVICE_SESSION_REPORTS": {
     "HEADER": "Relatórios de Atendimentos",
-    "DESCRIPTION": "Um atendimento realizado exige pelo menos 5 mensagens públicas de atendentes humanos no mesmo ciclo encerrado. Notas internas, mensagens automáticas e envios com falha não contam. Sessões abertas continuam visíveis na fila operacional.",
+    "DESCRIPTION": "Um atendimento realizado exige pelo menos 3 mensagens públicas do atendente no mesmo ciclo, da abertura ao encerramento. Texto, áudio (nota de voz) e respostas enviadas pelo celular/WhatsApp do agente contam. Mensagens do cliente, notas internas, automações e envios com falha não entram na soma. Sessões abertas continuam visíveis na fila operacional.",
     "LOADING": "Carregando relatórios de atendimentos...",
     "ERRORS": {
       "FETCH_FAILED": "Falha ao carregar relatórios de atendimentos"
@@ -836,7 +836,7 @@
       "OPEN_SESSIONS": "Atendimentos Abertos",
       "CLOSED_SESSIONS": "Sessões encerradas qualificadas",
       "TOTAL_SESSIONS": "Atendimentos realizados",
-      "TOTAL_SESSIONS_HINT": "Ciclos encerrados com pelo menos 5 mensagens válidas do suporte humano. Sessões abertas não entram neste total.",
+      "TOTAL_SESSIONS_HINT": "Ciclos encerrados com pelo menos 3 mensagens públicas válidas do atendente (texto, áudio ou respostas pelo celular/WhatsApp). Mensagens do cliente não entram neste total.",
       "AVG_SESSION_DURATION": "Duração Média",
       "AVG_FIRST_RESPONSE_TIME": "Tempo Médio de Primeira Resposta",
       "REOPEN_RATE": "Proporção de atendimentos reabertos",
@@ -846,10 +846,12 @@
       "OPEN_SESSIONS_P95_AGE": "P95 de Idade das Sessões Abertas",
       "OPEN_SESSIONS_OVER_24H": "Sessões Abertas > 24h",
       "OPEN_SESSIONS_OVER_72H": "Sessões Abertas > 72h",
-      "OPEN_SESSIONS_OVER_7D": "Sessões Abertas > 7d"
+      "OPEN_SESSIONS_OVER_7D": "Sessões Abertas > 7d",
+      "OPEN_SESSIONS_AGE_HINT": "Fila atual aberta/pendente com os filtros de entidade. A janela de datas não se aplica."
     },
     "TABLE": {
       "NAME": "Nome",
+      "CONVERSATION": "Conversa",
       "CONTACT": "Contato",
       "AGENT": "Agente",
       "INBOX": "Caixa de Entrada",

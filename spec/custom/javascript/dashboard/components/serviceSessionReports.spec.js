@@ -38,7 +38,7 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/api/serviceSessionReports', () => ({
-  default: { summary: vi.fn(), byAgent: vi.fn(), open: vi.fn() },
+  default: { summary: vi.fn(), byAgent: vi.fn(), open: vi.fn(), closed: vi.fn() },
 }));
 vi.mock('dashboard/helper/downloadHelper', () => ({
   downloadCsvFile: vi.fn(),
@@ -104,6 +104,33 @@ describe('service session report screen', () => {
       'report.csv',
       expect.stringContaining('UNASSIGNED_AGENT')
     );
+  });
+
+  it('links a closed session to the conversation', async () => {
+    API.closed.mockResolvedValue({
+      data: {
+        sessions: [
+          {
+            id: 9,
+            display_id: 42,
+            contact: { id: 1, name: 'Ada' },
+            assignee: { id: 2, name: 'Agent' },
+            inbox: { id: 3, name: 'WhatsApp' },
+            session_duration: 60,
+            resolved_at: 1,
+          },
+        ],
+        page: 1,
+        per_page: 25,
+        total_count: 1,
+      },
+    });
+    await wrapper
+      .findAll('button')
+      .find(item => item.text() === 'SERVICE_SESSION_REPORTS.TABS.CLOSED')
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('#42');
   });
 
   it('reloads and clears cached data when the account changes', async () => {

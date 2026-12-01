@@ -2,12 +2,14 @@ class V2::Reports::ServiceSessions::AgentBuilder < V2::Reports::ServiceSessions:
   def build
     open_counts = open_sessions_scope.group(:assignee_id).count
     closed_by_user = closed_sessions_by_agent
-    user_ids = (account.account_users.pluck(:user_id) + open_counts.keys + closed_by_user.keys).uniq
-    users_by_id = User.where(id: user_ids.compact).index_by(&:id)
+    agent_ids = agent_ids_for_rows(open_counts, closed_by_user)
+    users_by_id = User.where(id: agent_ids.compact).index_by(&:id)
 
-    user_ids.map do |user_id|
-      build_agent_row(user_id, users_by_id[user_id], open_counts[user_id], closed_by_user[user_id])
-    end
+    sort_grouped_rows(
+      agent_ids.map do |agent_id|
+        build_agent_row(agent_id, users_by_id[agent_id], open_counts[agent_id], closed_by_user[agent_id])
+      end
+    )
   end
 
   private
@@ -18,6 +20,13 @@ class V2::Reports::ServiceSessions::AgentBuilder < V2::Reports::ServiceSessions:
       Arel.sql('COUNT(*)'),
       Arel.sql("AVG(reporting_events.#{metric_column})")
     ).index_by(&:first)
+  end
+
+  def agent_ids_for_rows(open_counts, closed_by_user)
+    activity_ids = (open_counts.keys + closed_by_user.keys).uniq
+    return (user_ids + activity_ids).uniq if user_ids.present?
+
+    (account.account_users.pluck(:user_id) + activity_ids).uniq
   end
 
   def build_agent_row(user_id, user, open_count, closed_row)

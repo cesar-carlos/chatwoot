@@ -4,9 +4,9 @@ class V2::Reports::ServiceSessions::TeamBuilder < V2::Reports::ServiceSessions::
   def build
     open_counts = open_sessions_by_team
     closed_by_team = closed_sessions_by_team
-    rows = account.teams.map { |team| build_team_row(team, open_counts, closed_by_team) }
-    rows << build_unassigned_row(open_counts, closed_by_team) if unassigned_sessions?(open_counts, closed_by_team)
-    rows
+    rows = teams_for_rows.map { |team| build_team_row(team, open_counts, closed_by_team) }
+    rows << build_unassigned_row(open_counts, closed_by_team) if include_unassigned_row?(open_counts, closed_by_team)
+    sort_grouped_rows(rows)
   end
 
   private
@@ -16,8 +16,7 @@ class V2::Reports::ServiceSessions::TeamBuilder < V2::Reports::ServiceSessions::
   end
 
   def closed_sessions_by_team
-    closed_sessions_scope
-      .joins(:conversation)
+    join_conversations(closed_sessions_scope)
       .group('conversations.team_id')
       .pluck(
         'conversations.team_id',
@@ -25,6 +24,12 @@ class V2::Reports::ServiceSessions::TeamBuilder < V2::Reports::ServiceSessions::
         Arel.sql("AVG(reporting_events.#{metric_column})")
       )
       .index_by(&:first)
+  end
+
+  def teams_for_rows
+    return account.teams.where(id: team_id) if team_id.present?
+
+    account.teams
   end
 
   def build_team_row(team, open_counts, closed_by_team)
@@ -51,7 +56,9 @@ class V2::Reports::ServiceSessions::TeamBuilder < V2::Reports::ServiceSessions::
     }
   end
 
-  def unassigned_sessions?(open_counts, closed_by_team)
+  def include_unassigned_row?(open_counts, closed_by_team)
+    return false if team_id.present?
+
     (open_counts[nil] || 0).positive? || (closed_by_team[nil]&.second || 0).positive?
   end
 end

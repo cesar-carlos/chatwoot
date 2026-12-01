@@ -847,7 +847,7 @@
   },
   "SERVICE_SESSION_REPORTS": {
     "HEADER": "Service Sessions",
-    "DESCRIPTION": "Completed service requires at least 5 public messages from human agents in the same cycle. Internal notes, automated messages and failed sends do not count. Open sessions remain visible as operational backlog.",
+    "DESCRIPTION": "Completed service requires at least 3 public messages from human agents in the same closed cycle, from opening to resolution. Agent text, audio (voice notes) and replies sent from the phone/WhatsApp app count. Customer messages, internal notes, automated messages and failed sends do not count. Open sessions remain visible as operational backlog.",
     "LOADING": "Loading service session reports...",
     "ERRORS": {
       "FETCH_FAILED": "Failed to fetch service session reports"
@@ -878,7 +878,7 @@
       "OPEN_SESSIONS": "Open Sessions",
       "CLOSED_SESSIONS": "Qualified closed sessions",
       "TOTAL_SESSIONS": "Completed services",
-      "TOTAL_SESSIONS_HINT": "Closed cycles with at least 5 valid human support messages. Open sessions are not included.",
+      "TOTAL_SESSIONS_HINT": "Closed cycles with at least 3 valid public agent messages (text, audio or phone/WhatsApp replies). Customer messages are not included.",
       "AVG_SESSION_DURATION": "Avg. Session Duration",
       "AVG_FIRST_RESPONSE_TIME": "Avg. First Response Time",
       "REOPEN_RATE": "Reopened share of completed services",
@@ -888,10 +888,12 @@
       "OPEN_SESSIONS_P95_AGE": "Open Sessions P95 Age",
       "OPEN_SESSIONS_OVER_24H": "Open Sessions > 24h",
       "OPEN_SESSIONS_OVER_72H": "Open Sessions > 72h",
-      "OPEN_SESSIONS_OVER_7D": "Open Sessions > 7d"
+      "OPEN_SESSIONS_OVER_7D": "Open Sessions > 7d",
+      "OPEN_SESSIONS_AGE_HINT": "Current open/pending backlog with entity filters. The date range does not apply."
     },
     "TABLE": {
       "NAME": "Name",
+      "CONVERSATION": "Conversation",
       "CONTACT": "Contact",
       "AGENT": "Agent",
       "INBOX": "Inbox",

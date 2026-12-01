@@ -13,7 +13,11 @@ O repositório em `/root/chatwoot` recebeu `git pull --ff-only origin main`.
 - Foram integradas as branches de relatórios qualificados, automação interativa,
   revisão de recebimento Evolution Go, Wavoip, conexão pessoal ChatGPT, rules e
   operação em containers. Conflitos antigos de testes/documentação Evolution Go
-  preservaram os contratos já corrigidos na main.
+  preservaram os contratos já corrigidos na main. O relatório de sessões
+  integrado nessa atualização ainda qualifica atendimento realizado com **5**
+  mensagens públicas humanas. O contrato de 1/dez/2026 (mínimo 3 mensagens do
+  agente, ecos de celular, filtros de agrupamento) está em
+  `codex/service-session-min-three` e ainda não está nesta produção.
 - Validação local: suíte Ruby principal com 828 exemplos aprovados, suíte
   complementar com 66 exemplos aprovados (há sobreposição), 434 testes frontend,
   seis testes dos utilitários operacionais, lint direcionado, build de assets,
@@ -136,7 +140,10 @@ Os scripts operacionais não fazem deploy automático. Testes do buffer:
   aprovado. O buffer de webhooks tem seis testes simulados aprovados.
 - A regra de relatórios com cinco interações está em
   `codex/service-session-qualification`; ela não fazia parte dessa base da
-  `main` e não deve ser apresentada como incluída nesta imagem.
+  `main` e não deve ser apresentada como incluída nesta imagem. Depois disso,
+  a regra de 5 foi integrada à `main` em 30/nov/2026; o contrato ainda não
+  publicado (mínimo 3 mensagens do agente) está em
+  `codex/service-session-min-three`.
 
 Os arquivos privados da operação ficam em `/root/chatwoot-container-migration`,
 e o Compose de execução em `/root/chatwoot-containers/compose.yaml`. O backup

@@ -186,4 +186,15 @@ class V2::Reports::ServiceSessions::BaseBuilder
       name: resource.try(:name) || resource.try(:title)
     }
   end
+
+  # Label/team grouping needs conversations in scope. The team filter already joins it.
+  def join_conversations(scope)
+    team_id.present? ? scope : scope.joins(:conversation)
+  end
+
+  def sort_grouped_rows(rows)
+    rows.sort_by do |row|
+      [-row[:closed_sessions_count].to_i, -row[:open_sessions_count].to_i, row[:name].to_s.downcase]
+    end
+  end
 end

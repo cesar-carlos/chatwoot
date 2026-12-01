@@ -27,7 +27,7 @@ Allow users to choose, per channel/inbox, between:
   - Toggle OFF → existing duration/event behavior preserved
   - Toggle ON → per-cycle metrics (resolution time, first response, CSAT adapt to reopen cycles)
 
-The separate [Service Session Reports qualification rule](../service-session-reports/implementation-plan.md) requires a closed cycle with at least five valid public human-agent messages to count as completed service, with either toggle value. It preserves open/pending backlog visibility and does not change native reports, stored events or CSAT. The qualification implementation is in local commit `e9f977eaa`, pending main integration/publication; see that document for its status and validation evidence.
+The separate [Service Session Reports qualification rule](../service-session-reports/implementation-plan.md) requires a closed cycle with at least three valid public human-agent messages to count as completed service, with either toggle value. Customer messages do not count. Agent voice notes and phone/WhatsApp replies count. It preserves open/pending backlog visibility and does not change native reports, stored events or CSAT. This three-message contract lives on `codex/service-session-min-three`; `origin/main` and production still use five until that branch is integrated.
 
 ## Current State (Technical Summary)
 

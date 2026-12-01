@@ -69,5 +69,16 @@ RSpec.describe V2::Reports::ServiceSessions::AgentBuilder, :service_sessions do
     it 'does not add an empty unassigned row' do
       expect(builder.build.map { |row| row[:id] }).not_to include(0)
     end
+
+    it 'lists only the filtered agent' do
+      rows = described_class.new(account: account, params: params.merge(user_ids: agent_b.id.to_s)).build
+
+      expect(rows.map { |row| row[:id] }).to eq([agent_b.id])
+      expect(rows.sole).to include(closed_sessions_count: 1, open_sessions_count: 0)
+    end
+
+    it 'sorts agents with completed services first' do
+      expect(builder.build.map { |row| row[:id] }).to eq([agent_b.id, agent_a.id])
+    end
   end
 end

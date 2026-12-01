@@ -146,7 +146,7 @@ RSpec.describe 'Service Session Reports API', :service_sessions, type: :request 
     end
 
     it 'uses the same minimum for the summary, closed list and group counts' do
-      insert_support_messages(event, count: 4)
+      insert_support_messages(event, count: 2)
       headers = admin.create_new_auth_token
       get "/api/v2/accounts/#{account.id}/service_session_reports/summary", headers: headers
       expect(response.parsed_body['total_sessions']).to eq(0)

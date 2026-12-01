@@ -18,12 +18,36 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
     V2::Reports::ServiceSessions::SummaryBuilder.new(account: account, params: filters).build
   end
 
-  [0, 4, 5, 6].each do |count|
-    it "requires five human messages (#{count} messages)" do
+  [0, 2, 3, 4].each do |count|
+    it "requires three agent messages (#{count} messages)" do
       insert_support_messages(event, count: count)
-      expected = count >= 5 ? 1 : 0
+      expected = count >= 3 ? 1 : 0
       expect(report).to include(closed_sessions_count: expected, total_sessions: expected)
     end
+  end
+
+  it 'does not count customer messages toward the cycle minimum' do
+    insert_contact_messages(event, count: 5)
+    insert_support_messages(event, count: 2)
+    expect(report[:total_sessions]).to eq(0)
+  end
+
+  it 'counts an agent voice note without text as a cycle interaction' do
+    insert_support_messages(event, count: 2)
+    insert_agent_audio_messages(event)
+    expect(report[:total_sessions]).to eq(1)
+  end
+
+  it 'counts a WhatsApp phone echo without a User sender as an agent interaction' do
+    insert_support_messages(event, count: 2)
+    insert_phone_echo_messages(event)
+    expect(report[:total_sessions]).to eq(1)
+  end
+
+  it 'does not count an automated welcome toward the cycle minimum' do
+    insert_support_messages(event, count: 2)
+    insert_support_messages(event, count: 1, content_attributes: { automation_rule_id: 7 })
+    expect(report[:total_sessions]).to eq(0)
   end
 
   [
@@ -35,8 +59,8 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
     { content_attributes: { deleted: true } }, { additional_attributes: { campaign_id: 7 } }
   ].each do |attributes|
     it "excludes nonqualifying messages: #{attributes}" do
-      insert_support_messages(event, count: 4)
-      insert_support_messages(event, count: 5, **attributes)
+      insert_support_messages(event, count: 2)
+      insert_support_messages(event, count: 3, **attributes)
       expect(report[:total_sessions]).to eq(0)
     end
   end
@@ -49,9 +73,9 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
   end
 
   it 'does not count messages before the start or after resolution' do
-    insert_support_messages(event, count: 4)
-    insert_support_messages(event, count: 5, created_at: start_time - 1.second)
-    insert_support_messages(event, count: 5, created_at: end_time + 1.second)
+    insert_support_messages(event, count: 2)
+    insert_support_messages(event, count: 3, created_at: start_time - 1.second)
+    insert_support_messages(event, count: 3, created_at: end_time + 1.second)
     expect(report[:total_sessions]).to eq(0)
   end
 
@@ -62,7 +86,7 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
       previous = create(:reporting_event, account: account, inbox: inbox, user: user, conversation: conversation,
                                           name: 'conversation_resolved', event_start_time: start_time, event_end_time: previous_end)
       insert_support_messages(previous)
-      insert_support_messages(event, count: 4, created_at: previous_end + 1.hour)
+      insert_support_messages(event, count: 2, created_at: previous_end + 1.hour)
       expect(report[:total_sessions]).to eq(0)
       insert_support_messages(event, count: 1, created_at: previous_end + 2.hours)
       expect(report).to include(total_sessions: 1, reopen_rate: 1.0)
@@ -105,6 +129,10 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
     expect(rows.map { |row| row[:closed_sessions_count] }).to eq([1, 1])
     inbox_rows = V2::Reports::ServiceSessions::InboxBuilder.new(account: account, params: {}).build
     expect(inbox_rows.sole[:closed_sessions_count]).to eq(1)
+    filtered_inbox_ids = V2::Reports::ServiceSessions::InboxBuilder.new(
+      account: account, params: params.merge(inbox_id: inbox.id.to_s)
+    ).build.map { |row| row[:id] }
+    expect(filtered_inbox_ids).to eq([inbox.id])
   end
 
   it 'does not treat a different account label id as a local tag id' do
@@ -115,8 +143,8 @@ RSpec.describe V2::Reports::ServiceSessions::Qualification, :service_sessions do
   end
 
   it 'includes sent, delivered and read messages from different human agents' do
-    insert_support_messages(event, count: 2, status: Message.statuses.fetch('delivered'))
-    insert_support_messages(event, count: 2, status: Message.statuses.fetch('read'))
+    insert_support_messages(event, count: 1, status: Message.statuses.fetch('delivered'))
+    insert_support_messages(event, count: 1, status: Message.statuses.fetch('read'))
     insert_support_messages(event, count: 1, sender_id: create(:user, account: account).id)
     expect(report[:total_sessions]).to eq(1)
   end

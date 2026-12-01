@@ -11,6 +11,8 @@
 
 Atualização de estado em 29/nov/2026: a integração foi posteriormente incorporada e publicada na `main` do fork, em `cc67d6c8cf4b0aa8d9162570c4a78b306f01fa4d`. A restrição acima descreve a atividade original de sincronização. A produção continua em `b213933677`; o plano abaixo ainda não foi executado.
 
+Atualização de estado em 1/dez/2026: a regra de cinco interações citada neste plano foi integrada à `main` em `b362bbe76` e entrou na produção de 30/nov/2026. O contrato vigente em produção continua sendo 5 mensagens humanas. A revisão posterior (mínimo 3 mensagens do agente) está em `codex/service-session-min-three` e não faz parte deste plano.
+
 ## Dependências e ambiente
 
 Ruby 3.4.13 e Rails 8.0.5.2 acompanham o upstream. Manifestos e lockfiles mantêm as dependências do fork, incluindo `phonelib`, `rack-mini-profiler >= 3.3.1` e `@wavoip/wavoip-api` 2.7.0. A instalação usa Bundler e `pnpm install --frozen-lockfile`.
@@ -72,7 +74,7 @@ O teste de timeout do push Android teve uma falha intermitente ao medir também 
 
 - Origem: Chatwoot 4.19.1, commit `b213933677bde482423bc02d371c5c28e14dee97`.
 - Destino fixado: `origin/main`, commit `cc67d6c8cf4b0aa8d9162570c4a78b306f01fa4d`, versão 4.20.2 com o merge upstream descrito acima. Conferir novamente a referência antes da autorização; não implantar uma `main` móvel sem revisar o novo diff.
-- A regra de cinco interações está em `codex/service-session-qualification`, não nesta `main`. Este plano não a inclui. Sua inclusão exige integração e revisão do novo alvo antes do deploy.
+- A regra de cinco interações está em `codex/service-session-qualification`, não nesta `main`. Este plano não a inclui. Sua inclusão exige integração e revisão do novo alvo antes do deploy. Ver a atualização de 1/dez/2026 no topo: essa regra já foi integrada depois; o mínimo 3 ainda não.
 - Preservar o overlay `custom/`, Enterprise, marca, feature flags, permissões, Wavoip, workflows, relatórios e integração Evolution Go presentes no commit do fork. Não instalar a imagem oficial ou substituir pelo código upstream puro.
 - Manter a topologia atual neste upgrade: Chatwoot nativo, PM2, RVM, PostgreSQL e Redis locais. Migração para Docker, troca do usuário `root` e atualização do Evolution Go são trabalhos separados.
 
@@ -160,7 +162,7 @@ Não criar snapshot do VPS como única estratégia: ele inclui serviços indepen
 - `/api` informa 4.20.2 e serviços `ok`; HTTPS, login, WebSocket, assets/PWA e assinatura de sessão funcionam.
 - Zero migrações pendentes esperadas; índices válidos; sem novos erros de schema, descriptografia, boot ou conexão; logs das migrações sem falhas de dados silenciosas.
 - Contas, usuários, contatos, conversas, mensagens, inboxes e arquivos preservados; comparar contagens exatas e amostras previamente definidas no corte, ajustando diferenças legítimas de migração/replay.
-- Marca, permissões, relatórios atuais, workflows, funcionalidades Enterprise e Wavoip do fork mantidos. Não validar a regra de cinco interações como requisito desta main.
+- Marca, permissões, relatórios atuais, workflows, funcionalidades Enterprise e Wavoip do fork mantidos. Não validar a regra de cinco interações como requisito desta main (na data deste plano; ver atualização de 1/dez/2026).
 - Evolution Go: health, recebimento e envio de texto/anexo/citação, echo/dedup, leitura, digitando e respostas interativas numa inbox/contato de teste autorizado. Para enquetes, confirmar também a dependência F-034 da imagem antes de declarar EG-3 homologado. Não chamar logout/pair nem recriar instâncias.
 - Comparar taxas de falha com a linha de base; registrar separadamente os jobs mortos antigos, sem retry em massa.
 - Monitorar durante a liberação e por pelo menos uma hora, incluindo o job tardio de gravações quando aplicável; acompanhar novamente no dia seguinte. Não iniciar backfills pesados não ensaiados durante o aceite.
@@ -179,7 +181,7 @@ Falhas que interrompem o avanço: backup/restauração sem validação, retenç�
 
 ### Pendências antes de autorizar o deploy
 
-- [ ] Aprovar SHA alvo e confirmar que a regra de cinco interações permanece fora do escopo.
+- [ ] Aprovar SHA alvo e confirmar que a regra de cinco interações permanece fora do escopo (na data deste plano; ver atualização de 1/dez/2026).
 - [ ] Medir anexos/backup/restauração e definir destino externo, retenção, janela e RTO.
 - [ ] Ensaiar restauração coordenada e migrações em clone privado com saídas bloqueadas.
 - [ ] Confirmar todos os consumidores Redis e procedimento seletivo de recuperação.
