@@ -11,7 +11,7 @@
 
 Atualização de estado em 29/nov/2026: a integração foi posteriormente incorporada e publicada na `main` do fork, em `cc67d6c8cf4b0aa8d9162570c4a78b306f01fa4d`. A restrição acima descreve a atividade original de sincronização. A produção continua em `b213933677`; o plano abaixo ainda não foi executado.
 
-Atualização de estado em 1/dez/2026: a regra de cinco interações citada neste plano foi integrada à `main` em `b362bbe76` e entrou na produção de 30/nov/2026. O contrato vigente em produção continua sendo 5 mensagens humanas. A revisão posterior (mínimo 3 mensagens do agente) está em `codex/service-session-min-three` e não faz parte deste plano.
+Atualização de estado em 1/dez/2026: a regra de cinco interações citada neste plano foi integrada à `main` em `b362bbe76` e entrou na produção de 30/nov/2026. O contrato de 3 mensagens do agente (`1405ebbe07`) foi integrado à `main` e ativado em produção em 1/dez/2026. Este plano de novembro permanece histórico.
 
 ## Dependências e ambiente
 

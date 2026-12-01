@@ -2,6 +2,31 @@
 
 Operação do fork em containers e referência dos scripts de instalação nativa.
 
+## Atualização de relatórios de atendimento — 1/dez/2026
+
+A atualização autorizada foi ativada no host `hostinger_prod` a partir do commit
+`1405ebbe07f0a3aa7a6476432d243f543d71a7b6`, integrado à `main` do fork.
+Rails e Sidekiq usam a imagem `chatwoot-fork:1405ebbe07f0a3aa7a6476432d243f543d71a7b6`.
+A imagem anterior `chatwoot-fork:88664616c2d6940dbd62713d30559c128efbf915` foi
+preservada para rollback, junto com `chatwoot-fork:af8b40cb4`.
+O repositório em `/root/chatwoot` recebeu `git pull --ff-only origin main`.
+
+- A única branch remota pendente em `origin/main` era
+  `codex/service-session-min-three`; o fast-forward publicou o commit acima.
+- Contrato ativo: atendimento realizado com **3** mensagens públicas do agente
+  (texto, áudio ou eco de celular/WhatsApp). Mensagens do cliente não entram.
+- Sem migração de banco. PostgreSQL, Redis, Nginx, Evolution Go e o bind mount
+  de anexos não foram substituídos.
+- A imagem foi construída no host a partir de `git archive`, com builder legado
+  (`DOCKER_BUILDKIT=0`; o componente buildx não está instalado).
+- Após a troca: API 4.20.2 com banco e filas `ok`, Rails `healthy`, Sidekiq no ar.
+  Backup privado dos `.env` em `/root/chatwoot-backups/pre-update-20261201`.
+
+Rollback da aplicação: restaurar `compose.env.before-deploy` desse diretório em
+`/root/chatwoot-containers/.env` e executar nesse diretório
+`docker compose up -d --no-deps --force-recreate rails sidekiq`.
+Não executar rollback de banco nem `docker compose down -v`.
+
 ## Atualização integrada da main — 30/nov/2026
 
 A atualização autorizada foi ativada no host `hostinger_prod` a partir do commit
@@ -14,10 +39,9 @@ O repositório em `/root/chatwoot` recebeu `git pull --ff-only origin main`.
   revisão de recebimento Evolution Go, Wavoip, conexão pessoal ChatGPT, rules e
   operação em containers. Conflitos antigos de testes/documentação Evolution Go
   preservaram os contratos já corrigidos na main. O relatório de sessões
-  integrado nessa atualização ainda qualifica atendimento realizado com **5**
-  mensagens públicas humanas. O contrato de 1/dez/2026 (mínimo 3 mensagens do
-  agente, ecos de celular, filtros de agrupamento) está em
-  `codex/service-session-min-three` e ainda não está nesta produção.
+  integrado nessa atualização qualificava atendimento realizado com **5**
+  mensagens públicas humanas. O contrato de 1/dez/2026 (mínimo 3) foi ativado
+  depois; ver a seção correspondente.
 - Validação local: suíte Ruby principal com 828 exemplos aprovados, suíte
   complementar com 66 exemplos aprovados (há sobreposição), 434 testes frontend,
   seis testes dos utilitários operacionais, lint direcionado, build de assets,

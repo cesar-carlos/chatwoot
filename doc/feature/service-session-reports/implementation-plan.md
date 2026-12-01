@@ -2,7 +2,7 @@
 
 Contrato do relatório personalizado do fork. O mínimo passou de 5 para 3 mensagens públicas do agente no ciclo, da abertura ao encerramento, em 1/dez/2026. Mensagens do cliente não entram na soma. A revisão de 1/dez/2026 também conta respostas pelo celular/WhatsApp, restringe agrupamentos ao filtro ativo e liga a listagem à conversa.
 
-A implementação vive na branch local `codex/service-session-min-three`, baseada em `origin/main`. `origin/main` e a produção integrada em 30/nov/2026 ainda qualificam com 5 mensagens humanas (`MINIMUM_SUPPORT_INTERACTIONS = 5`). Integração, publicação e deploy desta revisão são etapas separadas. Nenhuma operação de produção faz parte desta atualização.
+A implementação está na `main` do fork (`1405ebbe07`) e em produção desde 1/dez/2026, na imagem `chatwoot-fork:1405ebbe07f0a3aa7a6476432d243f543d71a7b6`. `origin/main` anterior e a produção de 30/nov/2026 qualificavam com 5 mensagens humanas.
 
 Escopo: apenas o relatório personalizado de sessões e seus endpoints `service_session_reports`. Os contadores e relatórios nativos do Chatwoot não recebem o mínimo de três mensagens nesta implementação.
 
