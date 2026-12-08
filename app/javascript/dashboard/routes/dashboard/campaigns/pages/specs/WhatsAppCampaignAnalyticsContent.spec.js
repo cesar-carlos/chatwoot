@@ -66,6 +66,17 @@ describe('campaign analytics completion', () => {
     vi.useRealTimers();
   });
 
+  // FORK: completed processing must not hide delivery failures.
+  it('warns when final results contain failed recipients', async () => {
+    CampaignsAPI.analyticsMetrics.mockResolvedValue({
+      data: { audience: 2, failed: 2, status_counts: { failed: 2 } },
+    });
+    await flushPromises();
+    campaigns.value = [{ id: 1, campaign_status: 'completed' }];
+    await flushPromises();
+    expect(wrapper.text()).toContain('CAMPAIGN.WHATSAPP.OUTCOME.FAILED');
+  });
+
   it.each([true, false])(
     'refreshes final results when partial responses arrive before completion: %s',
     async partialResponsesArriveFirst => {

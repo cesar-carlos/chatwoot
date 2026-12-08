@@ -337,6 +337,13 @@
           "UPGRADE_PROMPT": "Faça upgrade da sua instalação para acompanhar a entrega da campanha, o status de leitura e as mensagens com falha.",
           "ASK_ADMIN": "Entre em contato com o administrador da instância para fazer o upgrade."
         }
+      },
+      "OUTCOME": {
+        "FAILED": "Concluída com falhas",
+        "PENDING": "Concluída com pendências",
+        "SKIPPED": "Concluída com destinatários ignorados",
+        "EMPTY": "Nenhum envio registrado",
+        "REVIEW": "Confira os resultados dos destinatários abaixo. A conclusão não confirma a entrega."
       }
     },
     "HISTORY": {

@@ -337,6 +337,13 @@
           "UPGRADE_PROMPT": "Upgrade your installation to track campaign delivery, read status, and failed messages.",
           "ASK_ADMIN": "Contact your instance administrator to upgrade."
         }
+      },
+      "OUTCOME": {
+        "FAILED": "Completed with failures",
+        "PENDING": "Completed with pending outcomes",
+        "SKIPPED": "Completed with skipped recipients",
+        "EMPTY": "No sends recorded",
+        "REVIEW": "Review recipient results below. Completion does not confirm delivery."
       }
     },
     "HISTORY": {

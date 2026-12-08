@@ -8,6 +8,8 @@ import {
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
+// FORK: display terminal delivery issues using current polled metrics.
+import { campaignOutcome } from 'customDashboard/helper/campaignOutcome';
 import { useRoute, useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { getInboxIconByType } from 'dashboard/helper/inbox';
@@ -92,6 +94,10 @@ const breadcrumbItems = computed(() => [
 
 const metricCount = key => Number(state.metrics?.[key] || 0);
 const audience = computed(() => metricCount('audience'));
+// FORK: do not show stale success after recipient delivery failures.
+const outcome = computed(() =>
+  campaignOutcome(campaign.value?.campaign_status, state.metrics?.status_counts)
+);
 const analyticsEmptyState = computed(() => {
   if (state.isFetchingMetrics || audience.value > 0) return null;
 
@@ -347,6 +353,11 @@ onBeforeUnmount(stopPolling);
     @breadcrumb-click="goToCampaigns"
   >
     <div class="flex flex-col gap-6 pb-8">
+      <!-- FORK: completion means processing ended, not successful delivery. -->
+      <Banner v-if="outcome" color="amber">
+        {{ t(`CAMPAIGN.WHATSAPP.OUTCOME.${outcome}`) }}.
+        {{ t('CAMPAIGN.WHATSAPP.OUTCOME.REVIEW') }}
+      </Banner>
       <Banner v-if="isCampaignProcessing" color="amber">
         <div class="flex items-start gap-3 text-start">
           <Icon

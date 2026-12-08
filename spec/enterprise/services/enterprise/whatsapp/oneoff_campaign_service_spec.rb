@@ -31,6 +31,36 @@ RSpec.describe Enterprise::Whatsapp::OneoffCampaignService do
     allow_any_instance_of(Whatsapp::OneoffCampaignService).to receive(:channel).and_return(whatsapp_channel) # rubocop:disable RSpec/AnyInstance
   end
 
+  # FORK: exercise the actual provider with HTTP mocked, including the nil message contract.
+  it 'sends a campaign through the Cloud provider and records its result' do
+    contact = create(:contact, :with_phone_number, account: account)
+    contact.update_labels([label.title])
+    request = stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+              .with { |req| !JSON.parse(req.body).key?('context') }
+              .to_return(status: 200, body: { messages: [{ id: 'wamid.campaign' }] }.to_json,
+                         headers: { 'Content-Type' => 'application/json' })
+
+    Campaigns::SendWhatsappBatchJob.perform_now(campaign)
+
+    expect(request).to have_been_requested.once
+    expect(campaign.reload).to be_completed
+    expect(campaign.campaign_recipients.sole).to have_attributes(status: 'sent', source_id: 'wamid.campaign')
+  end
+
+  it 'records provider rejection without reporting recipients as sent' do
+    contact = create(:contact, :with_phone_number, account: account)
+    contact.update_labels([label.title])
+    stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+      .to_return(status: 400, body: { error: { code: 132_001, message: 'Template unavailable' } }.to_json,
+                 headers: { 'Content-Type' => 'application/json' })
+
+    Campaigns::SendWhatsappBatchJob.perform_now(campaign)
+
+    expect(campaign.reload).to be_completed
+    expect(campaign.campaign_recipients.sole).to have_attributes(status: 'failed', source_id: nil, error_message: 'Template unavailable')
+    expect(campaign.campaign_recipients.sent.count).to eq(0)
+  end
+
   it 'records delivery progress across core cursor batches' do
     stub_const('Whatsapp::OneoffCampaignService::BATCH_SIZE', 1)
     contacts = create_list(:contact, 2, :with_phone_number, account: account)

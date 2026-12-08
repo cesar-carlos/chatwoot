@@ -10,7 +10,12 @@ vi.mock('dashboard/composables/useConfig', () => ({
 }));
 vi.mock(
   'dashboard/components-next/Campaigns/CampaignCard/CampaignCard.vue',
-  () => ({ default: { props: ['showAnalytics'], template: '<div />' } })
+  () => ({
+    default: {
+      props: ['showAnalytics', 'deliverySummary'],
+      template: '<div />',
+    },
+  })
 );
 
 describe('campaign analytics action', () => {
@@ -29,11 +34,15 @@ describe('campaign analytics action', () => {
           {
             id: 1,
             campaign_status: 'completed',
+            delivery_summary: { failed: 2 },
             inbox: { channel_type: 'Channel::Whatsapp' },
           },
         ],
       },
     });
+    expect(
+      wrapper.findComponent(CampaignCard).props('deliverySummary')
+    ).toEqual({ failed: 2 });
     expect(wrapper.findComponent(CampaignCard).props('showAnalytics')).toBe(
       visible
     );

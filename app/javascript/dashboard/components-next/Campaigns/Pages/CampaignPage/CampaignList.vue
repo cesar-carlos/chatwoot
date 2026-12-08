@@ -31,6 +31,7 @@ const handleAnalytics = campaign => emit('analytics', campaign);
 
 <template>
   <div class="flex flex-col gap-4">
+    <!-- FORK: pass delivery outcomes separately from lifecycle status. -->
     <CampaignCard
       v-for="campaign in campaigns"
       :key="campaign.id"
@@ -38,6 +39,7 @@ const handleAnalytics = campaign => emit('analytics', campaign);
       :message="campaign.message"
       :is-enabled="campaign.enabled"
       :status="campaign.campaign_status"
+      :delivery-summary="campaign.delivery_summary"
       :sender="campaign.sender"
       :inbox="campaign.inbox"
       :scheduled-at="campaign.scheduled_at"

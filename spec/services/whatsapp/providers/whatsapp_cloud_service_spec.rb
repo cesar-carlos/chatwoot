@@ -147,10 +147,10 @@ describe Whatsapp::Providers::WhatsappCloudService do
                                    to: '+123456789',
                                    type: 'contacts',
                                    contacts: [
-                                     hash_including(
-                                       name: hash_including(formatted_name: 'Jane Doe', first_name: 'Jane', last_name: 'Doe'),
+                                     {
+                                       name: { formatted_name: 'Jane Doe', first_name: 'Jane', last_name: 'Doe' },
                                        phones: [{ phone: '+918660944581', type: 'CELL' }]
-                                     )
+                                     }
                                    ]
                                  })
           )
@@ -344,6 +344,25 @@ describe Whatsapp::Providers::WhatsappCloudService do
           components: template_info[:parameters] # Changed to use parameters directly (enhanced format)
         }
       }
+    end
+
+    # FORK: campaign sends have no conversation message; quoted replies must still work.
+    it 'sends campaign templates without reply context' do
+      request = stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+                .with(body: template_body.to_json)
+                .to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
+
+      expect(service.send_template('+123456789', template_info, nil)).to eq('message_id')
+      expect(request).to have_been_requested.once
+    end
+
+    it 'preserves reply context for conversation templates' do
+      request = stub_request(:post, 'https://graph.facebook.com/v13.0/123456789/messages')
+                .with(body: template_body.merge(context: { message_id: message.source_id }).to_json)
+                .to_return(status: 200, body: whatsapp_response.to_json, headers: response_headers)
+
+      expect(service.send_template('+123456789', template_info, message_with_reply)).to eq('message_id')
+      expect(request).to have_been_requested.once
     end
 
     context 'when called' do

@@ -11,6 +11,11 @@ end
 json.message resource.message
 json.template_params resource.template_params
 json.campaign_status resource.campaign_status
+# FORK: summarize outcomes separately from the processing lifecycle, in one query for the list.
+@campaign_delivery_summary ||= Custom::Campaigns::DeliverySummary.new(
+  account: Current.account, campaign_ids: @campaigns ? @campaigns.select(:id) : [resource.id]
+)
+json.delivery_summary @campaign_delivery_summary.for_campaign(resource)
 json.enabled resource.enabled
 json.campaign_type resource.campaign_type
 if resource.campaign_type == 'one_off'

@@ -254,6 +254,9 @@ class Whatsapp::Providers::WhatsappCloudService < Whatsapp::Providers::BaseServi
   end
 
   def whatsapp_reply_context(message)
+    # FORK: campaigns send templates without a conversation message.
+    return nil if message.nil?
+
     reply_to = message.content_attributes[:in_reply_to_external_id]
     return nil if reply_to.blank?
 

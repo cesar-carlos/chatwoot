@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue';
+// FORK: distinguish delivery failures from lifecycle completion.
+import { campaignOutcome } from 'customDashboard/helper/campaignOutcome';
 import { useI18n } from 'vue-i18n';
 import { useMessageFormatter } from 'shared/composables/useMessageFormatter';
 import { getInboxIconByType } from 'dashboard/helper/inbox';
@@ -10,6 +12,7 @@ import LiveChatCampaignDetails from './LiveChatCampaignDetails.vue';
 import SMSCampaignDetails from './SMSCampaignDetails.vue';
 
 const props = defineProps({
+  deliverySummary: { type: Object, default: null }, // FORK: aggregate delivery outcome
   title: {
     type: String,
     default: '',
@@ -74,9 +77,14 @@ const isEditable = computed(
       props.status !== STATUS_PROCESSING)
 );
 
+// FORK: retain scheduled/processing states while highlighting terminal delivery issues.
+const outcome = computed(() =>
+  campaignOutcome(props.status, props.deliverySummary)
+);
 const statusTextColor = computed(() => ({
+  'text-n-ruby-11': Boolean(outcome.value),
   'text-n-teal-11': isActive.value,
-  'text-n-slate-12': !isActive.value,
+  'text-n-slate-12': !isActive.value && !outcome.value,
 }));
 
 const campaignStatus = computed(() => {
@@ -85,6 +93,9 @@ const campaignStatus = computed(() => {
       ? t('CAMPAIGN.LIVE_CHAT.CARD.STATUS.ENABLED')
       : t('CAMPAIGN.LIVE_CHAT.CARD.STATUS.DISABLED');
   }
+
+  // FORK: a completed batch may contain failed or skipped recipients.
+  if (outcome.value) return t(`CAMPAIGN.WHATSAPP.OUTCOME.${outcome.value}`);
 
   if (props.status === STATUS_COMPLETED) {
     return t('CAMPAIGN.SMS.CARD.STATUS.COMPLETED');
