@@ -1,4 +1,10 @@
 Rails.application.routes.draw do
+  # FORK: account media library with explicitly public, revocable file links.
+  get '/public/media/:token/:filename', to: 'custom/public_media_library#show', as: :public_media_library,
+                                        constraints: { filename: %r{[^/]+} }, format: false
+  scope '/api/v1/accounts/:account_id', module: 'custom' do
+    resources :media_library_items, only: [:index, :create, :destroy]
+  end
   # FORK: personal ChatGPT web connection, independently gated from API credentials.
   get '/auth/chatgpt/callback', to: 'custom/chatgpt_callbacks#show'
   scope '/api/v1/accounts/:account_id', module: 'custom' do

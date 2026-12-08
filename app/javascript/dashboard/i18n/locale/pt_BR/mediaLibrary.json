@@ -1,0 +1,26 @@
+{
+  "MEDIA_LIBRARY": {
+    "TITLE": "Biblioteca de mídias",
+    "DESCRIPTION": "Envie imagens e documentos PDF reutilizáveis. Qualquer pessoa com o link público poderá acessar o arquivo. Envie apenas conteúdo destinado ao compartilhamento público.",
+    "UPLOAD": "Enviar arquivo",
+    "LIMITS": "JPEG, PNG ou WebP de até 5 MB; PDF de até 20 MB. Templates de campanhas WhatsApp aceitam imagens JPEG/PNG ou documentos PDF.",
+    "SEARCH": "Buscar arquivos",
+    "LOADING": "Carregando arquivos…",
+    "EMPTY": "Nenhum arquivo encontrado.",
+    "COPY": "Copiar link público",
+    "COPIED": "Link público copiado.",
+    "COPY_ERROR": "Não foi possível copiar o link. Tente novamente.",
+    "SELECT": "Usar na campanha",
+    "CHOOSE": "Escolher da biblioteca de mídias",
+    "CLOSE": "Fechar biblioteca de mídias",
+    "DELETE": "Excluir",
+    "DELETE_WARNING": "Excluir este arquivo desativa seu link público e pode interromper campanhas agendadas ou documentos que o utilizam. Cópias já baixadas não podem ser revogadas.",
+    "CONFIRM_DELETE": "Excluir arquivo e desativar link",
+    "CANCEL": "Cancelar",
+    "PREVIOUS": "Anterior",
+    "NEXT": "Próxima",
+    "TOTAL": "{total} arquivos",
+    "LOAD_ERROR": "Não foi possível carregar os arquivos. Faça a busca novamente para tentar outra vez.",
+    "SAVE_ERROR": "Não foi possível salvar a alteração. Verifique seu acesso, conexão e o tipo e tamanho do arquivo e tente novamente."
+  }
+}

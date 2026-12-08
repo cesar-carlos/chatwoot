@@ -1,0 +1,26 @@
+{
+  "MEDIA_LIBRARY": {
+    "TITLE": "Media library",
+    "DESCRIPTION": "Upload reusable images and PDF documents. Anyone with a public link can access the file. Only upload content intended for public sharing.",
+    "UPLOAD": "Upload file",
+    "LIMITS": "JPEG, PNG or WebP up to 5 MB; PDF up to 20 MB. WhatsApp campaign templates accept JPEG/PNG images or PDF documents.",
+    "SEARCH": "Search files",
+    "LOADING": "Loading files…",
+    "EMPTY": "No files found.",
+    "COPY": "Copy public link",
+    "COPIED": "Public link copied.",
+    "COPY_ERROR": "Unable to copy the link. Try again.",
+    "SELECT": "Use in campaign",
+    "CHOOSE": "Choose from media library",
+    "CLOSE": "Close media library",
+    "DELETE": "Delete",
+    "DELETE_WARNING": "Deleting this file disables its public link and may break scheduled campaigns or documents that use it. Existing downloaded copies cannot be revoked.",
+    "CONFIRM_DELETE": "Delete file and disable link",
+    "CANCEL": "Cancel",
+    "PREVIOUS": "Previous",
+    "NEXT": "Next",
+    "TOTAL": "{total} files",
+    "LOAD_ERROR": "Unable to load files. Search again to retry.",
+    "SAVE_ERROR": "Unable to save the change. Check your access, connection and the file type and size, then try again."
+  }
+}

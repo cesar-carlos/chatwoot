@@ -13,6 +13,8 @@ import {
 
 import Input from 'dashboard/components-next/input/Input.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
+// FORK: select durable account media without changing template API contracts.
+import MediaLibraryPicker from 'customDashboard/components/media_library/MediaLibraryPicker.vue';
 
 const props = defineProps({
   templates: {
@@ -115,6 +117,17 @@ const updateHeaderParam = (key, value) => {
   </div>
 
   <div v-if="hasMediaHeader" class="flex flex-col gap-2">
+    <!-- FORK: compatible media populates the existing template URL and document name. -->
+    <MediaLibraryPicker
+      :key="templateId"
+      :format="headerComponent.format"
+      @select="
+        item => {
+          updateHeaderParam('media_url', item.public_url);
+          if (isDocumentHeader) updateHeaderParam('media_name', item.filename);
+        }
+      "
+    />
     <label class="mb-0.5 text-heading-3 text-n-slate-12">
       {{ t('CAMPAIGN.WHATSAPP.FORM.TEMPLATE.HEADER_LABEL') }}
     </label>

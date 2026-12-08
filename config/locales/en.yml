@@ -30,6 +30,10 @@
 # available at https://guides.rubyonrails.org/i18n.html.
 
 en:
+  # FORK: media library request validation.
+  media_library:
+    storage_unavailable: 'File storage is temporarily unavailable. Please try again.'
+    invalid_input: 'Invalid request. Upload JPEG, PNG or WebP up to 5 MB, or PDF up to 20 MB.'
   instagram:
     no_accounts: 'No Instagram accounts were shared. Connect again and select an Instagram professional account.'
     connection_expired: 'This Instagram connection has expired. Please start again.'

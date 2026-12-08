@@ -17,6 +17,10 @@
 #To learn more, please read the Rails Internationalization guide
 #available at https://guides.rubyonrails.org/i18n.html.
 pt_BR:
+  # FORK: media library request validation.
+  media_library:
+    storage_unavailable: 'O armazenamento de arquivos está temporariamente indisponível. Tente novamente.'
+    invalid_input: 'Solicitação inválida. Envie JPEG, PNG ou WebP de até 5 MB, ou PDF de até 20 MB.'
   instagram:
     no_accounts: 'Nenhuma conta do Instagram foi compartilhada. Conecte-se novamente e selecione uma conta profissional do Instagram.'
     connection_expired: 'Esta conexão com o Instagram expirou. Por favor, inicie o processo novamente.'

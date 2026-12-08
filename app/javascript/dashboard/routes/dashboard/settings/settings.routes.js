@@ -31,9 +31,12 @@ import conversationWorkflow from './conversationWorkflow/conversationWorkflow.ro
 import conversationRules from './conversationRules/conversationRules.routes';
 import captain from './captain/captain.routes';
 import data from './data/data.routes';
+// FORK: account-owned public media library.
+import mediaLibrary from 'customDashboard/components/media_library/routes';
 
 export default {
   routes: [
+    mediaLibrary, // FORK: media library settings route.
     {
       path: frontendURL('accounts/:accountId/settings'),
       name: 'settings_home',

@@ -19,6 +19,8 @@ Cards display completed-with-failures, pending outcomes, skipped recipients or n
 
 ## Operations
 
+Campaign templates with image or document headers can now select files from the account's [media library](../media-library/README.md). Selection fills the existing media URL and document name; external URLs remain supported. Deleting a library item revokes its link and may break pending campaigns that reference it. No campaign is sent by uploading or selecting media.
+
 This fix does not retry existing recipients or reopen completed campaigns. Review failed recipients before any separately authorized resend. A provider-accepted message is not necessarily delivered; use delivery receipts. The scheduler still runs every five minutes. No production configuration, data or deployments are changed by this implementation.
 
 ### Local validation (2026-12-08)

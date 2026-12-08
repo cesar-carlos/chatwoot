@@ -914,6 +914,13 @@ const menuItems = computed(() => {
           icon: 'i-lucide-database',
           to: accountScopedRoute('settings_data_imports'),
         },
+        // FORK: media library access follows its administrator-only route.
+        {
+          name: 'Settings Media Library',
+          label: t('MEDIA_LIBRARY.TITLE'),
+          icon: 'i-lucide-images',
+          to: accountScopedRoute('media_library'),
+        },
         {
           name: 'Settings Audit Logs',
           label: t('SIDEBAR.AUDIT_LOGS'),
