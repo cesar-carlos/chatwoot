@@ -42,9 +42,9 @@ Validação local: 148 exemplos RSpec aprovados (24 novos + 124 de regressão), 
 
 ## Etiqueta opcional do lote
 
-No formulário de Nova importação, selecione uma etiqueta existente ou use **Nova etiqueta**. Disponível para CSV, Intercom e Freshdesk quando a opção Contatos estiver selecionada. O campo é opcional.
+No formulário de Nova importação, selecione uma etiqueta existente ou use **Nova etiqueta**. Disponível para CSV, Data7, Intercom e Freshdesk quando a importação incluir contatos. O campo é opcional.
 
-A criação usa a API de etiquetas existente e exige a permissão administrativa atual. É imediata: cancelar ou falhar a importação não apaga a etiqueta. Os nomes seguem as mesmas validações do cadastro de etiquetas. Falhas são exibidas no formulário, com recarga do catálogo.
+A criação usa a API de etiquetas existente e exige perfil de administrador ou função personalizada com `label_manage`. Essa permissão não concede acesso à importação: o usuário também precisa da autorização existente para importar. Consulte a [matriz de permissões de etiquetas](../contact-labels/maintenance.md#objetivo-e-acesso). É imediata: cancelar ou falhar a importação não apaga a etiqueta. Os nomes seguem as mesmas validações do cadastro de etiquetas. Falhas são exibidas no formulário, com recarga do catálogo.
 
 A etiqueta é adicionada aos contatos novos, encontrados e reutilizados por mapeamento anterior. Não substitui etiquetas existentes nem as etiquetas por linha da coluna CSV `labels`; não classifica conversas. Os itens rejeitados não recebem a etiqueta. A atribuição usa as associações existentes, sem callbacks de Contact, webhooks ou automações de contatos.
 

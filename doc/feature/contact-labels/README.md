@@ -18,7 +18,7 @@ Ambas as listas são opcionais, mas ao menos uma chave deve estar presente; list
 
 `Custom::Labelable#change_labels` recarrega o registro persistido e aplica diferença/união dentro de `with_lock`, usando bloqueio de linha do PostgreSQL. Adições preservam outras adições; remoções afetam apenas os títulos solicitados. Operações opostas sobre a mesma etiqueta seguem a ordem dos bloqueios; não há tentativa de adivinhar qual intenção humana aconteceu primeiro. Se o mesmo título estiver nas duas listas, a adição prevalece.
 
-Automações, ações em lote, ferramentas que usam `add_labels`, widget e renomeações usam o mesmo protocolo. Os métodos incrementais calculam etiquetas sobre o estado persistido e preservam alterações intencionais não salvas dos demais atributos, mantendo o contrato anterior de `add_labels`. Escritas diretas em `label_list`, SQL ou importações que não passam por esses métodos não recebem essa garantia.
+Automações, ações em lote legadas, ferramentas que usam `add_labels`, widget e renomeações usam o mesmo protocolo. A manutenção revisada e as importações usam o serviço silencioso `Custom::Contacts::SilentLabels`, também com bloqueio do contato, sem callbacks de atualização. Os métodos incrementais calculam etiquetas sobre o estado persistido e preservam alterações intencionais não salvas dos demais atributos, mantendo o contrato anterior de `add_labels`. Escritas diretas em `label_list`, SQL ou importações que não passam por esses métodos não recebem essa garantia.
 
 O contrato externo legado `{"labels":[...]}` continua substituindo a lista inteira por compatibilidade. Integrações externas devem adotar `label_changes` quando desejam preservar edições concorrentes. Não existe sincronização automática contato/conversa nem migração de dados.
 
@@ -45,7 +45,7 @@ Validação local: **117 exemplos RSpec** e **48 testes Vitest** aprovados, alé
 
 Testes simulados locais cobrem instâncias desatualizadas, adição/remoção, contrato incremental e legado, validação, autenticação/isolamento, falhas de interface, repetição e fila de edições. PostgreSQL/Redis usados são exclusivos de teste; nenhuma chamada a WhatsApp ou produção é necessária.
 
-Não requer migração, alteração de configuração nem novo serviço. Publicação depende de autorização separada; rollback é restaurar a versão anterior da aplicação, sem restauração do banco.
+A edição incremental descrita nesta seção não requer migração, alteração de configuração nem novo serviço. A manutenção em lote abaixo exige sua própria migração aditiva. Publicação depende de autorização separada; rollback é restaurar a versão anterior da aplicação, sem restauração do banco.
 
 ## Etiquetas de importação
 
@@ -53,4 +53,4 @@ A tela Dados permite selecionar ou criar uma etiqueta para o lote de contatos da
 
 ## Manutenção em lote
 
-O menu e a seleção da listagem oferecem adição, remoção e substituição revisadas, com acompanhamento assíncrono e permissão delegada de catálogo. Consulte [manutenção de etiquetas](maintenance.md) para uso, API, permissões, migração aditiva e recuperação. Esta entrega não inclui deploy.
+O menu e a seleção da listagem oferecem adição, remoção e substituição revisadas, com acompanhamento assíncrono e permissão delegada de catálogo. Consulte [manutenção de etiquetas](maintenance.md) para uso, API, permissões, migração aditiva e recuperação. Implementação e correções publicadas na `main` do fork no commit [`923872c2f`](https://github.com/cesar-carlos/chatwoot/commit/923872c2f668ed9c4906011dd2d38c91d0dfdfed), em 09/12/2026. Essa publicação não incluiu deploy ou migração em produção.
