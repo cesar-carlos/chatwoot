@@ -1,18 +1,13 @@
 import { test, expect } from '@playwright/test';
 
-declare global {
-  interface Window {
-    __e2ePush?: { count: number };
-  }
-}
-
 import { loginViaUi } from '../../utils/auth';
 
 const email = process.env.TEST_USER_EMAIL || 'admin@chatwoot.com';
 const password = process.env.TEST_USER_PASSWORD || 'Password123@#';
 
 // Real delivery to a phone stays a manual check. Headless Chromium cannot
-// reach the push service, so subscribe is simulated and the API is stubbed.
+// grant OS notification permission or reach the push service on all hosts.
+// Simulate the granted permission and subscription; exercise the real dashboard and worker.
 // Run on demand: PWA_E2E=1 pnpm exec playwright test tests/e2e/pwa-push.spec.ts
 test.describe('PWA browser push reinstall', () => {
   test.skip(
@@ -24,28 +19,35 @@ test.describe('PWA browser push reinstall', () => {
     page,
     context,
   }) => {
-    await context.grantPermissions(['notifications']);
     await context.addInitScript(() => {
-      const state = { count: 0, current: null as null | Record<string, unknown> };
+      Object.defineProperty(Notification, 'permission', {
+        get: () => 'granted',
+      });
+      const subscriptionKey = 'e2e:push:subscribed';
+      const countKey = 'e2e:push:count';
       const build = () => ({
         endpoint: 'https://push.example.test/e2e-device',
         options: {},
         getKey: () => new Uint8Array(16).buffer,
         unsubscribe: async () => {
-          state.current = null;
+          localStorage.removeItem(subscriptionKey);
           return true;
         },
       });
-      Object.assign(window, { __e2ePush: state });
       if (!window.PushManager) return;
-      window.PushManager.prototype.subscribe = async function subscribe() {
-        state.count += 1;
-        state.current = build();
-        return state.current;
-      };
-      window.PushManager.prototype.getSubscription = async function getSubscription() {
-        return state.current;
-      };
+      Object.assign(PushManager.prototype, {
+        async subscribe() {
+          localStorage.setItem(
+            countKey,
+            String(Number(localStorage.getItem(countKey)) + 1)
+          );
+          localStorage.setItem(subscriptionKey, 'true');
+          return build();
+        },
+        async getSubscription() {
+          return localStorage.getItem(subscriptionKey) ? build() : null;
+        },
+      });
     });
     await page.route('**/api/v1/notification_subscriptions**', async route => {
       const method = route.request().method();
@@ -60,18 +62,19 @@ test.describe('PWA browser push reinstall', () => {
       await route.continue();
     });
 
-    await page.goto('/app/login');
+    await loginViaUi(page, email, password);
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
       'href',
       '/manifest.webmanifest'
     );
 
-    await loginViaUi(page, email, password);
     const worker = await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.register('/sw.js', {
         updateViaCache: 'none',
       });
-      return Boolean(registration.active || registration.installing || registration.waiting);
+      return Boolean(
+        registration.active || registration.installing || registration.waiting
+      );
     });
     expect(worker).toBe(true);
 
@@ -80,10 +83,16 @@ test.describe('PWA browser push reinstall', () => {
     await page.goto(
       `/app/accounts/${accountId}/profile/settings#profile-settings-notifications`
     );
-    await page.getByRole('button', { name: 'Activate on this device' }).click();
+    const notifications = page.locator('#profile-settings-notifications');
+    await expect(notifications).toHaveCount(1);
+    await notifications
+      .getByRole('button', { name: 'Activate on this device' })
+      .click();
     await expect
-      .poll(() => page.evaluate(() => window.__e2ePush?.count ?? 0))
-      .toBeGreaterThan(0);
+      .poll(() =>
+        page.evaluate(() => Number(localStorage.getItem('e2e:push:count')))
+      )
+      .toBe(1);
 
     const preference = await page.evaluate(() => {
       const raw = document.cookie
@@ -103,19 +112,35 @@ test.describe('PWA browser push reinstall', () => {
 
     await page.getByRole('button', { name: email }).click();
     await page.getByRole('button', { name: 'Log out' }).click();
-    await page.waitForURL(/\/app\/login/);
+    await expect
+      .poll(
+        async () =>
+          (await context.cookies()).some(
+            cookie => cookie.name === 'cw_d_session_info'
+          ),
+        {
+          timeout: 60000,
+        }
+      )
+      .toBe(false);
+    await page.goto('/app/login', { waitUntil: 'domcontentloaded' });
     const afterLogout = await page.evaluate(key => {
       return {
         value: key ? localStorage.getItem(key) : null,
         legacy: localStorage.getItem('chatwoot_push_enabled'),
       };
     }, preference.key);
+    expect(
+      await page.evaluate(() => localStorage.getItem('e2e:push:subscribed'))
+    ).toBeNull();
     expect(afterLogout.value).toBe('true');
     expect(afterLogout.legacy).not.toBe('false');
 
     await loginViaUi(page, email, password);
     await expect
-      .poll(() => page.evaluate(() => window.__e2ePush?.count ?? 0))
-      .toBeGreaterThan(1);
+      .poll(() =>
+        page.evaluate(() => Number(localStorage.getItem('e2e:push:count')))
+      )
+      .toBe(2);
   });
 });

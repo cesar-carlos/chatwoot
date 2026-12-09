@@ -150,6 +150,18 @@ describe('shared installation and assisted diagnostics UI', () => {
     settings.unmount();
   });
 
+  it('keeps the iOS Home Screen steps available when the manifest icon check fails', async () => {
+    api.platform.mockReturnValue('IOS');
+    status.value = 'icon_error';
+    const settings = mount(PwaInstallationCard, options);
+    await action(settings, 'PWA_HOW_INSTALL_ACTION').trigger('click');
+    expect(settings.get('dialog').text()).toContain(
+      'PWA_INSTALL_STATUS_ICON_ERROR'
+    );
+    expect(settings.get('dialog').text()).toContain('PWA_HELP_IOS_2');
+    settings.unmount();
+  });
+
   it('offers no native installation for a verified icon error', () => {
     status.value = 'icon_error';
     const wrapper = renderPromotion();

@@ -108,7 +108,9 @@ onUnmounted(() => {
       >
         {{ message }}
       </p>
-      <PwaInstallationHelp v-else />
+      <PwaInstallationHelp
+        v-if="!['unsupported', 'checking'].includes(status)"
+      />
       <Button
         v-if="validationFailed || status === 'checking'"
         :label="t(`${prefix}PWA_RECHECK_ACTION`)"

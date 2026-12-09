@@ -107,6 +107,41 @@ describe('custom browser push helper', () => {
     });
   });
 
+  it.each([
+    ['Android', 'true', 'subscribed'],
+    ['Android', null, 'unsubscribed'],
+    ['Android', 'false', 'unsubscribed'],
+    ['iPhone', 'true', 'subscribed'],
+    ['iPhone', null, 'unsubscribed'],
+    ['iPhone', 'false', 'unsubscribed'],
+  ])(
+    'restores push after reinstall on %s with preference %s',
+    async (agent, preference, expected) => {
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value: agent,
+      });
+      if (preference !== null) localStorage.setItem(preferenceKey, preference);
+      if (agent === 'iPhone') {
+        expect((await ensurePushSubscription()).status).toBe(
+          'requires_install'
+        );
+        expect(navigator.serviceWorker.register).not.toHaveBeenCalled();
+        Object.defineProperty(navigator, 'standalone', {
+          configurable: true,
+          value: true,
+        });
+      } else {
+        window.matchMedia.mockReturnValue({ matches: true });
+      }
+      expect((await ensurePushSubscription()).status).toBe(expected);
+      expect(pushManager.subscribe).toHaveBeenCalledTimes(
+        preference === 'true' ? 1 : 0
+      );
+      expect(Notification.requestPermission).not.toHaveBeenCalled();
+    }
+  );
+
   it('does not subscribe from a permission granted only for open-panel alerts', async () => {
     const result = await ensurePushSubscription();
 

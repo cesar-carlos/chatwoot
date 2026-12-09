@@ -230,7 +230,7 @@
         "PWA_HELP_DESKTOP_1": "Open Chatwoot in Chrome or Edge.",
         "PWA_HELP_DESKTOP_2": "Use the install icon by the address or the browser menu's app installation option, if offered.",
         "PWA_HELP_DESKTOP_3": "Confirm installation and open the app from its new icon. Available options vary by browser.",
-        "PWA_INSTALL_STATUS_INSTALLED": "The app is installed and running in standalone mode.",
+        "PWA_INSTALL_STATUS_INSTALLED": "The app is installed.",
         "PWA_INSTALL_STATUS_AVAILABLE": "Installation is available in this browser.",
         "PWA_INSTALL_STATUS_IOS_INSTRUCTIONS": "Open Chatwoot in Safari, tap Share, choose Add to Home Screen, then open it from the new icon.",
         "PWA_INSTALL_STATUS_UNAVAILABLE": "The browser is not offering installation yet. You can also use its app installation menu.",

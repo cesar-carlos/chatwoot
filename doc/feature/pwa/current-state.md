@@ -1,6 +1,6 @@
 # PWA — estado atual e arquitetura
 
-Descreve o código da `main` na revisão de 24/out/2026. Para o estado de publicação, ver [README](./README.md#estado).
+Descreve a implementação do PWA neste repositório. Para o estado de publicação, ver [README](./README.md#estado).
 
 ## Manifesto e HTML
 
@@ -32,10 +32,10 @@ Os maskables foram derivados dos ícones regulares: símbolo reduzido a 80% sobr
 
 ## Instalação
 
-- **Chromium:** `usePwaInstallation` guarda `beforeinstallprompt` sem abrir UI. O botão **Instalar** só aparece com um prompt utilizável e chama `prompt()` por clique; cada evento é consumido uma única vez e eventos novos são preservados. `appinstalled` e modo standalone marcam o app como instalado.
-- **iOS/iPadOS:** não há o evento; a interface ensina Safari → Compartilhar → Adicionar à Tela de Início (incluindo **Abrir como App**, quando disponível). Push fica desabilitado até abrir pelo ícone.
+- **Chromium:** `usePwaInstallation` guarda `beforeinstallprompt` sem abrir UI. O botão **Instalar** só aparece com um prompt utilizável e chama `prompt()` por clique; cada evento é consumido uma única vez e eventos novos são preservados. O HTML do painel captura o evento mesmo antes de o Vue montar. `appinstalled` confirma a instalação naquela aba. Se o navegador voltar a oferecer a instalação, o novo evento permite reinstalar. Uma janela em modo standalone continua ocultando o botão.
+- **iOS/iPadOS:** não há o evento; a interface ensina Safari → Compartilhar → Adicionar à Tela de Início (incluindo **Abrir como App**, quando disponível). O HTML anuncia um único Apple Touch Icon, inclusive com os metadados padrão habilitados. As instruções de instalação manual ficam disponíveis mesmo se a verificação dos ícones do manifesto falhar. Push fica desabilitado até abrir pelo ícone.
 - **Navegadores integrados conhecidos** (Facebook, Instagram, Line, WebView): oferecem cópia do endereço da origem, sem parâmetros privados.
-- **Validação do manifesto:** sem o evento, o painel verifica manifesto e PNGs 192/512 da mesma origem, com um `AbortController` de dez segundos para toda a operação. JSON/campos inválidos ou ícones ausentes são erros de configuração; rede, HTTP 5xx e timeout têm mensagens próprias e não são tratados como configuração inválida. **Verificar novamente** exige clique; não há polling.
+- **Validação do manifesto:** ao exibir o cartão de instalação no navegador, o painel verifica o manifesto e os PNGs 192/512 da mesma origem, com um `AbortController` de dez segundos para toda a operação. JSON/campos inválidos ou ícones ausentes são erros de configuração; rede, HTTP 5xx e timeout têm mensagens próprias e não são tratados como configuração inválida. **Verificar novamente** exige clique; não há polling.
 - **Promoção mobile:** `PwaMobileInstallPromotion` exige autenticação, conta carregada/ativa, Android/iOS e ausência de standalone/instalação confirmada. A dispensa fica em `chatwoot:install-promotion:v1:<user_id>`, separada do convite Push e do opt-out. Armazenamento indisponível suprime a promoção; as preferências continuam acessíveis. Desktop recebe a mesma ajuda nas preferências.
 
 ## Push por dispositivo

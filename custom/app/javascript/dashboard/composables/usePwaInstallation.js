@@ -25,6 +25,7 @@ export const isEmbeddedBrowser = () =>
 
 const handleInstallPrompt = event => {
   event.preventDefault();
+  installed.value = false;
   installPrompt.value = event;
 };
 
@@ -37,7 +38,10 @@ export const initializePwaInstallation = () => {
   if (initialized) return;
 
   initialized = true;
-  installed.value = isPwaStandalone();
+  const earlyEvent = window.takeDashboardInstallEvent?.();
+  installed.value = earlyEvent?.type === 'appinstalled';
+  if (earlyEvent?.type === 'beforeinstallprompt')
+    installPrompt.value = earlyEvent;
   standalone.value = isPwaStandalone();
   window
     .matchMedia('(display-mode: standalone)')
@@ -134,6 +138,7 @@ export const usePwaInstallation = () => {
   };
 
   const checkInstallability = () => {
+    if (installed.value || standalone.value) return Promise.resolve();
     if (!pendingValidation) {
       checking.value = true;
       pendingValidation = validateManifest().finally(() => {

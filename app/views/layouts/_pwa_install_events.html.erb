@@ -1,0 +1,17 @@
+<script>
+  (() => {
+    let latestEvent;
+    const capture = event => {
+      if (event.type === 'beforeinstallprompt') event.preventDefault();
+      latestEvent = event;
+    };
+    window.addEventListener('beforeinstallprompt', capture);
+    window.addEventListener('appinstalled', capture);
+    window.takeDashboardInstallEvent = () => {
+      window.removeEventListener('beforeinstallprompt', capture);
+      window.removeEventListener('appinstalled', capture);
+      delete window.takeDashboardInstallEvent;
+      return latestEvent;
+    };
+  })();
+</script>
