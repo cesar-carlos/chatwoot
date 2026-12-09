@@ -22,6 +22,7 @@ RSpec.describe Custom::Notification::PushDeliveryRecorder do
     described_class.record(subscription, status: 'failed', error: error)
 
     expect(subscription.reload).to have_attributes(
+      push_retention_at: nil,
       last_push_status: 'failed',
       last_push_error: 'error_class=WebPush::Unauthorized http_status=403 provider_reason=BadJwtToken'
     )
@@ -34,5 +35,6 @@ RSpec.describe Custom::Notification::PushDeliveryRecorder do
     subscription.update!(last_push_status: 'failed', last_push_error: 'error_class=StandardError')
     described_class.record(subscription, status: 'accepted')
     expect(subscription.reload).to have_attributes(last_push_status: 'accepted', last_push_error: nil)
+    expect(subscription.push_retention_at).to eq(subscription.last_push_at)
   end
 end

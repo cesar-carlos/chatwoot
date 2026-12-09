@@ -11,6 +11,7 @@
 #  created_at              :datetime         not null
 #  last_push_at            :datetime
 #  last_synced_at          :datetime
+#  push_retention_at       :datetime
 #  updated_at              :datetime         not null
 #  user_id                 :bigint           not null
 #

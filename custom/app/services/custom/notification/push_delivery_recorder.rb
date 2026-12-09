@@ -8,11 +8,11 @@ class Custom::Notification::PushDeliveryRecorder
     return unless STATUSES.include?(status)
     return unless subscription&.persisted?
 
-    subscription.update_columns( # rubocop:disable Rails/SkipsModelValidations -- delivery metadata must not touch updated_at
-      last_push_at: Time.current,
-      last_push_status: status,
-      last_push_error: error_summary(error)
-    )
+    now = Time.current
+    attributes = { last_push_at: now, last_push_status: status, last_push_error: error_summary(error) }
+    attributes[:push_retention_at] = now if status == 'accepted'
+
+    subscription.update_columns(attributes) # rubocop:disable Rails/SkipsModelValidations -- delivery metadata must not touch updated_at
   end
 
   def self.error_summary(error)
