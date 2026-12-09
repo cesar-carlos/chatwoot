@@ -152,6 +152,31 @@ const forgetPopup = (accountId, conversationId, notification) => {
   }
 };
 
+async function closePersistentNotifications(
+  matches,
+  receipt,
+  knownRegistration
+) {
+  try {
+    const registration =
+      knownRegistration ??
+      (await navigator.serviceWorker?.getRegistration('/sw.js'));
+    if (receipt) {
+      registration?.active?.postMessage?.({
+        type: 'notifications-read',
+        receipt,
+      });
+    }
+    const notifications = await registration?.getNotifications();
+    notifications
+      ?.filter(notification => matches(notification.data || {}))
+      .forEach(notification => notification.close());
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Could not close persistent notifications');
+  }
+}
+
 const showPersistentPopup = async ({
   accountId,
   conversationId,
@@ -167,21 +192,10 @@ const showPersistentPopup = async ({
     throw new Error('Service worker is unavailable for popup notifications');
   }
 
-  let activeRegistration;
   let dismissed = false;
   const persistentPopup = {
-    close: async () => {
+    close: () => {
       dismissed = true;
-      if (!activeRegistration) return;
-      try {
-        const notifications = await activeRegistration.getNotifications({
-          tag,
-        });
-        notifications.forEach(notification => notification.close());
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Could not close popup notification');
-      }
     },
   };
   rememberPopup(accountId, notificationId, persistentPopup);
@@ -194,7 +208,7 @@ const showPersistentPopup = async ({
           existing ||
           navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
       );
-    activeRegistration = await waitForActiveWorker(registration);
+    const activeRegistration = await waitForActiveWorker(registration);
     if (dismissed) return;
     const url = conversationId
       ? frontendURL(conversationUrl({ accountId, id: conversationId }))
@@ -224,30 +238,22 @@ const showPersistentPopup = async ({
         conversation_id: conversationId,
       },
     });
-    if (dismissed) await persistentPopup.close();
-  } catch (error) {
+    if (dismissed) {
+      // The receipt's first enumeration may have finished before showNotification.
+      await closePersistentNotifications(
+        data =>
+          String(data.account_id) === String(accountId) &&
+          String(data.notification_id) === String(notificationId) &&
+          (!userId || String(data.user_id) === String(userId)),
+        null,
+        activeRegistration
+      );
+    }
+  } finally {
+    // Displayed persistent notices are owned by the worker registration.
     forgetPopup(accountId, notificationId, persistentPopup);
-    throw error;
   }
 };
-
-async function closePersistentNotifications(matches, receipt) {
-  try {
-    const registration =
-      await navigator.serviceWorker?.getRegistration('/sw.js');
-    registration?.active?.postMessage?.({
-      type: 'notifications-read',
-      receipt,
-    });
-    const notifications = await registration?.getNotifications();
-    notifications
-      ?.filter(notification => matches(notification.data || {}))
-      .forEach(notification => notification.close());
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Could not close persistent notifications');
-  }
-}
 
 export const closePopupNotification = (accountId, notificationId) => {
   if (notificationId == null) return;

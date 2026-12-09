@@ -257,9 +257,16 @@ describe('usePopupNotifications', () => {
     const registration = {
       active: { state: 'activated' },
       showNotification: vi.fn().mockResolvedValue(),
-      getNotifications: vi.fn().mockResolvedValue([{ close }]),
+      getNotifications: vi
+        .fn()
+        .mockResolvedValue([
+          { data: { account_id: 1, notification_id: 9 }, close },
+        ]),
     };
-    const getRegistration = vi.fn().mockResolvedValue(null);
+    const getRegistration = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(registration);
     const register = vi.fn().mockResolvedValue(registration);
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -394,6 +401,7 @@ describe('usePopupNotifications', () => {
   it('closes a mobile popup when the conversation is read before display completes', async () => {
     let finishDisplay;
     const close = vi.fn();
+    const otherClose = vi.fn();
     const registration = {
       active: { state: 'activated' },
       showNotification: vi.fn(
@@ -402,7 +410,13 @@ describe('usePopupNotifications', () => {
             finishDisplay = resolve;
           })
       ),
-      getNotifications: vi.fn().mockResolvedValue([{ close }]),
+      getNotifications: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([
+          { data: { account_id: 1, notification_id: 9 }, close },
+          { data: { account_id: 1, notification_id: 10 }, close: otherClose },
+        ]),
     };
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -426,10 +440,39 @@ describe('usePopupNotifications', () => {
     finishDisplay();
     await display;
 
-    expect(registration.getNotifications).toHaveBeenCalledWith({
-      tag: 'assigned_conversation_new_message_42_9',
+    expect(registration.getNotifications).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledOnce();
+    expect(otherClose).not.toHaveBeenCalled();
+  });
+
+  it('enumerates displayed pop-ups once for a batch read and keeps later notices', async () => {
+    const notices = [];
+    const registration = {
+      active: { state: 'activated' },
+      showNotification: async (title, options) => {
+        notices.push({ data: options.data, close: vi.fn() });
+      },
+      getNotifications: vi.fn(async () => notices),
+    };
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => registration },
     });
-    expect(close).toHaveBeenCalled();
+    const store = storeFor({ 1: ['popup_assigned_conversation_new_message'] });
+    await Promise.all(
+      [11, 12, 13].map(id =>
+        showPopupNotification(messageNotification({ id, user_id: 7 }), store)
+      )
+    );
+    closeReadPopupNotifications({
+      account_id: 1,
+      user_id: 7,
+      through_notification_id: 12,
+    });
+    await flushPromises();
+    expect(registration.getNotifications).toHaveBeenCalledOnce();
+    expect(notices.map(notice => notice.close.mock.calls.length)).toEqual([
+      1, 1, 0,
+    ]);
   });
 
   it('closes only the specific notification and preserves a later one in the same conversation', () => {

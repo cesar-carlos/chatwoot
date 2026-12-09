@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils';
 describe('mobile push worker recovery', () => {
   let listener;
   let click;
+  let message;
   let show;
   let warning;
   beforeEach(async () => {
@@ -18,6 +19,7 @@ describe('mobile push worker recovery', () => {
       addEventListener: (name, handler) => {
         if (name === 'push') listener = handler;
         if (name === 'notificationclick') click = handler;
+        if (name === 'message') message = handler;
       },
     });
     await import('customDashboard/helper/notificationWorker');
@@ -280,6 +282,57 @@ describe('mobile push worker recovery', () => {
       expect(await notificationClickRoute(home, true, user)).toBeNull();
     }
   );
+
+  it('dismisses both in-flight copies after a read, including an untagged fallback', async () => {
+    const data = {
+      title: 'Message',
+      tag: 'notice-12',
+      account_id: 2,
+      notification_id: 12,
+      user_id: 7,
+      url: '/app/accounts/2/conversations/22',
+    };
+    const displayed = [];
+    const pending = [];
+    show.mockImplementation(
+      (title, options) =>
+        new Promise((resolve, reject) => {
+          pending.push({
+            fail: reject,
+            display: () => {
+              displayed.push({ ...options, close: vi.fn() });
+              resolve();
+            },
+          });
+        })
+    );
+    const keep = {
+      data: { ...data, notification_id: 13 },
+      tag: 'notice-13',
+      close: vi.fn(),
+    };
+    displayed.push(keep);
+    globalThis.self.registration.getNotifications = vi.fn(
+      async ({ tag } = {}) => displayed.filter(item => !tag || item.tag === tag)
+    );
+    const first = deliver(data);
+    const second = deliver(data);
+    message({
+      data: {
+        type: 'notifications-read',
+        receipt: { account_id: 2, user_id: 7, through_notification_id: 12 },
+      },
+    });
+    pending[0].display();
+    await first;
+    expect(displayed[1].close).toHaveBeenCalled();
+    pending[1].fail(new Error('optional fields rejected'));
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    pending[2].display();
+    await second;
+    expect(displayed[2].close).toHaveBeenCalled();
+    expect(keep.close).not.toHaveBeenCalled();
+  });
 
   it('opens the second conversation even if the first window fails to open', async () => {
     const openWindow = vi

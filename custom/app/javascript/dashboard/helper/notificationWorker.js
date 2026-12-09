@@ -22,8 +22,9 @@ const fallbackNotification = () => ({
     : FALLBACK_TEXT.en),
   url: '/app',
 });
-const pendingNotifications = new Map();
-const noticeKey = data => `${data.account_id}:${data.notification_id}`;
+const pendingNotifications = new Set();
+const noticeKey = data =>
+  `${data.account_id}:${data.notification_id}:${data.user_id ?? ''}`;
 const positiveId = value =>
   /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value));
 
@@ -80,7 +81,7 @@ self.addEventListener('push', event => {
       ? data.tag
       : null;
   const pending = { data, dismissed: false };
-  pendingNotifications.set(noticeKey(data), pending);
+  pendingNotifications.add(pending);
   event.waitUntil(
     (async () => {
       try {
@@ -118,9 +119,8 @@ self.addEventListener('push', event => {
           });
         }
         if (pending.dismissed) {
-          const notifications = await self.registration.getNotifications({
-            tag: data.tag,
-          });
+          // The minimal display fallback has no tag. Match its stored IDs.
+          const notifications = await self.registration.getNotifications();
           notifications
             .filter(
               notification =>
@@ -129,8 +129,7 @@ self.addEventListener('push', event => {
             .forEach(notification => notification.close());
         }
       } finally {
-        if (pendingNotifications.get(noticeKey(data)) === pending)
-          pendingNotifications.delete(noticeKey(data));
+        pendingNotifications.delete(pending);
       }
     })()
   );
