@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('mobile push worker recovery', () => {
   let listener;
+  let click;
   let show;
   let warning;
   beforeEach(async () => {
@@ -14,6 +15,7 @@ describe('mobile push worker recovery', () => {
       registration: { showNotification: show },
       addEventListener: (name, handler) => {
         if (name === 'push') listener = handler;
+        if (name === 'notificationclick') click = handler;
       },
     });
     await import('customDashboard/helper/notificationWorker');
@@ -108,6 +110,37 @@ describe('mobile push worker recovery', () => {
       'private-endpoint'
     );
   });
+
+  it.each([false, true])(
+    'opens the recipient conversation with the app closed, including after a display fallback (%s)',
+    async fallback => {
+      const openWindow = vi.fn().mockResolvedValue(null);
+      vi.stubGlobal('clients', {
+        matchAll: vi.fn().mockResolvedValue([]),
+        openWindow,
+      });
+      if (fallback) show.mockRejectedValueOnce(new Error('display failed'));
+      await deliver({
+        title: 'Message',
+        url: '/app/accounts/2/conversations/22',
+        user_id: 7,
+        account_id: 2,
+        notification_id: 9,
+      });
+      const { data } = show.mock.calls.at(-1)[1];
+      const event = {
+        notification: { data, close: vi.fn() },
+        waitUntil: vi.fn(),
+      };
+      click(event);
+      await event.waitUntil.mock.calls[0][0];
+      expect(openWindow.mock.calls).toEqual([
+        [
+          'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7',
+        ],
+      ]);
+    }
+  );
 
   it('keeps the test identity on both displays without copying content into the fallback', async () => {
     const tag = 'push-test-123';

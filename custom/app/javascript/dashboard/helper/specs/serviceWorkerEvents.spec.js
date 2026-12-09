@@ -4,6 +4,11 @@ describe('PWA service worker', () => {
   let listeners;
   let clientsApi;
   let workerGlobal;
+  const withLiveUrl = (client, url = client.url) => ({
+    ...client,
+    postMessage: (_message, [port]) =>
+      port.postMessage({ path: new URL(url).pathname, userId: 7 }),
+  });
 
   beforeEach(async () => {
     vi.resetModules();
@@ -86,7 +91,7 @@ describe('PWA service worker', () => {
     };
     client.navigate.mockResolvedValue(client);
     client.focus.mockResolvedValue(client);
-    clientsApi.matchAll.mockResolvedValue([client]);
+    clientsApi.matchAll.mockResolvedValue([withLiveUrl(client)]);
     const notification = {
       data: { url: '/app/accounts/1/conversations/22' },
       close: vi.fn(),
@@ -118,8 +123,8 @@ describe('PWA service worker', () => {
     targetAccountClient.navigate.mockResolvedValue(targetAccountClient);
     targetAccountClient.focus.mockResolvedValue(targetAccountClient);
     clientsApi.matchAll.mockResolvedValue([
-      otherAccountClient,
-      targetAccountClient,
+      withLiveUrl(otherAccountClient),
+      withLiveUrl(targetAccountClient),
     ]);
     const event = {
       notification: {
@@ -137,6 +142,64 @@ describe('PWA service worker', () => {
     );
     expect(targetAccountClient.focus).toHaveBeenCalledOnce();
     expect(otherAccountClient.navigate).not.toHaveBeenCalled();
+  });
+
+  it('focuses the exact open conversation without reloading it or replacing a different conversation', async () => {
+    const base = 'https://chat.example.test/app/accounts/2';
+    const other = {
+      url: base + '/conversations/11',
+      navigate: vi.fn(),
+      focus: vi.fn(),
+    };
+    const exact = {
+      url: base + '/dashboard',
+      navigate: vi.fn(),
+      focus: vi.fn().mockResolvedValue({}),
+    };
+    clientsApi.matchAll.mockResolvedValue([
+      withLiveUrl(other),
+      withLiveUrl(exact, base + '/conversations/22'),
+    ]);
+    const data = {
+      url: base + '/conversations/22',
+      user_id: 7,
+      account_id: 2,
+      notification_id: 9,
+    };
+    const event = {
+      notification: { data, close: vi.fn() },
+      waitUntil: vi.fn(),
+    };
+    listeners.notificationclick(event);
+    await event.waitUntil.mock.calls[0][0];
+    expect(exact.focus).toHaveBeenCalledOnce();
+    expect(exact.navigate).not.toHaveBeenCalled();
+    expect(other.navigate).not.toHaveBeenCalled();
+    expect(clientsApi.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('preserves the only open window when the agent switched accounts without reloading', async () => {
+    const client = {
+      url: 'https://chat.example.test/app/accounts/2/dashboard',
+      navigate: vi.fn(),
+      focus: vi.fn(),
+    };
+    clientsApi.matchAll.mockResolvedValue([
+      withLiveUrl(client, 'https://chat.example.test/app/accounts/1/dashboard'),
+    ]);
+    const event = {
+      notification: {
+        data: { url: '/app/accounts/2/conversations/22' },
+        close: vi.fn(),
+      },
+      waitUntil: vi.fn(),
+    };
+    listeners.notificationclick(event);
+    await event.waitUntil.mock.calls[0][0];
+    expect(client.navigate).not.toHaveBeenCalled();
+    expect(clientsApi.openWindow).toHaveBeenCalledWith(
+      'https://chat.example.test/app/accounts/2/conversations/22'
+    );
   });
 
   it('opens a new window instead of replacing another account when several are open', async () => {
@@ -217,7 +280,7 @@ describe('PWA service worker', () => {
       client.focus.mockResolvedValue(client);
       if (failure !== 'disappeared')
         client[failure].mockRejectedValue(new Error('closed'));
-      clientsApi.matchAll.mockResolvedValue([client]);
+      clientsApi.matchAll.mockResolvedValue([withLiveUrl(client)]);
       const event = {
         notification: {
           data: { url: '/app/accounts/1/conversations/22' },
@@ -286,7 +349,10 @@ describe('PWA service worker', () => {
       waitUntil: vi.fn(),
     };
     listeners.notificationclick(event);
-    await event.waitUntil.mock.calls[0][0];
+    const [consumed, opened] = event.waitUntil.mock.calls.map(
+      ([promise]) => promise
+    );
+    await opened;
     expect(clientsApi.openWindow).toHaveBeenCalledWith(
       'https://chat.example.test/app/accounts/1/inbox-view?notification_intent=test-nonce'
     );
@@ -297,6 +363,7 @@ describe('PWA service worker', () => {
       ports: [port],
     };
     listeners.message(consume);
+    await consumed;
     expect(port.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: 7, notification_id: 9, account_id: 1 })
     );
@@ -319,7 +386,10 @@ describe('PWA service worker', () => {
       waitUntil: vi.fn(),
     };
     listeners.notificationclick(event);
-    await event.waitUntil.mock.calls[0][0];
+    const [consumed, opened] = event.waitUntil.mock.calls.map(
+      ([promise]) => promise
+    );
+    await opened;
     const port = { postMessage: vi.fn() };
     listeners.message({
       data: { type: 'consume-notification-intent', nonce: 'test-nonce' },
@@ -327,6 +397,15 @@ describe('PWA service worker', () => {
       ports: [port],
     });
     expect(port.postMessage).toHaveBeenCalledWith(null);
+    listeners.message({
+      data: { type: 'consume-notification-intent', nonce: 'test-nonce' },
+      source: { url: 'https://chat.example.test/app/accounts/1/inbox-view' },
+      ports: [port],
+    });
+    expect(port.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ notification_id: 9 })
+    );
+    await consumed;
   });
 
   it('dismisses a push notice marked read while its display is still pending', async () => {

@@ -56,18 +56,40 @@ describe('recipient-validated notification actions', () => {
         ports[0].postMessage(intent);
     });
     vi.stubGlobal('navigator', {
-      serviceWorker: {
+      serviceWorker: Object.assign(new EventTarget(), {
         getRegistration: vi.fn().mockResolvedValue({
           active: { postMessage: message },
           getNotifications: vi.fn().mockResolvedValue([]),
         }),
-      },
+      }),
     });
   });
   afterEach(() => {
     stop?.();
     stop = null;
     vi.unstubAllGlobals();
+  });
+
+  it('reports the live dashboard context only while mounted', () => {
+    const reply = vi.fn();
+    store.getters.getAuthUIFlags.isFetching = true;
+    stop = startNotificationActions(router, store, key => key);
+    const query = () =>
+      navigator.serviceWorker.dispatchEvent(
+        Object.assign(new Event('message'), {
+          data: { type: 'notification-window-context' },
+          ports: [{ postMessage: reply }],
+        })
+      );
+    query();
+    expect(reply).toHaveBeenLastCalledWith({
+      path: window.location.pathname,
+      userId: 7,
+    });
+    stop();
+    stop = null;
+    query();
+    expect(reply).toHaveBeenCalledOnce();
   });
 
   it('does not execute for another recipient or an unauthenticated session', async () => {

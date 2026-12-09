@@ -2,6 +2,7 @@
 /* globals clients */
 const pendingIntents = new Map();
 const NOTIFICATION_INTENT_TTL_MS = 60000;
+const WINDOW_CONTEXT_TIMEOUT_MS = 400;
 // Content-free fallback: malformed messages must not become silent pushes on iOS.
 // The worker has no i18n runtime, so the two supported locales live here.
 const FALLBACK_TEXT = {
@@ -34,11 +35,11 @@ const safeTargetUrl = rawUrl => {
   }
   return new URL('/', self.location.origin).href;
 };
+const accountFromPath = path =>
+  path.match(/^\/app\/accounts\/(\d+)(?:\/|$)/)?.[1];
 const dashboardAccountId = rawUrl => {
   try {
-    return new URL(rawUrl).pathname.match(
-      /^\/app\/accounts\/(\d+)(?:\/|$)/
-    )?.[1];
+    return accountFromPath(new URL(rawUrl).pathname);
   } catch (error) {
     return null;
   }
@@ -108,7 +109,9 @@ self.addEventListener('push', event => {
           await self.registration.showNotification(fallback.title, {
             body: fallback.body,
             data: {
-              url: safeTargetUrl(fallback.url),
+              ...(realNotification(data)
+                ? options.data
+                : { url: safeTargetUrl(fallback.url) }),
               ...(testTag && { testTag, fallback: true }),
             },
           });
@@ -132,61 +135,126 @@ self.addEventListener('push', event => {
   );
 });
 
-const openConversation = async targetUrl => {
+// Client.url can still point at the account that originally loaded the SPA.
+const currentDashboard = client =>
+  new Promise(resolve => {
+    const channel = new MessageChannel();
+    let timeout;
+    const finish = state => {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(
+        typeof state?.path === 'string'
+          ? { client, path: state.path, userId: state.userId }
+          : null
+      );
+    };
+    timeout = setTimeout(() => finish(null), WINDOW_CONTEXT_TIMEOUT_MS);
+    channel.port1.onmessage = event => finish(event.data);
+    try {
+      client.postMessage({ type: 'notification-window-context' }, [
+        channel.port2,
+      ]);
+    } catch {
+      finish(null);
+    }
+  });
+
+const openConversation = async (url, recipient) => {
   try {
     const windows = await clients.matchAll({
       type: 'window',
       includeUncontrolled: true,
     });
-    const dashboardClients = windows.filter(client => {
-      const url = new URL(client.url);
+    const dashboards = windows.filter(client => {
+      const initial = new URL(client.url);
       return (
-        url.origin === self.location.origin &&
-        (url.pathname === '/app' || url.pathname.startsWith('/app/'))
+        client.frameType !== 'nested' &&
+        initial.origin === self.location.origin &&
+        /^\/app(?:\/|$)/.test(initial.pathname)
       );
     });
-    const accountId = dashboardAccountId(targetUrl);
-    const client =
-      dashboardClients.find(
-        candidate => dashboardAccountId(candidate.url) === accountId
-      ) ||
-      dashboardClients.find(
-        candidate => new URL(candidate.url).pathname === '/app'
-      ) ||
-      (dashboardClients.length === 1 ? dashboardClients[0] : null);
-    if (client?.navigate && client.focus) {
-      const navigated = await client.navigate(targetUrl);
-      if (!navigated) throw new Error('Notification client disappeared');
-      const focused = await navigated.focus();
-      if (!focused) throw new Error('Notification client could not be focused');
-      return focused;
+    const replies = await Promise.all(dashboards.map(currentDashboard));
+    const eligible = replies.filter(
+      state =>
+        state && (!recipient || String(state.userId) === String(recipient))
+    );
+    // Focusing the exact conversation preserves drafts and scroll position.
+    if (
+      !url.hash &&
+      url.searchParams.size === 1 &&
+      url.searchParams.has('notification_recipient')
+    ) {
+      const alreadyOpen = eligible.find(state => state.path === url.pathname);
+      if (alreadyOpen && (await alreadyOpen.client.focus())) return;
     }
-  } catch (error) {
-    // A closed client, failed navigation or failed focus must not lose the click.
+    const account = dashboardAccountId(url.href);
+    const target =
+      (account &&
+        eligible.find(state => accountFromPath(state.path) === account)) ||
+      eligible.find(state => ['/app', '/app/'].includes(state.path));
+    if (target) {
+      const navigated = await target.client.navigate(url.href);
+      if (navigated && (await navigated.focus())) return;
+    }
+  } catch {
+    // A closed or suspended client must not lose the click.
   }
-  return clients.openWindow(targetUrl);
+  await clients.openWindow(url.href);
 };
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const data = event.notification.data || {};
   const url = new URL(safeTargetUrl(data.url));
+  if (
+    data.account_id &&
+    dashboardAccountId(url.href) !== String(data.account_id)
+  ) {
+    event.waitUntil(openConversation(new URL('/app', self.location.origin)));
+    return;
+  }
   if (event.action === 'mark_read' && realNotification(data)) {
     // A one-use in-memory intent is not an authentication credential. Arbitrary
     // external URLs cannot trigger a write by guessing recipient IDs.
     const nonce = self.crypto.randomUUID();
-    pendingIntents.set(nonce, {
-      ...data,
-      expires: Date.now() + NOTIFICATION_INTENT_TTL_MS,
+    // Keep the worker alive while a cold dashboard loads and requests the intent.
+    const consumed = new Promise(resolve => {
+      const timer = setTimeout(() => {
+        pendingIntents.delete(nonce);
+        resolve();
+      }, NOTIFICATION_INTENT_TTL_MS);
+      pendingIntents.set(nonce, {
+        data,
+        expires: Date.now() + NOTIFICATION_INTENT_TTL_MS,
+        consume: () => {
+          clearTimeout(timer);
+          pendingIntents.delete(nonce);
+          resolve();
+        },
+      });
     });
-    setTimeout(() => pendingIntents.delete(nonce), NOTIFICATION_INTENT_TTL_MS);
-    // Opening a conversation updates last-seen and would read other notices.
+    // Opening a conversation here would also mark its other notices as seen.
     url.pathname = `/app/accounts/${data.account_id}/inbox-view`;
     url.search = '';
     url.hash = '';
     url.searchParams.set('notification_intent', nonce);
+    event.waitUntil(consumed);
+    event.waitUntil(
+      openConversation(url, data.user_id).catch(error => {
+        pendingIntents.get(nonce)?.consume();
+        throw error;
+      })
+    );
+    return;
   }
-  event.waitUntil(openConversation(url.href));
+  if (
+    realNotification(data) &&
+    /^\/app\/accounts\/\d+\/conversations\/\d+\/?$/.test(url.pathname)
+  ) {
+    url.searchParams.set('notification_recipient', String(data.user_id));
+  }
+  event.waitUntil(openConversation(url, data.user_id));
 });
 
 self.addEventListener('message', event => {
@@ -215,13 +283,13 @@ self.addEventListener('message', event => {
   if (event.data?.type !== 'consume-notification-intent') return;
   const nonce = event.data.nonce;
   const intent = pendingIntents.get(nonce);
-  pendingIntents.delete(nonce);
   const sourceUrl = event.source?.url && safeTargetUrl(event.source.url);
   const valid =
     intent &&
     intent.expires >= Date.now() &&
     sourceUrl &&
     new URL(sourceUrl).origin === self.location.origin &&
-    dashboardAccountId(sourceUrl) === String(intent.account_id);
-  event.ports[0]?.postMessage(valid ? intent : null);
+    dashboardAccountId(sourceUrl) === String(intent.data.account_id);
+  if (valid) intent.consume();
+  event.ports[0]?.postMessage(valid ? intent.data : null);
 });

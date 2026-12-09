@@ -63,6 +63,15 @@ export const executeNotificationRead = async (intent, store) => {
 
 export const startNotificationActions = (router, store, t) => {
   setPopupRouteResolver(() => router.currentRoute.value);
+  const reportWindowContext = event => {
+    if (event.data?.type === 'notification-window-context') {
+      event.ports[0]?.postMessage({
+        path: window.location.pathname,
+        userId: store.getters.getCurrentUser?.id,
+      });
+    }
+  };
+  navigator.serviceWorker?.addEventListener('message', reportWindowContext);
   let processing = false;
   let deliveryErrorShown = false;
   const reportDeliveryError = () => {
@@ -109,6 +118,10 @@ export const startNotificationActions = (router, store, t) => {
   );
   return () => {
     stop();
+    navigator.serviceWorker?.removeEventListener(
+      'message',
+      reportWindowContext
+    );
     window.removeEventListener(POPUP_DELIVERY_ERROR_EVENT, reportDeliveryError);
     setPopupRouteResolver(() => null);
   };

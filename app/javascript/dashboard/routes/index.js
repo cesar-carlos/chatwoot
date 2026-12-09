@@ -12,6 +12,8 @@ import {
   isShopifyBillingAccount,
   requiresShopifyBilling,
 } from 'v3/helpers/AuthHelper';
+// FORK: resume a notification click only for its signed-in recipient.
+import { notificationClickRoute } from 'customDashboard/helper/notificationClickRoute';
 import AnalyticsHelper from '../helper/AnalyticsHelper';
 
 const ONBOARDING_STEPS = ['account_details', 'enrichment', 'inbox_setup'];
@@ -34,6 +36,10 @@ export const router = createRouter({ history: createWebHistory(), routes });
 
 export const validateAuthenticateRoutePermission = async (to, next) => {
   const { isLoggedIn, getCurrentUser: user } = store.getters;
+
+  // FORK: pass the resolved conversation through the normal account and permission guards.
+  const clickedRoute = notificationClickRoute(to, isLoggedIn, user);
+  if (clickedRoute) return next(clickedRoute);
 
   if (!isLoggedIn) {
     const billingRedirect = shopifyBillingRedirect(to.query);

@@ -43,6 +43,39 @@ describe('#validateAuthenticateRoutePermission', () => {
       expect(mockAssign).toHaveBeenCalledWith('/app/login');
     });
 
+    it('resumes a notification deep link after login and rechecks normal route access', async () => {
+      const clicked = router.resolve(
+        '/app/accounts/2/conversations/22?notification_recipient=7'
+      );
+      const assign = vi.fn();
+      delete window.location;
+      window.location = { assign };
+      store.getters.isLoggedIn = false;
+      await validateAuthenticateRoutePermission(clicked, next);
+      expect(assign).toHaveBeenCalledWith('/app/login');
+
+      store.getters.isLoggedIn = true;
+      store.getters.getCurrentUser = {
+        id: 7,
+        account_id: 1,
+        accounts: [1, 2].map(id => ({
+          id,
+          status: 'active',
+          role: 'agent',
+          permissions: ['agent'],
+        })),
+      };
+      await validateAuthenticateRoutePermission(
+        router.resolve('/app/accounts/1/dashboard'),
+        next
+      );
+      const target = router.resolve(next.mock.lastCall[0]);
+      expect(target.fullPath).toBe('/app/accounts/2/conversations/22');
+      next.mockClear();
+      await validateAuthenticateRoutePermission(target, next);
+      expect(next).toHaveBeenCalledWith();
+    });
+
     it('preserves Shopify App Pricing return parameters through login', () => {
       const to = {
         query: {
