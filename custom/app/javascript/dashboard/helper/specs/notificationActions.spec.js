@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive, ref, nextTick } from 'vue';
+import authAPI from 'dashboard/api/auth';
 const alert = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alert }));
 import {
@@ -67,6 +68,7 @@ describe('recipient-validated notification actions', () => {
   afterEach(() => {
     stop?.();
     stop = null;
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -92,6 +94,42 @@ describe('recipient-validated notification actions', () => {
     query();
     expect(reply).toHaveBeenCalledOnce();
   });
+
+  it.each([null, 8, 7])(
+    'checks the live session before focusing an exact conversation (server user %s)',
+    async id => {
+      router.currentRoute.value.query = {};
+      vi.spyOn(authAPI, 'getAuthData').mockReturnValue({ client: 'current' });
+      api.defaults = { headers: { common: { client: 'current' } } };
+      api.get = id
+        ? vi.fn().mockResolvedValue({
+            data: {
+              payload: {
+                data: { id, accounts: [{ id: 1, status: 'active' }] },
+              },
+            },
+          })
+        : vi.fn().mockRejectedValue(new Error('expired'));
+      stop = startNotificationActions(router, store, key => key);
+      const reply = vi.fn();
+      navigator.serviceWorker.dispatchEvent(
+        Object.assign(new Event('message'), {
+          data: {
+            type: 'notification-window-context',
+            conversationPath: window.location.pathname,
+          },
+          ports: [{ postMessage: reply }],
+        })
+      );
+      await vi.waitFor(() =>
+        expect(reply).toHaveBeenCalledWith(
+          id === 7
+            ? { path: window.location.pathname, userId: 7, verified: true }
+            : null
+        )
+      );
+    }
+  );
 
   it('keeps a window with a pending read out of the worker navigation candidates', async () => {
     const reply = vi.fn();

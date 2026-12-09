@@ -1,4 +1,8 @@
-import { router, validateAuthenticateRoutePermission } from './index';
+import {
+  initalizeRouter,
+  router,
+  validateAuthenticateRoutePermission,
+} from './index';
 import store from '../store'; // This import will be mocked
 import { vi } from 'vitest';
 
@@ -27,7 +31,7 @@ describe('#validateAuthenticateRoutePermission', () => {
   });
 
   describe('when user is not logged in', () => {
-    it('should redirect to login', () => {
+    it('should redirect to login', async () => {
       const to = { name: 'some-protected-route', params: { accountId: 1 } };
 
       // Mock the store to simulate user not logged in
@@ -38,7 +42,7 @@ describe('#validateAuthenticateRoutePermission', () => {
       delete window.location;
       window.location = { assign: mockAssign };
 
-      validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+      await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
 
       expect(mockAssign).toHaveBeenCalledWith('/app/login');
     });
@@ -76,7 +80,44 @@ describe('#validateAuthenticateRoutePermission', () => {
       expect(next).toHaveBeenCalledWith();
     });
 
-    it('preserves Shopify App Pricing return parameters through login', () => {
+    it('keeps the destination when the expired-cookie cleanup redirects before the guard runs', async () => {
+      delete window.location;
+      window.location = {
+        pathname: '/app/accounts/2/conversations/77',
+        search: '?notification_recipient=7',
+      };
+      const guard = vi.spyOn(router, 'beforeEach').mockImplementation(() => {});
+      try {
+        store.dispatch.mockResolvedValueOnce(false);
+        initalizeRouter();
+        const [beforeEach] = guard.mock.lastCall;
+        await beforeEach(
+          router.resolve('/app/accounts/2/conversations/77'),
+          {},
+          next
+        );
+        expect(next).toHaveBeenCalledWith(false);
+        next.mockClear();
+        // The first router guard never ran in the document that received the 401.
+        store.getters.isLoggedIn = true;
+        store.getters.getCurrentUser = {
+          id: 7,
+          account_id: 1,
+          accounts: [{ id: 2, status: 'active' }],
+        };
+        await validateAuthenticateRoutePermission(
+          router.resolve('/app/accounts/1/dashboard'),
+          next
+        );
+        expect(router.resolve(next.mock.lastCall[0]).fullPath).toBe(
+          '/app/accounts/2/conversations/77'
+        );
+      } finally {
+        guard.mockRestore();
+      }
+    });
+
+    it('preserves Shopify App Pricing return parameters through login', async () => {
       const to = {
         query: {
           plan_handle: 'growth',
@@ -88,14 +129,14 @@ describe('#validateAuthenticateRoutePermission', () => {
       delete window.location;
       window.location = { assign: mockAssign };
 
-      validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+      await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
 
       expect(mockAssign).toHaveBeenCalledWith(
         '/app/login?redirect_url=settings%2Fbilling%3Fplan_handle%3Dgrowth%26shop%3Dstore.myshopify.com'
       );
     });
 
-    it('preserves the target account for a Shopify reinstall through login', () => {
+    it('preserves the target account for a Shopify reinstall through login', async () => {
       const to = {
         params: { accountId: 42 },
         query: { shop: 'store.myshopify.com' },
@@ -105,14 +146,14 @@ describe('#validateAuthenticateRoutePermission', () => {
       delete window.location;
       window.location = { assign: mockAssign };
 
-      validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+      await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
 
       expect(mockAssign).toHaveBeenCalledWith(
         '/app/login?sso_account_id=42&redirect_url=settings%2Fbilling%3Fshop%3Dstore.myshopify.com'
       );
     });
 
-    it('preserves the Shopify integration destination through login', () => {
+    it('preserves the Shopify integration destination through login', async () => {
       const to = {
         name: 'settings_integrations_shopify',
         params: { accountId: 42 },
@@ -122,7 +163,7 @@ describe('#validateAuthenticateRoutePermission', () => {
       delete window.location;
       window.location = { assign: mockAssign };
 
-      validateAuthenticateRoutePermission({ query: {}, ...to }, next);
+      await validateAuthenticateRoutePermission({ query: {}, ...to }, next);
 
       expect(mockAssign).toHaveBeenCalledWith(
         '/app/login?sso_account_id=42&redirect_url=settings%2Fintegrations%2Fshopify'

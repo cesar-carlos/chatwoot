@@ -90,7 +90,7 @@ Inventário das correções de `fix/notification-delivery-hardening`, integradas
 | Falha no clique | Cliente desaparecido, navegação rejeitada ou foco rejeitado levam à abertura de nova janela na mesma origem |
 | Preferências | Bloqueadas até o carregamento bem-sucedido, com erro/retry, proteção de troca de conta e rollback |
 | Diagnóstico do dispositivo | CTA só aparece com endpoint confirmado; limite de três testes por minuto por usuário |
-| Ações | Quando a plataforma oferece ações, Pop-up usa aviso persistente também no desktop. Backend idempotente e autorizado; o worker não faz chamadas autenticadas nem guarda credenciais |
+| Ações | Com service worker, o pop-up de uma conversa identificada usa aviso persistente mesmo em navegadores sem botões de ação, para que o toque possa ser retomado após o login. Backend idempotente e autorizado; o worker não faz chamadas autenticadas nem guarda credenciais |
 | Tipos | Os mesmos da tabela, exceto `voice_call_incoming` |
 
 ---

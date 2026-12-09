@@ -1,5 +1,6 @@
 /* global axios */
 import { watch } from 'vue';
+import authAPI from 'dashboard/api/auth';
 import types from 'dashboard/store/mutation-types';
 import { useAlert } from 'dashboard/composables';
 import {
@@ -66,21 +67,52 @@ export const startNotificationActions = (router, store, t) => {
   const pendingReads = new Set();
   let active = true;
   let reads = Promise.resolve();
-  const reportWindowContext = event => {
-    if (event.data?.type === 'notification-window-context') {
-      // Navigating this window now could interrupt a read before it reaches the server.
-      const busy =
-        pendingReads.size ||
-        router.currentRoute.value.query.notification_intent;
-      event.ports[0]?.postMessage(
-        busy
-          ? null
-          : {
-              path: window.location.pathname,
-              userId: store.getters.getCurrentUser?.id,
-            }
-      );
+  const reportWindowContext = async event => {
+    if (event.data?.type !== 'notification-window-context') return;
+    const port = event.ports[0];
+    const path = window.location.pathname;
+    const userId = store.getters.getCurrentUser?.id;
+    // Focusing an exact match bypasses the router's normal session validation.
+    if (event.data.conversationPath === path && userId) {
+      try {
+        const { data } = await authAPI.validityCheck();
+        const session = data.payload.data;
+        const currentClient = authAPI.getAuthData()?.client;
+        const accountId = router.currentRoute.value.params.accountId;
+        if (
+          !currentClient ||
+          currentClient !== axios.defaults.headers.common.client ||
+          String(session.id) !== String(userId) ||
+          !session.accounts?.some(
+            account =>
+              String(account.id) === String(accountId) &&
+              account.status === 'active'
+          )
+        ) {
+          port?.postMessage(null);
+          return;
+        }
+      } catch {
+        port?.postMessage(null);
+        return;
+      }
     }
+    // Navigation could interrupt a read, or the user may have switched while we waited.
+    const available =
+      active &&
+      !pendingReads.size &&
+      !router.currentRoute.value.query.notification_intent &&
+      path === window.location.pathname &&
+      userId === store.getters.getCurrentUser?.id;
+    port?.postMessage(
+      available
+        ? {
+            path,
+            userId,
+            ...(event.data.conversationPath === path && { verified: true }),
+          }
+        : null
+    );
   };
   navigator.serviceWorker?.addEventListener('message', reportWindowContext);
   let deliveryErrorShown = false;

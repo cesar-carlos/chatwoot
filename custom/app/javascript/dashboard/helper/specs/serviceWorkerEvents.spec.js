@@ -7,7 +7,11 @@ describe('PWA service worker', () => {
   const withLiveUrl = (client, url = client.url) => ({
     ...client,
     postMessage: (_message, [port]) =>
-      port.postMessage({ path: new URL(url).pathname, userId: 7 }),
+      port.postMessage({
+        path: new URL(url).pathname,
+        userId: 7,
+        verified: true,
+      }),
   });
 
   beforeEach(async () => {

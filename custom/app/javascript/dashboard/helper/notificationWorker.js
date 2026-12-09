@@ -2,6 +2,7 @@
 /* globals clients */
 const pendingIntents = new Map();
 const NOTIFICATION_INTENT_TTL_MS = 60000;
+const LOGIN_HANDOFF_TTL_MS = 10 * 60 * 1000;
 const WINDOW_CONTEXT_TIMEOUT_MS = 400;
 // Content-free fallback: malformed messages must not become silent pushes on iOS.
 // The worker has no i18n runtime, so the two supported locales live here.
@@ -136,7 +137,7 @@ self.addEventListener('push', event => {
 });
 
 // Client.url can still point at the account that originally loaded the SPA.
-const currentDashboard = client =>
+const currentDashboard = (client, conversationPath) =>
   new Promise(resolve => {
     const channel = new MessageChannel();
     let timeout;
@@ -145,22 +146,57 @@ const currentDashboard = client =>
       channel.port1.close();
       resolve(
         typeof state?.path === 'string'
-          ? { client, path: state.path, userId: state.userId }
+          ? {
+              client,
+              path: state.path,
+              userId: state.userId,
+              verified: state.verified,
+            }
           : null
       );
     };
     timeout = setTimeout(() => finish(null), WINDOW_CONTEXT_TIMEOUT_MS);
     channel.port1.onmessage = event => finish(event.data);
     try {
-      client.postMessage({ type: 'notification-window-context' }, [
-        channel.port2,
-      ]);
+      client.postMessage(
+        { type: 'notification-window-context', conversationPath },
+        [channel.port2]
+      );
     } catch {
       finish(null);
     }
   });
 
-const openConversation = async (url, recipient) => {
+// A login may finish in either notification window. Publish the latest click
+// in worker order before opening its page, independently of dashboard load time.
+const rememberLoginTarget = async (url, recipient) => {
+  try {
+    const cache = await self.caches.open(
+      `chatwoot-notification-login-v1:${recipient}`
+    );
+    const previous = await cache.keys();
+    await Promise.all(previous.map(key => cache.delete(key)));
+    const key = new URL(url.pathname, self.location.origin);
+    const clickId = self.crypto.randomUUID();
+    key.searchParams.set('notification_recipient', String(recipient));
+    key.searchParams.set('notification_click', clickId);
+    await cache.put(
+      key.href,
+      new Response(String(Date.now() + LOGIN_HANDOFF_TTL_MS))
+    );
+    url.searchParams.set('notification_click', clickId);
+    return () => cache.delete(key.href);
+  } catch {
+    // A fresh session can open the link directly. An unverified login handoff must expire.
+    url.searchParams.set('notification_click', 'unavailable');
+    return null;
+  }
+};
+
+const openConversation = async (url, recipient, conversationClick) => {
+  const forgetClick = conversationClick
+    ? await rememberLoginTarget(url, recipient)
+    : null;
   try {
     const windows = await clients.matchAll({
       type: 'window',
@@ -174,7 +210,11 @@ const openConversation = async (url, recipient) => {
         /^\/app(?:\/|$)/.test(initial.pathname)
       );
     });
-    const replies = await Promise.all(dashboards.map(currentDashboard));
+    const replies = await Promise.all(
+      dashboards.map(client =>
+        currentDashboard(client, conversationClick ? url.pathname : null)
+      )
+    );
     const eligible = replies.filter(
       state =>
         state && (!recipient || String(state.userId) === String(recipient))
@@ -182,11 +222,17 @@ const openConversation = async (url, recipient) => {
     // Focusing the exact conversation preserves drafts and scroll position.
     if (
       !url.hash &&
-      url.searchParams.size === 1 &&
+      conversationClick &&
+      url.searchParams.size === 2 &&
       url.searchParams.has('notification_recipient')
     ) {
-      const alreadyOpen = eligible.find(state => state.path === url.pathname);
-      if (alreadyOpen && (await alreadyOpen.client.focus())) return;
+      const alreadyOpen = eligible.find(
+        state => state.verified && state.path === url.pathname
+      );
+      if (alreadyOpen && (await alreadyOpen.client.focus())) {
+        await forgetClick?.();
+        return;
+      }
     }
     const account = dashboardAccountId(url.href);
     const target =
@@ -200,13 +246,18 @@ const openConversation = async (url, recipient) => {
   } catch {
     // A closed or suspended client must not lose the click.
   }
-  await clients.openWindow(url.href);
+  try {
+    await clients.openWindow(url.href);
+  } catch (error) {
+    await forgetClick?.();
+    throw error;
+  }
 };
 
 // Each click rechecks the live windows after the preceding focus or open settles.
 let navigation = Promise.resolve();
-const enqueueNavigation = (url, recipient) => {
-  const open = () => openConversation(url, recipient);
+const enqueueNavigation = (url, recipient, conversationClick = false) => {
+  const open = () => openConversation(url, recipient, conversationClick);
   navigation = navigation.then(open, open);
   return navigation;
 };
@@ -261,6 +312,8 @@ self.addEventListener('notificationclick', event => {
     /^\/app\/accounts\/\d+\/conversations\/\d+\/?$/.test(url.pathname)
   ) {
     url.searchParams.set('notification_recipient', String(data.user_id));
+    event.waitUntil(enqueueNavigation(url, data.user_id, true));
+    return;
   }
   event.waitUntil(enqueueNavigation(url, data.user_id));
 });

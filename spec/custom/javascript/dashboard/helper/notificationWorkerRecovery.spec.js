@@ -1,3 +1,4 @@
+import { notificationClickRoute } from 'customDashboard/helper/notificationClickRoute';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
@@ -137,7 +138,7 @@ describe('mobile push worker recovery', () => {
       await event.waitUntil.mock.calls[0][0];
       expect(openWindow.mock.calls).toEqual([
         [
-          'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7',
+          'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7&notification_click=unavailable',
         ],
       ]);
     }
@@ -186,9 +187,97 @@ describe('mobile push worker recovery', () => {
       release();
       await Promise.all([first, second]);
       expect(opened).toEqual([
-        'https://chat.example.test/app/accounts/1/conversations/22?notification_recipient=7',
-        `https://chat.example.test/app/accounts/${account}/conversations/${conversation}?notification_recipient=7`,
+        'https://chat.example.test/app/accounts/1/conversations/22?notification_recipient=7&notification_click=unavailable',
+        `https://chat.example.test/app/accounts/${account}/conversations/${conversation}?notification_recipient=7&notification_click=unavailable`,
       ]);
+    }
+  );
+
+  it.each([
+    [1, 23, [1, 2], 7, true],
+    [2, 22, [1, 2], 7, true],
+    [2, 22, [1], 7, false],
+    [2, 22, [1, 2], 8, false],
+  ])(
+    'resumes the last of two logged-out clicks for account %i conversation %i and memberships %j as user %i',
+    async (account, conversation, memberships, id, authorized) => {
+      const entries = new Map();
+      const cache = {
+        keys: async () => Array.from(entries.keys(), url => ({ url })),
+        put: async (url, response) => {
+          entries.set(url, response);
+        },
+        match: async key => entries.get(key.url)?.clone(),
+        delete: async key => entries.delete(key.url || key),
+      };
+      const storage = { open: vi.fn(async () => cache) };
+      globalThis.self.caches = storage;
+      globalThis.self.crypto = {
+        randomUUID: vi
+          .fn()
+          .mockReturnValueOnce('first')
+          .mockReturnValueOnce('second'),
+      };
+      vi.stubGlobal('caches', storage);
+      const openWindow = vi.fn().mockResolvedValue(null);
+      vi.stubGlobal('clients', {
+        matchAll: vi.fn().mockResolvedValue([]),
+        openWindow,
+      });
+      await Promise.all([tap(1, 22), tap(account, conversation)]);
+      const [first, second] = openWindow.mock.calls.map(([href]) => {
+        const url = new URL(href);
+        const [, accountId, conversationId] = url.pathname.match(
+          /accounts\/(\d+)\/conversations\/(\d+)/
+        );
+        return {
+          name: 'inbox_conversation',
+          params: { accountId, conversation_id: conversationId },
+          query: Object.fromEntries(url.searchParams),
+        };
+      });
+      expect(second.query.notification_click).toBe('second');
+      const home = { name: 'home' };
+      const user = {
+        id,
+        accounts: memberships.map(accountId => ({
+          id: accountId,
+          status: 'active',
+        })),
+      };
+      // Separate tab storage, shared worker cache. The first tab's validation can finish last.
+      const beginLogin = async route => {
+        sessionStorage.clear();
+        expect(await notificationClickRoute(route, false, {})).toBeNull();
+        return sessionStorage.getItem('chatwoot:notification-login-target');
+      };
+      const tabTwo = await beginLogin(second);
+      const tabOne = await beginLogin(first);
+      const completeLogin = tab => {
+        sessionStorage.setItem('chatwoot:notification-login-target', tab);
+        return notificationClickRoute(home, true, user);
+      };
+      sessionStorage.clear();
+      expect(await notificationClickRoute(home, true, user)).toBeNull();
+      const results = await Promise.all([
+        completeLogin(tabOne),
+        completeLogin(tabTwo),
+      ]);
+      const conversations = results.filter(
+        route => route?.name === 'inbox_conversation'
+      );
+      expect(conversations).toEqual(
+        authorized
+          ? [
+              {
+                name: 'inbox_conversation',
+                params: second.params,
+                replace: true,
+              },
+            ]
+          : []
+      );
+      expect(await notificationClickRoute(home, true, user)).toBeNull();
     }
   );
 
@@ -204,7 +293,7 @@ describe('mobile push worker recovery', () => {
     const first = expect(tap(1, 22)).rejects.toThrow('window closed');
     await Promise.all([first, tap(2, 22)]);
     expect(openWindow).toHaveBeenLastCalledWith(
-      'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7'
+      'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7&notification_click=unavailable'
     );
   });
 

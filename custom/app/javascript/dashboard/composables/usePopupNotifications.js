@@ -333,11 +333,11 @@ export const showPopupNotification = async (payload, store) => {
     icon,
     tag,
   };
-  // Actions are available only on persistent notifications, including desktop.
+  // Identified conversation clicks need the worker's login handoff even without action buttons.
   if (
     userId &&
     notification.id &&
-    Notification.maxActions > 0 &&
+    (conversationId || Notification.maxActions > 0) &&
     'serviceWorker' in navigator
   ) {
     await showPersistentPopup(persistentOptions);

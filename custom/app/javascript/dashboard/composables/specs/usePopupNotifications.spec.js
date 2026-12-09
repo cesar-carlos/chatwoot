@@ -354,39 +354,42 @@ describe('usePopupNotifications', () => {
     ).rejects.toThrow('Registration failed');
   });
 
-  it('uses a persistent desktop notice when the platform supports actions', async () => {
-    const registration = {
-      active: { state: 'activated' },
-      showNotification: vi.fn().mockResolvedValue(),
-      getNotifications: vi.fn().mockResolvedValue([]),
-    };
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      serviceWorker: {
-        getRegistration: vi.fn().mockResolvedValue(registration),
-      },
-    });
-    global.Notification.maxActions = 2;
-    await showPopupNotification(
-      messageNotification({
-        user_id: 7,
-        action_labels: { open: 'Abrir conversa', read: 'Marcar como lida' },
-      }),
-      storeFor({ 1: ['popup_assigned_conversation_new_message'] })
-    );
-    expect(global.Notification).not.toHaveBeenCalled();
-    expect(registration.showNotification).toHaveBeenCalledWith(
-      'Maria',
-      expect.objectContaining({
-        actions: [
-          { action: 'open_conversation', title: 'Abrir conversa' },
-          { action: 'mark_read', title: 'Marcar como lida' },
-        ],
-        data: expect.objectContaining({ user_id: 7, notification_id: 9 }),
-      })
-    );
-    closePopupNotification(1, 9);
-  });
+  it.each([0, 2])(
+    'uses the worker for identified conversation clicks with %i available actions',
+    async maxActions => {
+      const registration = {
+        active: { state: 'activated' },
+        showNotification: vi.fn().mockResolvedValue(),
+        getNotifications: vi.fn().mockResolvedValue([]),
+      };
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        serviceWorker: {
+          getRegistration: vi.fn().mockResolvedValue(registration),
+        },
+      });
+      global.Notification.maxActions = maxActions;
+      await showPopupNotification(
+        messageNotification({
+          user_id: 7,
+          action_labels: { open: 'Abrir conversa', read: 'Marcar como lida' },
+        }),
+        storeFor({ 1: ['popup_assigned_conversation_new_message'] })
+      );
+      expect(global.Notification).not.toHaveBeenCalled();
+      expect(registration.showNotification).toHaveBeenCalledWith(
+        'Maria',
+        expect.objectContaining({
+          actions: [
+            { action: 'open_conversation', title: 'Abrir conversa' },
+            { action: 'mark_read', title: 'Marcar como lida' },
+          ].slice(0, maxActions),
+          data: expect.objectContaining({ user_id: 7, notification_id: 9 }),
+        })
+      );
+      closePopupNotification(1, 9);
+    }
+  );
 
   it('closes a mobile popup when the conversation is read before display completes', async () => {
     let finishDisplay;

@@ -126,17 +126,35 @@ export const actions = {
       context.commit(types.SET_CURRENT_USER, currentUser);
     } catch (error) {
       if (error?.response?.status === 401) {
-        await clearCookiesOnLogout();
+        // FORK: an expired request from another notification tab must not clear a newer login.
+        const expiredClient = error.config?.headers?.client;
+        const sessionReplaced = () => {
+          const current = authAPI.getAuthData()?.client;
+          return current && expiredClient && current !== expiredClient;
+        };
+        await clearCookiesOnLogout({
+          sessionReplaced,
+          redirectUrl: new URLSearchParams(window.location.search).has(
+            'notification_recipient'
+          )
+            ? '/app/login'
+            : undefined,
+        });
+        return false;
       }
     }
+    return true;
   },
   async setUser({ commit, dispatch }) {
+    // FORK: let the router yield to the full-page redirect after a rejected session.
+    let continueNavigation = true;
     if (authAPI.hasAuthCookie()) {
-      await dispatch('validityCheck');
+      continueNavigation = await dispatch('validityCheck');
     } else {
       commit(types.CLEAR_USER);
     }
     commit(types.SET_CURRENT_USER_UI_FLAGS, { isFetching: false });
+    return continueNavigation;
   },
   fetchProfile: async ({ commit }) => {
     const response = await authAPI.profileShow();
