@@ -93,6 +93,137 @@ describe('browser push resume synchronization', () => {
     await syncBrowserPush();
   });
 
+  it('recovers on reconnect when the first permission recovery failed in flight', async () => {
+    let fail;
+    ensurePushSubscription.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          fail = reject;
+        })
+    );
+    const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      startBrowserPushResumeSync();
+      getPushEnvironment.mockReturnValue({ permission: 'granted' });
+      const pending = syncBrowserPush();
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+      fail(new Error('offline'));
+      await pending;
+      await vi.waitFor(() =>
+        expect(ensurePushSubscription).toHaveBeenCalledTimes(2)
+      );
+      expect(ensurePushSubscription).toHaveBeenNthCalledWith(2, {
+        recoverPermission: true,
+      });
+      window.dispatchEvent(new Event('online'));
+      await syncBrowserPush();
+      expect(ensurePushSubscription).toHaveBeenLastCalledWith({
+        recoverPermission: false,
+      });
+    } finally {
+      logger.mockRestore();
+    }
+  });
+
+  it('ignores reconnects while hidden and discards a result after the listeners stop', async () => {
+    let finish;
+    ensurePushSubscription.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    startBrowserPushResumeSync();
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    });
+    window.dispatchEvent(new Event('online'));
+    expect(ensurePushSubscription).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: false,
+    });
+    const listener = vi.fn();
+    window.addEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    try {
+      const pending = syncBrowserPush();
+      stopBrowserPushResumeSync();
+      window.dispatchEvent(new Event('online'));
+      finish({ status: 'denied', permission: 'denied' });
+      await pending;
+      expect(listener).not.toHaveBeenCalled();
+      expect(ensurePushSubscription).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    }
+  });
+
+  it('does not carry permission recovery across a change of user in another tab', async () => {
+    startBrowserPushResumeSync();
+    authCookie.mockReturnValue('new-session');
+    getPushEnvironment.mockReturnValue({ permission: 'granted' });
+    await syncBrowserPush();
+    expect(ensurePushSubscription).toHaveBeenCalledWith({
+      recoverPermission: false,
+    });
+  });
+
+  it('listens to permission changes without a focus event and detaches on stop', async () => {
+    const permission = new EventTarget();
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        permissions: {
+          value: { query: vi.fn().mockResolvedValue(permission) },
+        },
+      })
+    );
+    try {
+      startBrowserPushResumeSync();
+      await Promise.resolve();
+      getPushEnvironment.mockReturnValue({ permission: 'granted' });
+      permission.dispatchEvent(new Event('change'));
+      expect(ensurePushSubscription).toHaveBeenCalledWith({
+        recoverPermission: true,
+      });
+      await syncBrowserPush();
+      stopBrowserPushResumeSync();
+      permission.dispatchEvent(new Event('change'));
+      expect(ensurePushSubscription).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('discards an old denial when permission changes during synchronization', async () => {
+    let finish;
+    ensurePushSubscription.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    startBrowserPushResumeSync();
+    const listener = vi.fn();
+    window.addEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    try {
+      const old = syncBrowserPush();
+      getPushEnvironment.mockReturnValue({ permission: 'granted' });
+      await Promise.resolve();
+      finish({ status: 'denied', permission: 'denied' });
+      await old;
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+      expect(listener.mock.calls[0][0].detail.status).toBe('subscribed');
+      expect(ensurePushSubscription).toHaveBeenLastCalledWith({
+        recoverPermission: true,
+      });
+    } finally {
+      window.removeEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    }
+  });
+
   it('does not automatically opt in when Pop-up permission is granted', async () => {
     getPushEnvironment.mockReturnValue({ permission: 'default' });
     startBrowserPushResumeSync();

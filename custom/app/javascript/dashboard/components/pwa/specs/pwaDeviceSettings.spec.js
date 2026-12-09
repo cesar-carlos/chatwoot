@@ -90,14 +90,13 @@ describe('PWA device diagnostics UI', () => {
     const wrapper = render();
     expect(wrapper.text()).toContain('PUSH_STATUS_CHECKING');
     expect(wrapper.find('[data-test="toggle"]').exists()).toBe(false);
-    expect(
-      wrapper
-        .findAll('button')
-        .some(button => button.text().includes('PUSH_TEST_ACTION'))
-    ).toBe(false);
+    const testButton = wrapper
+      .findAll('button')
+      .find(button => button.text().includes('PUSH_TEST_ACTION'));
+    expect(testButton.attributes('disabled')).toBeDefined();
     finish(subscribed);
     await flushPromises();
-    expect(wrapper.text()).toContain('PUSH_TEST_ACTION');
+    expect(testButton.attributes('disabled')).toBeUndefined();
     wrapper.unmount();
   });
   it('serializes diagnostic clicks and explains accepted does not mean displayed', async () => {

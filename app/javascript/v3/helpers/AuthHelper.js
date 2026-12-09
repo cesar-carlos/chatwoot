@@ -1,4 +1,6 @@
 import Cookies from 'js-cookie';
+// FORK: route pending notification logins through the dashboard's recipient and account checks.
+import { hasNotificationLoginTarget } from 'customDashboard/helper/notificationClickRoute';
 import { DEFAULT_REDIRECT_URL } from 'dashboard/constants/globals';
 import { frontendURL } from 'dashboard/helper/URLHelper';
 
@@ -121,6 +123,14 @@ export const getLoginRedirectURL = ({
   redirectUrl,
   user,
 }) => {
+  // FORK: the default account's billing redirect must not swallow another account's click.
+  if (
+    !ssoAccountId &&
+    !ssoConversationId &&
+    !redirectUrl &&
+    hasNotificationLoginTarget(user?.id)
+  )
+    return DEFAULT_REDIRECT_URL;
   const targetAccount = getTargetAccount({ ssoAccountId, redirectUrl, user });
   if (getShopifyShopFromRedirect(redirectUrl) && !targetAccount) {
     return DEFAULT_REDIRECT_URL;

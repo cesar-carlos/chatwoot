@@ -167,6 +167,59 @@ describe('mobile installation and shared native prompt', () => {
     expect(newEvent.prompt).toHaveBeenCalledOnce();
   });
 
+  it.each(['beforeinstallprompt', 'appinstalled'])(
+    'restores an early %s before mounting the dashboard',
+    async type => {
+      const early = { ...event(), type };
+      window.takeDashboardInstallEvent = vi.fn(() => early);
+      try {
+        const { usePwaInstallation } = await installation();
+        const device = usePwaInstallation();
+        if (type === 'appinstalled') {
+          expect(device.status.value).toBe('installed');
+        } else {
+          expect(device.status.value).toBe('available');
+          expect(early.prompt).not.toHaveBeenCalled();
+          await device.promptInstall();
+          expect(early.prompt).toHaveBeenCalledOnce();
+        }
+        usePwaInstallation();
+        expect(window.takeDashboardInstallEvent).toHaveBeenCalledOnce();
+      } finally {
+        delete window.takeDashboardInstallEvent;
+      }
+    }
+  );
+
+  it('offers a fresh native prompt after an installation in the same browser tab', async () => {
+    const { usePwaInstallation } = await installation();
+    const device = usePwaInstallation();
+    listeners.appinstalled();
+    expect(device.status.value).toBe('installed');
+
+    const reinstall = event();
+    listeners.beforeinstallprompt(reinstall);
+    expect(device.status.value).toBe('available');
+    await device.promptInstall();
+    expect(reinstall.prompt).toHaveBeenCalledOnce();
+  });
+
+  it('rechecks standalone mode when an installed window returns to the browser', async () => {
+    let updateDisplay;
+    window.matchMedia.mockReturnValue({
+      addEventListener: (_name, listener) => {
+        updateDisplay = listener;
+      },
+    });
+    api.standalone.mockReturnValue(true);
+    const { usePwaInstallation } = await installation();
+    const device = usePwaInstallation();
+    expect(device.status.value).toBe('installed');
+    api.standalone.mockReturnValue(false);
+    updateDisplay();
+    expect(device.status.value).toBe('unavailable');
+  });
+
   it('consumes failed prompts without holding the shared lock', async () => {
     const { usePwaInstallation } = await installation();
     const device = usePwaInstallation();

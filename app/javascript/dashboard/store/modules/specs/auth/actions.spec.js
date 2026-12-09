@@ -28,6 +28,18 @@ describe('#actions', () => {
         [types.SET_CURRENT_USER, { id: 1, name: 'John' }],
       ]);
     });
+    it('detects a 401 from an older client and leaves navigation to the full-page recovery', async () => {
+      Cookies.get.mockReturnValue(JSON.stringify({ client: 'new-client' }));
+      axios.get.mockRejectedValue({
+        response: { status: 401 },
+        config: { headers: { client: 'expired-client' } },
+      });
+      APIHelpers.clearCookiesOnLogout.mockResolvedValueOnce();
+      expect(await actions.validityCheck({ commit })).toBe(false);
+      const [options] = APIHelpers.clearCookiesOnLogout.mock.lastCall;
+      expect(options.sessionReplaced()).toBe(true);
+    });
+
     it('sends correct actions if API is error', async () => {
       axios.get.mockRejectedValue({
         response: { status: 401 },

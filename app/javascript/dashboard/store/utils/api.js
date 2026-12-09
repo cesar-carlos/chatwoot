@@ -110,8 +110,16 @@ export const deleteIndexedDBOnLogout = async () => {
   localStorage.removeItem('cw-idb-names');
 };
 
-export const clearCookiesOnLogout = async () => {
-  await deleteIndexedDBOnLogout();
+export const clearCookiesOnLogout = async ({
+  sessionReplaced,
+  redirectUrl,
+} = {}) => {
+  // FORK: a second window may finish signing in during IndexedDB cleanup.
+  if (!sessionReplaced?.()) await deleteIndexedDBOnLogout();
+  if (sessionReplaced?.()) {
+    window.location.reload();
+    return;
+  }
   emitter.emit(CHATWOOT_RESET);
   emitter.emit(ANALYTICS_RESET);
   clearBrowserSessionCookies();
@@ -119,7 +127,7 @@ export const clearCookiesOnLogout = async () => {
   clearSessionStorageOnLogout();
   const globalConfig = window.globalConfig || {};
   const logoutRedirectLink = globalConfig.LOGOUT_REDIRECT_LINK || '/';
-  window.location = logoutRedirectLink;
+  window.location = redirectUrl || logoutRedirectLink;
 };
 
 export const parseAPIErrorResponse = error => {

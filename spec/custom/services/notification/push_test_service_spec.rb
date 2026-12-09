@@ -72,6 +72,20 @@ RSpec.describe Notification::PushTestService do
     expect(result[:message]).not_to include('private-token')
   end
 
+  it 'reports the failed attempt and preserves the new keys when the same endpoint is renewed during the test' do
+    response = instance_double(Net::HTTPResponse, code: '404', body: '{}')
+    allow(WebPush).to receive(:payload_send) do
+      registration = NotificationSubscription.find(subscription.id)
+      registration.update!(subscription_attributes: registration.subscription_attributes.merge('p256dh' => 'renewed-key'))
+      raise WebPush::InvalidSubscription.new(response, 'web.push.apple.com')
+    end
+
+    result = described_class.new(user: user, subscription_ids: [subscription.id]).perform.first
+    expect(result[:status]).to eq(:failure)
+    expect(subscription.reload.subscription_attributes['p256dh']).to eq('renewed-key')
+    expect(subscription.last_push_status).to be_nil
+  end
+
   it 'removes expired subscriptions detected by a diagnostic' do
     response = instance_double(Net::HTTPResponse, code: '410', body: '{}')
     allow(WebPush).to receive(:payload_send).and_raise(WebPush::ExpiredSubscription.new(response, 'web.push.apple.com'))

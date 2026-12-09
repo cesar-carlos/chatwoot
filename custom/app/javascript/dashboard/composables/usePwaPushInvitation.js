@@ -17,15 +17,14 @@ export const pushInvitationKey = userId =>
 
 export const pushRecoveryKey = userId => `chatwoot:push-recovery:v1:${userId}`;
 
-const shouldOfferRecovery = (userId, status) => {
+const shouldOfferRecovery = status => {
   if (status !== 'unsubscribed') return false;
   if (getPushEnvironment().permission !== 'granted') return false;
   if (localStorage.getItem(LEGACY_PUSH_ENABLED_KEY) !== 'false') return false;
   const uid = currentPushUid();
-  if (uid && localStorage.getItem(pushPreferenceStorageKey(uid)) !== null) {
-    return false;
-  }
-  return !localStorage.getItem(pushRecoveryKey(userId));
+  return (
+    Boolean(uid) && localStorage.getItem(pushPreferenceStorageKey(uid)) === null
+  );
 };
 
 export const usePwaPushInvitation = (props, status) => {
@@ -52,25 +51,13 @@ export const usePwaPushInvitation = (props, status) => {
       return;
     if (!['default', 'denied', 'unsubscribed'].includes(status.value)) return;
     try {
-      if (shouldOfferRecovery(props.user.id, status.value)) {
-        if (document.querySelector('dialog[open]')) {
-          observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['open'],
-          });
-          return;
-        }
-        localStorage.setItem(pushRecoveryKey(props.user.id), 'shown');
-        observer.disconnect();
-        recovery.value = true;
-        open.value = true;
-        return;
-      }
-      if (isPushOptedOut()) return;
-      const key = pushInvitationKey(props.user.id);
-      if (localStorage.getItem(key)) return;
+      const recoveryKey = pushRecoveryKey(props.user.id);
+      if (localStorage.getItem(recoveryKey) || isPushOptedOut()) return;
+      const offerRecovery = shouldOfferRecovery(status.value);
+      const key = offerRecovery
+        ? recoveryKey
+        : pushInvitationKey(props.user.id);
+      if (!offerRecovery && localStorage.getItem(key)) return;
       if (document.querySelector('dialog[open]')) {
         observer.observe(document.body, {
           childList: true,
@@ -83,7 +70,7 @@ export const usePwaPushInvitation = (props, status) => {
       // Persist before opening so refreshes and other tabs do not repeat it.
       localStorage.setItem(key, 'shown');
       observer.disconnect();
-      recovery.value = false;
+      recovery.value = offerRecovery;
       open.value = true;
     } catch (error) {
       storageUnavailable = true;

@@ -1,5 +1,7 @@
 /* global axios */
 import { watch } from 'vue';
+import authAPI from 'dashboard/api/auth';
+import types from 'dashboard/store/mutation-types';
 import { useAlert } from 'dashboard/composables';
 import {
   setPopupRouteResolver,
@@ -49,15 +51,70 @@ export const executeNotificationRead = async (intent, store) => {
     return undefined;
   closePopupNotification(data.account_id, data.id);
   if (String(store.getters.getCurrentAccountId) === String(data.account_id)) {
+    if (store.getters['notifications/getNotificationById'](data.id).id) {
+      store.commit(`notifications/${types.READ_NOTIFICATION}`, {
+        id: data.id,
+        read_at: data.read_at,
+      });
+    }
     await store.dispatch('notifications/unReadCount');
-    await store.dispatch('notifications/index');
   }
   return data;
 };
 
 export const startNotificationActions = (router, store, t) => {
   setPopupRouteResolver(() => router.currentRoute.value);
-  let processing = false;
+  const pendingReads = new Set();
+  let active = true;
+  let reads = Promise.resolve();
+  const reportWindowContext = async event => {
+    if (event.data?.type !== 'notification-window-context') return;
+    const port = event.ports[0];
+    const path = window.location.pathname;
+    const userId = store.getters.getCurrentUser?.id;
+    // Focusing an exact match bypasses the router's normal session validation.
+    if (event.data.conversationPath === path && userId) {
+      try {
+        const { data } = await authAPI.validityCheck();
+        const session = data.payload.data;
+        const currentClient = authAPI.getAuthData()?.client;
+        const accountId = router.currentRoute.value.params.accountId;
+        if (
+          !currentClient ||
+          currentClient !== axios.defaults.headers.common.client ||
+          String(session.id) !== String(userId) ||
+          !session.accounts?.some(
+            account =>
+              String(account.id) === String(accountId) &&
+              account.status === 'active'
+          )
+        ) {
+          port?.postMessage(null);
+          return;
+        }
+      } catch {
+        port?.postMessage(null);
+        return;
+      }
+    }
+    // Navigation could interrupt a read, or the user may have switched while we waited.
+    const available =
+      active &&
+      !pendingReads.size &&
+      !router.currentRoute.value.query.notification_intent &&
+      path === window.location.pathname &&
+      userId === store.getters.getCurrentUser?.id;
+    port?.postMessage(
+      available
+        ? {
+            path,
+            userId,
+            ...(event.data.conversationPath === path && { verified: true }),
+          }
+        : null
+    );
+  };
+  navigator.serviceWorker?.addEventListener('message', reportWindowContext);
   let deliveryErrorShown = false;
   const reportDeliveryError = () => {
     if (deliveryErrorShown) return;
@@ -72,8 +129,10 @@ export const startNotificationActions = (router, store, t) => {
       store.getters.getAuthUIFlags?.isFetching,
     ],
     async ([nonce, userId, fetching]) => {
-      if (!nonce || processing || fetching) return;
-      processing = true;
+      if (!nonce || pendingReads.has(nonce) || fetching) return;
+      pendingReads.add(nonce);
+      const sameSession = () =>
+        active && store.getters.getCurrentUser?.id === userId;
       try {
         await router.replace({
           query: {
@@ -84,6 +143,7 @@ export const startNotificationActions = (router, store, t) => {
         const intent = await consumeNotificationIntent(nonce);
         // Always consume the intent, including when login is required. Never
         // persist it for automatic execution after a subsequent login.
+        if (!sameSession()) return;
         if (!userId) {
           useAlert(
             t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_LOGIN_REQUIRED')
@@ -92,17 +152,28 @@ export const startNotificationActions = (router, store, t) => {
           return;
         }
         if (!intent) throw new Error('Notification action expired');
-        await executeNotificationRead(intent, store);
+        const read = () => {
+          if (sameSession()) return executeNotificationRead(intent, store);
+          return undefined;
+        };
+        reads = reads.then(read, read);
+        await reads;
       } catch (error) {
-        useAlert(t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_READ_ERROR'));
+        if (sameSession())
+          useAlert(t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_READ_ERROR'));
       } finally {
-        processing = false;
+        pendingReads.delete(nonce);
       }
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   );
   return () => {
+    active = false;
     stop();
+    navigator.serviceWorker?.removeEventListener(
+      'message',
+      reportWindowContext
+    );
     window.removeEventListener(POPUP_DELIVERY_ERROR_EVENT, reportDeliveryError);
     setPopupRouteResolver(() => null);
   };

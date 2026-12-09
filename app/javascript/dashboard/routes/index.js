@@ -12,6 +12,11 @@ import {
   isShopifyBillingAccount,
   requiresShopifyBilling,
 } from 'v3/helpers/AuthHelper';
+// FORK: resume a notification click only for its signed-in recipient.
+import {
+  notificationClickRoute,
+  rememberNotificationClick,
+} from 'customDashboard/helper/notificationClickRoute';
 import AnalyticsHelper from '../helper/AnalyticsHelper';
 
 const ONBOARDING_STEPS = ['account_details', 'enrichment', 'inbox_setup'];
@@ -34,6 +39,10 @@ export const router = createRouter({ history: createWebHistory(), routes });
 
 export const validateAuthenticateRoutePermission = async (to, next) => {
   const { isLoggedIn, getCurrentUser: user } = store.getters;
+
+  // FORK: pass the resolved conversation through the normal account and permission guards.
+  const clickedRoute = await notificationClickRoute(to, isLoggedIn, user);
+  if (clickedRoute) return next(clickedRoute);
 
   if (!isLoggedIn) {
     const billingRedirect = shopifyBillingRedirect(to.query);
@@ -172,6 +181,10 @@ export const validateAuthenticateRoutePermission = async (to, next) => {
 };
 
 export const initalizeRouter = () => {
+  // FORK: preserve the clicked destination before an expired cookie triggers a full-page redirect.
+  rememberNotificationClick(
+    router.resolve(window.location.pathname + window.location.search)
+  );
   const userAuthentication = store.dispatch('setUser');
 
   router.beforeEach(async (to, _from, next) => {
@@ -180,8 +193,9 @@ export const initalizeRouter = () => {
       name: to.name,
     });
 
-    await userAuthentication;
-    await validateAuthenticateRoutePermission(to, next, store);
+    // FORK: a full-page session recovery already owns the destination on a 401.
+    if ((await userAuthentication) === false) return next(false);
+    return validateAuthenticateRoutePermission(to, next, store);
   });
 };
 

@@ -30,6 +30,7 @@ RSpec.describe 'Notifications API', type: :request do
         # notification appear in descending order
         expect(response_json['data']['payload'].first['id']).to eq notification2.id
         expect(response_json['data']['payload'].first['primary_actor']).not_to be_nil
+        expect(response_json['data']['payload'].pluck('account_id')).to all(eq(account.id))
       end
     end
   end

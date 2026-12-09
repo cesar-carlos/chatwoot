@@ -86,7 +86,8 @@ const handleAudioToneChange = value => {
 </script>
 
 <template>
-  <div id="profile-settings-notifications" class="flex flex-col gap-6">
+  <!-- FORK: Keep the push invitation anchor on NotificationPreferences. -->
+  <div id="profile-settings-audio-notifications" class="flex flex-col gap-6">
     <AudioAlertTone
       :value="alertTone"
       :label="$t(`${i18nKeyPrefix}.DEFAULT_TONE.TITLE`)"

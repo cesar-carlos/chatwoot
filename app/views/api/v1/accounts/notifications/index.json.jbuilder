@@ -8,6 +8,7 @@ json.data do
   json.payload do
     json.array! @notifications do |notification|
       json.id notification.id
+      json.account_id notification.account_id # FORK: match dashboard read receipts to listed notifications
       json.notification_type notification.notification_type
       json.push_message_title notification.push_message_title
       json.push_message_body notification.push_message_body

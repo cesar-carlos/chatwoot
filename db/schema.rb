@@ -1761,6 +1761,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_160000) do
     t.datetime "last_push_at"
     t.string "last_push_status"
     t.string "last_push_error"
+    t.datetime "push_retention_at"
     t.index ["identifier"], name: "index_notification_subscriptions_on_identifier", unique: true
     t.index ["user_id"], name: "index_notification_subscriptions_on_user_id"
   end

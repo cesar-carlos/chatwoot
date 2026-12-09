@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 
 const routerPush = vi.fn();
 
@@ -217,14 +218,55 @@ describe('usePopupNotifications', () => {
     window.focus = originalFocus;
   });
 
+  it('completes rapid native popup navigations in order across accounts', async () => {
+    const flags = ['popup_assigned_conversation_new_message'];
+    const store = storeFor({ 1: flags, 2: flags });
+    vi.spyOn(window, 'focus').mockImplementation(() => {});
+    let release;
+    const delay = new Promise(resolve => {
+      release = resolve;
+    });
+    const opened = [];
+    routerPush.mockImplementation(async ({ path }) => {
+      if (path.includes('/1/')) await delay;
+      opened.push(path);
+    });
+    await showPopupNotification(messageNotification(), store);
+    await showPopupNotification(
+      messageNotification({ account_id: 2, id: 10 }),
+      store
+    );
+    const [first, second] = Notification.mock.results.map(
+      result => result.value
+    );
+    const opening = first.onclick();
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalledOnce());
+    const next = second.onclick();
+    await flushPromises();
+    release();
+    await Promise.all([opening, next]);
+    expect(opened).toEqual([
+      '/app/accounts/1/conversations/42',
+      '/app/accounts/2/conversations/42',
+    ]);
+    window.focus.mockRestore();
+  });
+
   it('uses the service worker when the mobile Notification constructor is unavailable', async () => {
     const close = vi.fn();
     const registration = {
       active: { state: 'activated' },
       showNotification: vi.fn().mockResolvedValue(),
-      getNotifications: vi.fn().mockResolvedValue([{ close }]),
+      getNotifications: vi
+        .fn()
+        .mockResolvedValue([
+          { data: { account_id: 1, notification_id: 9 }, close },
+        ]),
     };
-    const getRegistration = vi.fn().mockResolvedValue(null);
+    const getRegistration = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(registration);
     const register = vi.fn().mockResolvedValue(registration);
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -265,6 +307,39 @@ describe('usePopupNotifications', () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
   });
 
+  it('expires a persistent popup when registration finishes after the worker deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish;
+      const registration = {
+        active: { state: 'activated' },
+        showNotification: vi.fn(),
+      };
+      vi.stubGlobal('navigator', {
+        serviceWorker: {
+          getRegistration: vi.fn().mockResolvedValue(null),
+          register: vi.fn(
+            () =>
+              new Promise(resolve => {
+                finish = resolve;
+              })
+          ),
+        },
+      });
+      global.Notification.maxActions = 2;
+      const display = showPopupNotification(
+        messageNotification({ user_id: 7 }),
+        storeFor({ 1: ['popup_assigned_conversation_new_message'] })
+      ).catch(error => error);
+      await vi.advanceTimersByTimeAsync(10000);
+      finish(registration);
+      expect(await display).toMatchObject({ code: 'PUSH_WORKER_TIMEOUT' });
+      expect(registration.showNotification).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports mobile service worker failures to the caller', async () => {
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -286,43 +361,47 @@ describe('usePopupNotifications', () => {
     ).rejects.toThrow('Registration failed');
   });
 
-  it('uses a persistent desktop notice when the platform supports actions', async () => {
-    const registration = {
-      active: { state: 'activated' },
-      showNotification: vi.fn().mockResolvedValue(),
-      getNotifications: vi.fn().mockResolvedValue([]),
-    };
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      serviceWorker: {
-        getRegistration: vi.fn().mockResolvedValue(registration),
-      },
-    });
-    global.Notification.maxActions = 2;
-    await showPopupNotification(
-      messageNotification({
-        user_id: 7,
-        action_labels: { open: 'Abrir conversa', read: 'Marcar como lida' },
-      }),
-      storeFor({ 1: ['popup_assigned_conversation_new_message'] })
-    );
-    expect(global.Notification).not.toHaveBeenCalled();
-    expect(registration.showNotification).toHaveBeenCalledWith(
-      'Maria',
-      expect.objectContaining({
-        actions: [
-          { action: 'open_conversation', title: 'Abrir conversa' },
-          { action: 'mark_read', title: 'Marcar como lida' },
-        ],
-        data: expect.objectContaining({ user_id: 7, notification_id: 9 }),
-      })
-    );
-    closePopupNotification(1, 9);
-  });
+  it.each([0, 2])(
+    'uses the worker for identified conversation clicks with %i available actions',
+    async maxActions => {
+      const registration = {
+        active: { state: 'activated' },
+        showNotification: vi.fn().mockResolvedValue(),
+        getNotifications: vi.fn().mockResolvedValue([]),
+      };
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        serviceWorker: {
+          getRegistration: vi.fn().mockResolvedValue(registration),
+        },
+      });
+      global.Notification.maxActions = maxActions;
+      await showPopupNotification(
+        messageNotification({
+          user_id: 7,
+          action_labels: { open: 'Abrir conversa', read: 'Marcar como lida' },
+        }),
+        storeFor({ 1: ['popup_assigned_conversation_new_message'] })
+      );
+      expect(global.Notification).not.toHaveBeenCalled();
+      expect(registration.showNotification).toHaveBeenCalledWith(
+        'Maria',
+        expect.objectContaining({
+          actions: [
+            { action: 'open_conversation', title: 'Abrir conversa' },
+            { action: 'mark_read', title: 'Marcar como lida' },
+          ].slice(0, maxActions),
+          data: expect.objectContaining({ user_id: 7, notification_id: 9 }),
+        })
+      );
+      closePopupNotification(1, 9);
+    }
+  );
 
   it('closes a mobile popup when the conversation is read before display completes', async () => {
     let finishDisplay;
     const close = vi.fn();
+    const otherClose = vi.fn();
     const registration = {
       active: { state: 'activated' },
       showNotification: vi.fn(
@@ -331,7 +410,13 @@ describe('usePopupNotifications', () => {
             finishDisplay = resolve;
           })
       ),
-      getNotifications: vi.fn().mockResolvedValue([{ close }]),
+      getNotifications: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([
+          { data: { account_id: 1, notification_id: 9 }, close },
+          { data: { account_id: 1, notification_id: 10 }, close: otherClose },
+        ]),
     };
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -355,10 +440,39 @@ describe('usePopupNotifications', () => {
     finishDisplay();
     await display;
 
-    expect(registration.getNotifications).toHaveBeenCalledWith({
-      tag: 'assigned_conversation_new_message_42_9',
+    expect(registration.getNotifications).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledOnce();
+    expect(otherClose).not.toHaveBeenCalled();
+  });
+
+  it('enumerates displayed pop-ups once for a batch read and keeps later notices', async () => {
+    const notices = [];
+    const registration = {
+      active: { state: 'activated' },
+      showNotification: async (title, options) => {
+        notices.push({ data: options.data, close: vi.fn() });
+      },
+      getNotifications: vi.fn(async () => notices),
+    };
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => registration },
     });
-    expect(close).toHaveBeenCalled();
+    const store = storeFor({ 1: ['popup_assigned_conversation_new_message'] });
+    await Promise.all(
+      [11, 12, 13].map(id =>
+        showPopupNotification(messageNotification({ id, user_id: 7 }), store)
+      )
+    );
+    closeReadPopupNotifications({
+      account_id: 1,
+      user_id: 7,
+      through_notification_id: 12,
+    });
+    await flushPromises();
+    expect(registration.getNotifications).toHaveBeenCalledOnce();
+    expect(notices.map(notice => notice.close.mock.calls.length)).toEqual([
+      1, 1, 0,
+    ]);
   });
 
   it('closes only the specific notification and preserves a later one in the same conversation', () => {

@@ -45,7 +45,7 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 ## Teste do dispositivo
 
 - Fluxo: leitura fresca de ambiente/permissão/opt-out → inscrição confirmada pelo helper → envio ao endpoint confirmado.
-- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Recuperação ou ativação só viram teste após novo clique.
+- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Se um teste aguarda apenas a permissão, o diálogo aberto retoma o pedido uma vez ao confirmar a liberação e a inscrição. Por até dez minutos, reabrir o PWA instalado restaura o pedido na conta e sessão de origem, inclusive na tela inicial. Uma aba comum restaura o pedido ao recarregar as preferências. O servidor reconhece o identificador de uma tentativa repetida e preserva um único envio. A ativação fora do teste não dispara envio.
 - Aceito → perguntar ao usuário. **Não recebi** → conferir novamente sem reenviar.
 - 404 → recuperação explícita e outro clique; 429 → aguardar (no máximo três testes em 60 segundos corridos, sem rajada extra na virada do minuto); 401/403 → sessão/autorização; 422/502/rede/timeout → cadastro, envio ou conexão.
 - Diálogo fechado → invalidar a apresentação anterior; o envio já iniciado pode chegar, mas sua resposta não reabre o diálogo.
@@ -53,7 +53,7 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 
 ## Entrega e banner
 
-- Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → remover, depois de gravar `expired`. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
+- Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → gravar `expired` e remover na mesma transação somente se a inscrição ainda corresponde à usada no envio. Uma renovação preserva o registro e o diagnóstico atuais. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
 - **Podar inscrição órfã aos 60 dias**, não antes: some quem não sincronizou e não recebeu envio aceito nesse prazo. Envio aceito recente preserva a linha mesmo com sincronização antiga. Não tocar FCM. O aparelho com preferência `true` se reinscreve sozinho.
 - Texto longo → reduzir apenas título e corpo para caber em 3.900 bytes, preservando UTF-8, destino e destinatário. Metadados excessivos falham explicitamente.
 - Payload inválido ou falha da apresentação normal → aviso genérico mínimo; falha final continua erro. Nada de Push silencioso nem repetição indefinida.

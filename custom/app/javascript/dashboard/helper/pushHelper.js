@@ -1,4 +1,5 @@
 import Cookies from 'js-cookie';
+import { requestNotificationPermission } from './notificationPermission';
 import {
   destroyBrowserSubscription,
   synchronizeBrowserSubscription,
@@ -42,10 +43,9 @@ export const currentPushUid = () => {
 
 export const readPushPreference = () => {
   const uid = currentPushUid();
-  if (uid) {
-    const preference = localStorage.getItem(pushPreferenceStorageKey(uid));
-    if (preference !== null) return preference;
-  }
+  if (!uid) return null;
+  const preference = localStorage.getItem(pushPreferenceStorageKey(uid));
+  if (preference !== null) return preference;
   // A legacy "false" mixed logout with an explicit opt-out, so only an old
   // opt-in still applies. A missing uid is treated as no preference.
   return localStorage.getItem(LEGACY_PUSH_ENABLED_KEY) === 'true'
@@ -131,9 +131,9 @@ export const getPushEnvironment = () => {
   };
 };
 
-const registerServiceWorker = async () =>
+const registerServiceWorker = () =>
   waitForActiveWorker(
-    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
   );
 
 const currentApplicationServerKey = () => {
@@ -327,10 +327,9 @@ export const requestAndSubscribe = () => {
   pushSession();
   const environment = getPushEnvironment();
   // Start the permission prompt during the click, not after a queued sync.
-  const permission =
-    environment.supported && environment.permission === PUSH_STATUS.DEFAULT
-      ? Notification.requestPermission()
-      : Promise.resolve(environment.permission);
+  const permission = environment.supported
+    ? requestNotificationPermission()
+    : Promise.resolve(environment.permission);
   return enqueueOperation(session =>
     requestAndSubscribeOperation(session, environment, permission)
   );

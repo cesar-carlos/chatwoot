@@ -1,4 +1,5 @@
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
+import { requestNotificationPermission } from 'customDashboard/helper/notificationPermission';
 import { waitForActiveWorker } from 'customDashboard/helper/serviceWorker';
 
 const DEFAULT_ICON = '/brand-assets/logo_thumbnail.svg';
@@ -61,14 +62,7 @@ export const isPopupNotificationEnabled = (
   );
 };
 
-export const requestPopupNotificationPermission = () => {
-  if (typeof Notification === 'undefined') {
-    return Promise.resolve('unsupported');
-  }
-  if (Notification.permission === 'granted') return Promise.resolve('granted');
-  if (Notification.permission === 'denied') return Promise.resolve('denied');
-  return Notification.requestPermission();
-};
+export const requestPopupNotificationPermission = requestNotificationPermission;
 
 export const popupMessageBody = (body, senderName) => {
   const text = body || '';
@@ -122,6 +116,7 @@ const conversationFromNotification = notification => {
   };
 };
 
+let popupNavigation = Promise.resolve();
 const navigateToConversation = async (accountId, conversationId) => {
   if (!accountId || !conversationId) return;
   const path = frontendURL(conversationUrl({ accountId, id: conversationId }));
@@ -151,8 +146,36 @@ const forgetPopup = (accountId, conversationId, notification) => {
   const notifications = openPopups.get(key);
   if (!notifications) return;
   notifications.delete(notification);
-  if (!notifications.size) openPopups.delete(key);
+  if (!notifications.size) {
+    openPopups.delete(key);
+    popupContexts.delete(key);
+  }
 };
+
+async function closePersistentNotifications(
+  matches,
+  receipt,
+  knownRegistration
+) {
+  try {
+    const registration =
+      knownRegistration ??
+      (await navigator.serviceWorker?.getRegistration('/sw.js'));
+    if (receipt) {
+      registration?.active?.postMessage?.({
+        type: 'notifications-read',
+        receipt,
+      });
+    }
+    const notifications = await registration?.getNotifications();
+    notifications
+      ?.filter(notification => matches(notification.data || {}))
+      .forEach(notification => notification.close());
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Could not close persistent notifications');
+  }
+}
 
 const showPersistentPopup = async ({
   accountId,
@@ -169,32 +192,23 @@ const showPersistentPopup = async ({
     throw new Error('Service worker is unavailable for popup notifications');
   }
 
-  let activeRegistration;
   let dismissed = false;
   const persistentPopup = {
-    close: async () => {
+    close: () => {
       dismissed = true;
-      if (!activeRegistration) return;
-      try {
-        const notifications = await activeRegistration.getNotifications({
-          tag,
-        });
-        notifications.forEach(notification => notification.close());
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Could not close popup notification');
-      }
     },
   };
   rememberPopup(accountId, notificationId, persistentPopup);
 
   try {
-    const registration =
-      (await navigator.serviceWorker.getRegistration('/sw.js')) ||
-      (await navigator.serviceWorker.register('/sw.js', {
-        updateViaCache: 'none',
-      }));
-    activeRegistration = await waitForActiveWorker(registration);
+    const registration = navigator.serviceWorker
+      .getRegistration('/sw.js')
+      .then(
+        existing =>
+          existing ||
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      );
+    const activeRegistration = await waitForActiveWorker(registration);
     if (dismissed) return;
     const url = conversationId
       ? frontendURL(conversationUrl({ accountId, id: conversationId }))
@@ -224,30 +238,22 @@ const showPersistentPopup = async ({
         conversation_id: conversationId,
       },
     });
-    if (dismissed) await persistentPopup.close();
-  } catch (error) {
+    if (dismissed) {
+      // The receipt's first enumeration may have finished before showNotification.
+      await closePersistentNotifications(
+        data =>
+          String(data.account_id) === String(accountId) &&
+          String(data.notification_id) === String(notificationId) &&
+          (!userId || String(data.user_id) === String(userId)),
+        null,
+        activeRegistration
+      );
+    }
+  } finally {
+    // Displayed persistent notices are owned by the worker registration.
     forgetPopup(accountId, notificationId, persistentPopup);
-    throw error;
   }
 };
-
-async function closePersistentNotifications(matches, receipt) {
-  try {
-    const registration =
-      await navigator.serviceWorker?.getRegistration('/sw.js');
-    registration?.active?.postMessage?.({
-      type: 'notifications-read',
-      receipt,
-    });
-    const notifications = await registration?.getNotifications();
-    notifications
-      ?.filter(notification => matches(notification.data || {}))
-      .forEach(notification => notification.close());
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Could not close persistent notifications');
-  }
-}
 
 export const closePopupNotification = (accountId, notificationId) => {
   if (notificationId == null) return;
@@ -333,11 +339,11 @@ export const showPopupNotification = async (payload, store) => {
     icon,
     tag,
   };
-  // Actions are available only on persistent notifications, including desktop.
+  // Identified conversation clicks need the worker's login handoff even without action buttons.
   if (
     userId &&
     notification.id &&
-    Notification.maxActions > 0 &&
+    (conversationId || Notification.maxActions > 0) &&
     'serviceWorker' in navigator
   ) {
     await showPersistentPopup(persistentOptions);
@@ -358,10 +364,19 @@ export const showPopupNotification = async (payload, store) => {
       nativeNotification.close();
       try {
         window.focus();
-        await navigateToConversation(accountId, conversationId);
+      } catch {
+        // The router can still open the conversation if window focus is unavailable.
+      }
+      const open = () => navigateToConversation(accountId, conversationId);
+      const navigation = popupNavigation.then(open, open);
+      popupNavigation = navigation;
+      try {
+        await navigation;
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error('Could not navigate from desktop notification');
+        // A full-page fallback would unload the newer click's pending navigation.
+        if (navigation !== popupNavigation) return;
         try {
           window.location.assign(
             frontendURL(conversationUrl({ accountId, id: conversationId }))

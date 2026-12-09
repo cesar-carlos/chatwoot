@@ -160,6 +160,36 @@ describe('#deleteIndexedDBOnLogout', () => {
 });
 
 describe('#clearCookiesOnLogout', () => {
+  it('keeps the new login when a second tab authenticates during expired-session cleanup', async () => {
+    let finish;
+    window.indexedDB = {
+      databases: vi.fn(
+        () =>
+          new Promise(resolve => {
+            finish = resolve;
+          })
+      ),
+    };
+    const reload = vi.fn();
+    delete window.location;
+    window.location = { reload };
+    const replaced = vi.fn().mockReturnValue(false);
+    const cleanup = clearCookiesOnLogout({
+      sessionReplaced: replaced,
+      redirectUrl: '/app/login',
+    });
+    document.cookie = 'cw_d_session_info=new-session; path=/';
+    try {
+      replaced.mockReturnValue(true);
+      finish([]);
+      await cleanup;
+      expect(reload).toHaveBeenCalledOnce();
+      expect(document.cookie).toContain('cw_d_session_info=new-session');
+    } finally {
+      document.cookie = 'cw_d_session_info=; Max-Age=0; path=/';
+    }
+  });
+
   it('wipes IndexedDB before redirecting', async () => {
     const deleteDatabase = vi.fn(() => {
       const request = {

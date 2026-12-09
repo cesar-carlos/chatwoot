@@ -6,6 +6,7 @@ export const notificationReadMutations = {
   applyReadReceipt(state, receipt) {
     Object.values(state.records).forEach(notification => {
       if (
+        !notification.read_at &&
         String(notification.account_id) === String(receipt.account_id) &&
         notification.id <= receipt.through_notification_id &&
         (!receipt.conversation_display_id ||

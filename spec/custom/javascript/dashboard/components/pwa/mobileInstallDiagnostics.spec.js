@@ -64,9 +64,13 @@ const renderPromotion = () =>
     },
   });
 const device = () => ({
+  status: ref('subscribed'),
+  reason: ref(null),
   disabled: ref(false),
   activity: ref(null),
-  test: vi.fn().mockResolvedValue({ kind: 'accepted' }),
+  test: vi
+    .fn()
+    .mockResolvedValue({ kind: 'accepted', testTag: 'push-test-123' }),
   inspect: vi.fn().mockResolvedValue({ kind: 'ready' }),
   activate: vi.fn().mockResolvedValue({ status: 'subscribed' }),
 });
@@ -150,6 +154,18 @@ describe('shared installation and assisted diagnostics UI', () => {
     settings.unmount();
   });
 
+  it('keeps the iOS Home Screen steps available when the manifest icon check fails', async () => {
+    api.platform.mockReturnValue('IOS');
+    status.value = 'icon_error';
+    const settings = mount(PwaInstallationCard, options);
+    await action(settings, 'PWA_HOW_INSTALL_ACTION').trigger('click');
+    expect(settings.get('dialog').text()).toContain(
+      'PWA_INSTALL_STATUS_ICON_ERROR'
+    );
+    expect(settings.get('dialog').text()).toContain('PWA_HELP_IOS_2');
+    settings.unmount();
+  });
+
   it('offers no native installation for a verified icon error', () => {
     status.value = 'icon_error';
     const wrapper = renderPromotion();
@@ -157,8 +173,11 @@ describe('shared installation and assisted diagnostics UI', () => {
     wrapper.unmount();
   });
 
-  it('asks Received/Not received and rechecks without automatically resending', async () => {
+  it('checks the same delayed test again without automatically resending', async () => {
     const current = device();
+    current.inspect
+      .mockResolvedValueOnce({ kind: 'not_listed' })
+      .mockResolvedValueOnce({ kind: 'listed' });
     const wrapper = mount(PushDeviceDiagnostics, {
       ...options,
       props: { device: current },
@@ -171,10 +190,16 @@ describe('shared installation and assisted diagnostics UI', () => {
     );
     await action(wrapper, 'PUSH_NOT_RECEIVED_ACTION').trigger('click');
     await flushPromises();
-    expect(current.inspect).toHaveBeenCalledWith({ recoverPermission: false });
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_NOT_LISTED');
+    await action(wrapper, 'PUSH_CHECK_SAME_TEST').trigger('click');
+    await flushPromises();
+    expect(current.inspect.mock.calls).toEqual([
+      [{ testTag: 'push-test-123' }],
+      [{ testTag: 'push-test-123' }],
+    ]);
     expect(current.test).toHaveBeenCalledOnce();
-    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
-    expect(wrapper.text()).toContain('PUSH_HELP_SYSTEM');
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_LISTED');
+    expect(wrapper.text()).toContain('PUSH_BANNER_HELP_ANDROID');
     wrapper.unmount();
   });
 
@@ -205,6 +230,106 @@ describe('shared installation and assisted diagnostics UI', () => {
     expect(current.activate).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_BANNER');
     expect(wrapper.text()).toContain('PUSH_BANNER_HELP_ANDROID');
+    wrapper.unmount();
+  });
+
+  it.each(['EDGE', 'IOS'])(
+    'only shows display guidance after confirming permission and subscription on %s',
+    async platform => {
+      api.platform.mockReturnValue(platform);
+      const current = device();
+      current.inspect.mockResolvedValue({ kind: 'listed' });
+      const wrapper = mount(PushDeviceDiagnostics, {
+        ...options,
+        props: { device: current },
+      });
+      await wrapper.vm.test();
+      await action(wrapper, 'PUSH_NOT_RECEIVED_ACTION').trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_LISTED');
+      expect(wrapper.text()).toContain(`PUSH_BANNER_HELP_${platform}`);
+      expect(wrapper.text()).not.toContain(`PUSH_HELP_${platform}`);
+      expect(action(wrapper, 'PUSH_COPY_SETTINGS_ADDRESS')).toBeUndefined();
+      expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
+      expect(current.activate).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
+
+  it('copies the Edge settings address while keeping the blocked test open', async () => {
+    api.platform.mockReturnValue('EDGE');
+    const current = device();
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    const writeText = vi.fn().mockResolvedValue();
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { clipboard: { value: { writeText } } })
+    );
+    try {
+      await wrapper.vm.test();
+      const address = 'edge://settings/content/notifications';
+      const dialog = wrapper.get('dialog[open]');
+      expect(dialog.get('code').text()).toBe(address);
+      const button = action(dialog, 'PUSH_COPY_SETTINGS_ADDRESS');
+      await button.trigger('click');
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith(address);
+      expect(api.alert).toHaveBeenCalledWith(
+        expect.stringContaining('PWA_ADDRESS_COPIED')
+      );
+      writeText.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+      await button.trigger('click');
+      await flushPromises();
+      expect(api.alert).toHaveBeenLastCalledWith(
+        expect.stringContaining('PWA_COPY_ERROR')
+      );
+      expect(wrapper.get('dialog[open]').get('code').text()).toBe(address);
+      expect(current.test).toHaveBeenCalledOnce();
+      expect(current.activate).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      wrapper.unmount();
+    }
+  });
+
+  it('offers iOS Settings guidance and a return check for a blocked iPhone', async () => {
+    api.platform.mockReturnValue('IOS');
+    const current = device();
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    await wrapper.vm.test();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('PUSH_HELP_IOS');
+    expect(action(dialog, 'PUSH_COPY_SETTINGS_ADDRESS')).toBeUndefined();
+    await action(dialog, 'PUSH_RECHECK_ACTION').trigger('click');
+    await flushPromises();
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(current.test).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+
+  it('updates a denied result without resending a test that already reached the server', async () => {
+    const current = device();
+    current.status.value = 'denied';
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    await wrapper.vm.test();
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_DENIED');
+    current.status.value = 'subscribed';
+    await flushPromises();
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
+    expect(current.test).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
 
@@ -275,16 +400,16 @@ describe('shared installation and assisted diagnostics UI', () => {
     wrapper.unmount();
   });
 
-  it('requires explicit activation and a separate click to send the test', async () => {
+  it('requires a new click after reactivating an opted-out device', async () => {
     const current = device();
-    current.test.mockResolvedValue({ kind: 'default' });
+    current.test.mockResolvedValue({ kind: 'opt_out' });
     const wrapper = mount(PushDeviceDiagnostics, {
       ...options,
       props: { device: current },
     });
     await wrapper.vm.test();
     await flushPromises();
-    const pending = action(wrapper, 'PUSH_ALLOW_ACTION').trigger('click');
+    const pending = action(wrapper, 'PUSH_ACTIVATE_ACTION').trigger('click');
     expect(current.activate).toHaveBeenCalledOnce();
     await pending;
     await flushPromises();
