@@ -109,6 +109,17 @@ describe('mobile push worker recovery', () => {
     );
   });
 
+  it('keeps the test identity on both displays without copying content into the fallback', async () => {
+    const tag = 'push-test-123';
+    show.mockRejectedValueOnce(new Error('icon unavailable'));
+    await deliver({ title: 'Diagnostic', body: 'private body', tag });
+    expect(show.mock.calls[0][1].data.testTag).toBe(tag);
+    expect(show.mock.calls[1][1]).toMatchObject({
+      data: { testTag: tag, fallback: true },
+    });
+    expect(JSON.stringify(show.mock.calls[1])).not.toContain('private body');
+  });
+
   it('does not loop or claim success when the OS rejects both displays', async () => {
     show.mockRejectedValue(new Error('Notifications unavailable'));
     await expect(deliver({ title: 'New message' })).rejects.toThrow(

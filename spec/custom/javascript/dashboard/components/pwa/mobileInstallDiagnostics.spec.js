@@ -68,7 +68,9 @@ const device = () => ({
   reason: ref(null),
   disabled: ref(false),
   activity: ref(null),
-  test: vi.fn().mockResolvedValue({ kind: 'accepted' }),
+  test: vi
+    .fn()
+    .mockResolvedValue({ kind: 'accepted', testTag: 'push-test-123' }),
   inspect: vi.fn().mockResolvedValue({ kind: 'ready' }),
   activate: vi.fn().mockResolvedValue({ status: 'subscribed' }),
 });
@@ -171,8 +173,11 @@ describe('shared installation and assisted diagnostics UI', () => {
     wrapper.unmount();
   });
 
-  it('asks Received/Not received and rechecks without automatically resending', async () => {
+  it('checks the same delayed test again without automatically resending', async () => {
     const current = device();
+    current.inspect
+      .mockResolvedValueOnce({ kind: 'not_listed' })
+      .mockResolvedValueOnce({ kind: 'listed' });
     const wrapper = mount(PushDeviceDiagnostics, {
       ...options,
       props: { device: current },
@@ -185,9 +190,15 @@ describe('shared installation and assisted diagnostics UI', () => {
     );
     await action(wrapper, 'PUSH_NOT_RECEIVED_ACTION').trigger('click');
     await flushPromises();
-    expect(current.inspect).toHaveBeenCalledWith({ recoverPermission: false });
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_NOT_LISTED');
+    await action(wrapper, 'PUSH_CHECK_SAME_TEST').trigger('click');
+    await flushPromises();
+    expect(current.inspect.mock.calls).toEqual([
+      [{ testTag: 'push-test-123' }],
+      [{ testTag: 'push-test-123' }],
+    ]);
     expect(current.test).toHaveBeenCalledOnce();
-    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_LISTED');
     expect(wrapper.text()).toContain('PUSH_BANNER_HELP_ANDROID');
     wrapper.unmount();
   });
@@ -227,6 +238,7 @@ describe('shared installation and assisted diagnostics UI', () => {
     async platform => {
       api.platform.mockReturnValue(platform);
       const current = device();
+      current.inspect.mockResolvedValue({ kind: 'listed' });
       const wrapper = mount(PushDeviceDiagnostics, {
         ...options,
         props: { device: current },
@@ -234,7 +246,7 @@ describe('shared installation and assisted diagnostics UI', () => {
       await wrapper.vm.test();
       await action(wrapper, 'PUSH_NOT_RECEIVED_ACTION').trigger('click');
       await flushPromises();
-      expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
+      expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_LISTED');
       expect(wrapper.text()).toContain(`PUSH_BANNER_HELP_${platform}`);
       expect(wrapper.text()).not.toContain(`PUSH_HELP_${platform}`);
       expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();

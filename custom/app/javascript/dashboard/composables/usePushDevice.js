@@ -18,7 +18,10 @@ import {
   pushSession,
 } from 'customDashboard/helper/pushSession';
 import { testBrowserSubscription } from 'customDashboard/api/notificationSubscription';
-import { classifyPushDiagnosticError } from 'customDashboard/helper/pushDiagnostic';
+import {
+  classifyPushDiagnosticError,
+  inspectActivePushTest,
+} from 'customDashboard/helper/pushDiagnostic';
 
 // One action lock for every surface; a click must not open a second prompt.
 const busy = ref(false);
@@ -129,20 +132,8 @@ export const usePushDevice = () => {
     );
   };
 
-  const preflight = async (session, recoverPermission) => {
-    let current = getPushEnvironment();
-    applyState(current);
-    if (!current.supported || current.permission !== 'granted')
-      return { kind: current.reason || current.status };
-    if (isPushOptedOut()) {
-      status.value = 'unsubscribed';
-      return { kind: 'opt_out' };
-    }
-    status.value = 'checking';
-    const result = await ensurePushSubscription({ recoverPermission });
-    if (!mounted || !isCurrentPushSession(session)) return null;
-    // Permission or opt-out may change while the worker/server was awaited.
-    current = getPushEnvironment();
+  const diagnosticBlock = () => {
+    const current = getPushEnvironment();
     if (!current.supported || current.permission !== 'granted') {
       applyState(current);
       return { kind: current.reason || current.status };
@@ -151,6 +142,18 @@ export const usePushDevice = () => {
       applyState({ ...current, status: 'unsubscribed' });
       return { kind: 'opt_out' };
     }
+    return null;
+  };
+
+  const preflight = async (session, recoverPermission) => {
+    const blocked = diagnosticBlock();
+    if (blocked) return blocked;
+    status.value = 'checking';
+    const result = await ensurePushSubscription({ recoverPermission });
+    if (!mounted || !isCurrentPushSession(session)) return null;
+    // Permission or opt-out may change while the worker/server was awaited.
+    const changed = diagnosticBlock();
+    if (changed) return changed;
     applyState(result);
     publishBrowserPushState(result);
     reportCleanup(result);
@@ -159,9 +162,16 @@ export const usePushDevice = () => {
       endpoint: endpoint.value,
     };
   };
-  const inspect = ({ recoverPermission = false } = {}) =>
+  const inspect = ({ recoverPermission = false, testTag } = {}) =>
     runAction(
-      session => preflight(session, recoverPermission),
+      async session => {
+        if (testTag === undefined) return preflight(session, recoverPermission);
+        const blocked = diagnosticBlock();
+        if (blocked) return blocked;
+        const kind = await inspectActivePushTest(testTag);
+        if (!live()) return null;
+        return diagnosticBlock() || { kind };
+      },
       null,
       false,
       'checking'
@@ -174,17 +184,10 @@ export const usePushDevice = () => {
         activity.value = 'testing';
         const response = await testBrowserSubscription(checked.endpoint);
         if (!mounted || !isCurrentPushSession(session)) return null;
-        const current = getPushEnvironment();
-        if (!current.supported || current.permission !== 'granted') {
-          applyState(current);
-          return { kind: current.reason || current.status };
-        }
-        if (isPushOptedOut()) {
-          applyState({ ...current, status: 'unsubscribed' });
-          return { kind: 'opt_out' };
-        }
+        const blocked = diagnosticBlock();
+        if (blocked) return blocked;
         return response.data?.accepted === true
-          ? { kind: 'accepted' }
+          ? { kind: 'accepted', testTag: response.data.test_tag ?? null }
           : { kind: 'delivery' };
       },
       null,

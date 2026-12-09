@@ -81,9 +81,15 @@ RSpec.describe 'Notification delivery API', type: :request do
     it 'sends only the authenticated user subscription and limits tests to three per 60 seconds' do
       create(:notification_subscription, :browser_push, user: user, identifier: endpoint, subscription_attributes: attributes)
       travel_to(Time.zone.parse('2026-10-24 12:00:50')) do
+        tags = []
         3.times do
           post '/api/v1/notification_subscriptions/test', params: { endpoint: endpoint }, headers: headers, as: :json
           expect(response).to have_http_status(:ok)
+          tags << response.parsed_body.fetch('test_tag')
+        end
+        expect(tags.uniq.size).to eq(3)
+        tags.each do |tag|
+          expect(WebPush).to have_received(:payload_send).with(hash_including(message: a_string_including(%("tag":"#{tag}")))).once
         end
         post '/api/v1/notification_subscriptions/test', params: { endpoint: endpoint }, headers: headers, as: :json
         expect(response).to have_http_status(:too_many_requests)

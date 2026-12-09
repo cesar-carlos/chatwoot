@@ -30,7 +30,7 @@ module Custom::Api::V1::NotificationSubscriptionsController
     return head :not_found unless result
 
     accepted = result[:status] == :success
-    render json: { accepted: accepted, message: result[:message] }, status: accepted ? :ok : :bad_gateway
+    render json: result.slice(:message, :test_tag).merge(accepted: accepted), status: accepted ? :ok : :bad_gateway
   end
 
   def destroy

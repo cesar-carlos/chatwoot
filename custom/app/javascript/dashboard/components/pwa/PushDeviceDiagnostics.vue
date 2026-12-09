@@ -21,6 +21,15 @@ watch(
   () => props.device.status.value,
   status => {
     if (
+      ['listed', 'listed_fallback', 'not_listed', 'display_unknown'].includes(
+        kind.value
+      )
+    ) {
+      if (status === 'denied' || status === 'default')
+        result.value = { kind: status };
+      return;
+    }
+    if (
       status === 'checking' ||
       !['denied', 'default', 'ready', 'banner'].includes(kind.value)
     )
@@ -47,13 +56,19 @@ const test = async () => {
   const value = await props.device.test();
   if (currentRevision === revision) display(value);
 };
-const inspect = async (recoverPermission = false, missingBanner = false) => {
+const inspect = async mode => {
   const currentRevision = revision;
-  const value = await props.device.inspect({ recoverPermission });
+  const testTag = result.value?.testTag ?? null;
+  const options =
+    mode === 'delivery'
+      ? { testTag }
+      : { recoverPermission: mode === 'recover' };
+  const value = await props.device.inspect(options);
   if (mounted && currentRevision === revision && value)
     result.value = {
       ...value,
-      kind: missingBanner && value.kind === 'ready' ? 'banner' : value.kind,
+      testTag,
+      kind: mode === 'banner' && value.kind === 'ready' ? 'banner' : value.kind,
     };
 };
 const activate = async () => {
@@ -98,7 +113,7 @@ onUnmounted(() => {
           ghost
           :label="t(`${prefix}PUSH_NO_BANNER_ACTION`)"
           :disabled="busy"
-          @click="inspect(false, true)"
+          @click="inspect('banner')"
         />
         <Button
           :label="t(`${prefix}PUSH_RECEIVED_ACTION`)"
@@ -109,14 +124,27 @@ onUnmounted(() => {
           ghost
           :label="t(`${prefix}PUSH_NOT_RECEIVED_ACTION`)"
           :disabled="busy"
-          @click="inspect()"
+          @click="inspect('delivery')"
         />
       </div>
       <PushPermissionHelp
-        v-if="['denied', 'ready', 'banner'].includes(kind)"
+        v-if="
+          ['denied', 'ready', 'banner', 'listed', 'listed_fallback'].includes(
+            kind
+          )
+        "
         :permission-denied="kind === 'denied'"
         :busy="busy"
-        @recheck="inspect(true)"
+        @recheck="inspect('recover')"
+      />
+      <Button
+        v-if="
+          kind === 'not_listed' ||
+          (kind === 'display_unknown' && result.testTag)
+        "
+        :label="t(`${prefix}PUSH_CHECK_SAME_TEST`)"
+        :disabled="busy"
+        @click="inspect('delivery')"
       />
       <PwaInstallationHelp v-if="kind === 'requires_install'" />
       <Button
@@ -135,13 +163,17 @@ onUnmounted(() => {
         :label="t(`${prefix}PUSH_RECOVER_ACTION`)"
         :disabled="busy"
         :is-loading="busy"
-        @click="inspect(true)"
+        @click="inspect('recover')"
       />
       <Button
         v-if="
           [
             'ready',
             'banner',
+            'listed',
+            'listed_fallback',
+            'not_listed',
+            'display_unknown',
             'invalid',
             'delivery',
             'connection',

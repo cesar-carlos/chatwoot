@@ -87,7 +87,10 @@ describe('shared Push device state', () => {
     finish(subscribed);
     await flushPromises();
     expect(wrapper.vm.endpoint).toBe(subscribed.subscription.endpoint);
-    expect(await wrapper.vm.test()).toEqual({ kind: 'accepted' });
+    expect(await wrapper.vm.test()).toEqual({
+      kind: 'accepted',
+      testTag: null,
+    });
     wrapper.unmount();
   });
 
@@ -247,13 +250,95 @@ describe('shared Push device state', () => {
       ...subscribed,
       subscription: { endpoint: 'https://push.example.test/new-device' },
     });
-    expect(await wrapper.vm.test()).toEqual({ kind: 'accepted' });
+    api.test.mockResolvedValueOnce({
+      data: { accepted: true, test_tag: 'push-test-123' },
+    });
+    expect(await wrapper.vm.test()).toEqual({
+      kind: 'accepted',
+      testTag: 'push-test-123',
+    });
     expect(api.test).toHaveBeenCalledWith(
       'https://push.example.test/new-device'
     );
     expect(api.ensure).toHaveBeenCalledWith({ recoverPermission: false });
     wrapper.unmount();
   });
+
+  const registrationWith = (
+    notices,
+    subscription = subscribed.subscription
+  ) => ({
+    getNotifications: async () => notices,
+    pushManager: { getSubscription: async () => subscription },
+  });
+
+  it.each([
+    ['matching tag', registrationWith([{ tag: 'push-test-123' }]), 'listed'],
+    [
+      'matching data only',
+      registrationWith([{ data: { testTag: 'push-test-123' } }]),
+      'listed',
+    ],
+    [
+      'generic fallback',
+      registrationWith([
+        { data: { testTag: 'push-test-123', fallback: true } },
+      ]),
+      'listed_fallback',
+    ],
+    [
+      'another test',
+      registrationWith([{ tag: 'a-different-test' }]),
+      'not_listed',
+    ],
+    ['empty list', registrationWith([]), 'not_listed'],
+    ['missing worker', null, 'missing'],
+    ['missing subscription', registrationWith([], null), 'missing'],
+    ['unsupported list', {}, 'display_unknown'],
+    [
+      'unavailable list',
+      {
+        getNotifications: async () => {
+          throw new Error('OS listing unavailable');
+        },
+      },
+      'display_unknown',
+    ],
+    [
+      'previously listed test',
+      registrationWith([{ tag: 'push-test-123' }], null),
+      'listed',
+    ],
+  ])(
+    'checks the accepted test locally with %s',
+    async (_scenario, registration, kind) => {
+      const wrapper = render();
+      api.environment.mockReturnValue({
+        supported: true,
+        permission: 'granted',
+        status: 'granted',
+      });
+      vi.stubGlobal(
+        'navigator',
+        Object.create(navigator, {
+          serviceWorker: {
+            value: { getRegistration: async () => registration },
+          },
+        })
+      );
+      try {
+        expect(await wrapper.vm.inspect({ testTag: 'push-test-123' })).toEqual({
+          kind,
+        });
+        expect(api.test).not.toHaveBeenCalled();
+        expect(api.ensure).not.toHaveBeenCalled();
+        expect(api.activate).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 
   it('offers explicit recovery for a missing subscription without sending a test', async () => {
     const wrapper = render();

@@ -4,10 +4,11 @@ module Custom::Notification::PushTestService
   def test_browser_push(subscription)
     return result(subscription, 'browser_push', :skipped, 'VAPID keys not configured') unless VapidService.public_key
 
-    WebPush.payload_send(**browser_push_payload(subscription))
+    test_tag = "push-test-#{SecureRandom.uuid}"
+    WebPush.payload_send(**browser_push_payload(subscription, test_tag))
     Rails.logger.info("Browser push test accepted #{Custom::Notification::BrowserPushLogContext.build(user_id: user.id, subscription: subscription)}")
     Custom::Notification::PushDeliveryRecorder.record(subscription, status: 'accepted')
-    result(subscription, 'browser_push', :success, 'Accepted by push service; device display is not confirmed')
+    result(subscription, 'browser_push', :success, 'Accepted by push service; device display is not confirmed').merge(test_tag: test_tag)
   rescue StandardError => e
     Rails.logger.warn(
       "Browser push test failed #{Custom::Notification::BrowserPushLogContext.build(user_id: user.id, subscription: subscription, error: e)}"
@@ -18,9 +19,10 @@ module Custom::Notification::PushTestService
     result(subscription, 'browser_push', :failure, 'Push service did not accept the test notification')
   end
 
-  def browser_push_payload(subscription)
-    payload = super
+  def browser_push_payload(subscription, test_tag)
+    payload = super(subscription)
     message = JSON.parse(payload[:message]).merge(
+      'tag' => test_tag,
       'body' => resolved_body,
       'icon' => GlobalConfigService.load('PWA_ICON_URL', '/favicon-512x512.png')
     )

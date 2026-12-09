@@ -72,6 +72,11 @@ self.addEventListener('push', event => {
         },
       ].slice(0, self.Notification?.maxActions ?? 0)
     : [];
+  // WebKit may not expose Notification.tag. Keep the opaque diagnostic ID in data too.
+  const testTag =
+    typeof data.tag === 'string' && data.tag.startsWith('push-test-')
+      ? data.tag
+      : null;
   const pending = { data, dismissed: false };
   pendingNotifications.set(noticeKey(data), pending);
   event.waitUntil(
@@ -83,6 +88,7 @@ self.addEventListener('push', event => {
           tag: typeof data.tag === 'string' ? data.tag : undefined,
           actions,
           data: {
+            ...(testTag && { testTag }),
             url: safeTargetUrl(data.url),
             user_id: data.user_id,
             account_id: data.account_id,
@@ -101,7 +107,10 @@ self.addEventListener('push', event => {
           const fallback = fallbackNotification();
           await self.registration.showNotification(fallback.title, {
             body: fallback.body,
-            data: { url: safeTargetUrl(fallback.url) },
+            data: {
+              url: safeTargetUrl(fallback.url),
+              ...(testTag && { testTag, fallback: true }),
+            },
           });
         }
         if (pending.dismissed) {
