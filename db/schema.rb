@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_160000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_160001) do
   # FORK: account-owned media library; retain the custom SQL below when regenerating.
   create_table "media_library_items", force: :cascade do |t|
     t.bigint "account_id", null: false
