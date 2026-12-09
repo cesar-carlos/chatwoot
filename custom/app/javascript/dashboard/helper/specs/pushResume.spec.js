@@ -93,6 +93,16 @@ describe('browser push resume synchronization', () => {
     await syncBrowserPush();
   });
 
+  it('does not carry permission recovery across a change of user in another tab', async () => {
+    startBrowserPushResumeSync();
+    authCookie.mockReturnValue('new-session');
+    getPushEnvironment.mockReturnValue({ permission: 'granted' });
+    await syncBrowserPush();
+    expect(ensurePushSubscription).toHaveBeenCalledWith({
+      recoverPermission: false,
+    });
+  });
+
   it('does not automatically opt in when Pop-up permission is granted', async () => {
     getPushEnvironment.mockReturnValue({ permission: 'default' });
     startBrowserPushResumeSync();

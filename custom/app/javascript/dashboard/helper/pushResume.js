@@ -11,7 +11,7 @@ import {
 } from 'customDashboard/helper/pushHelper';
 
 export const BROWSER_PUSH_SYNC_EVENT = 'chatwoot:browser-push-sync';
-let previousPermission;
+let observedPermission;
 let pendingSync;
 
 export const publishBrowserPushState = result => {
@@ -36,8 +36,10 @@ export const syncBrowserPush = () => {
   const permission = getPushEnvironment().permission;
   // Local pop-up permission must not implicitly opt this device into Push.
   const recoverPermission =
-    previousPermission === 'denied' && permission === 'granted';
-  previousPermission = permission;
+    observedPermission?.permission === 'denied' &&
+    isCurrentPushSession(observedPermission.session) &&
+    permission === 'granted';
+  observedPermission = { session, permission };
   const operation = { session };
   pendingSync = operation;
   operation.promise = (async () => {
@@ -69,12 +71,16 @@ const syncWhenVisible = () => {
 
 export const startBrowserPushResumeSync = () => {
   startPushSession();
-  previousPermission = getPushEnvironment().permission;
+  observedPermission = {
+    session: pushSession(),
+    permission: getPushEnvironment().permission,
+  };
   document.addEventListener('visibilitychange', syncWhenVisible);
   window.addEventListener('focus', syncWhenVisible);
 };
 
 export const stopBrowserPushResumeSync = () => {
+  observedPermission = null;
   document.removeEventListener('visibilitychange', syncWhenVisible);
   window.removeEventListener('focus', syncWhenVisible);
 };

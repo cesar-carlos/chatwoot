@@ -20,9 +20,11 @@ describe('recipient-validated notification actions', () => {
       getters: reactive({
         getCurrentUser: { id: 7 },
         getCurrentAccountId: 1,
+        'notifications/getNotificationById': vi.fn(() => ({ id: 9 })),
         getAuthUIFlags: { isFetching: false },
       }),
       dispatch: vi.fn().mockResolvedValue(),
+      commit: vi.fn(),
     };
     router = {
       currentRoute: ref({
@@ -91,8 +93,22 @@ describe('recipient-validated notification actions', () => {
       { timeout: 10000 }
     );
     expect(store.dispatch).toHaveBeenCalledWith('notifications/unReadCount');
-    expect(store.dispatch).toHaveBeenCalledWith('notifications/index');
+    expect(store.commit).toHaveBeenCalledWith(
+      'notifications/READ_NOTIFICATION',
+      {
+        id: 9,
+        read_at: 'now',
+      }
+    );
+    expect(store.dispatch).not.toHaveBeenCalledWith('notifications/index');
   });
+  it('refreshes just the unread count for a notification outside the loaded page', async () => {
+    store.getters['notifications/getNotificationById'].mockReturnValue({});
+    await executeNotificationRead(intent, store);
+    expect(store.commit).not.toHaveBeenCalled();
+    expect(store.dispatch.mock.calls).toEqual([['notifications/unReadCount']]);
+  });
+
   it('consumes unauthenticated intents and never auto-marks after login', async () => {
     store.getters.getCurrentUser = {};
     stop = startNotificationActions(router, store, key => key);

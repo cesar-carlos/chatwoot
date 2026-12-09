@@ -265,6 +265,39 @@ describe('usePopupNotifications', () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
   });
 
+  it('expires a persistent popup when registration finishes after the worker deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish;
+      const registration = {
+        active: { state: 'activated' },
+        showNotification: vi.fn(),
+      };
+      vi.stubGlobal('navigator', {
+        serviceWorker: {
+          getRegistration: vi.fn().mockResolvedValue(null),
+          register: vi.fn(
+            () =>
+              new Promise(resolve => {
+                finish = resolve;
+              })
+          ),
+        },
+      });
+      global.Notification.maxActions = 2;
+      const display = showPopupNotification(
+        messageNotification({ user_id: 7 }),
+        storeFor({ 1: ['popup_assigned_conversation_new_message'] })
+      ).catch(error => error);
+      await vi.advanceTimersByTimeAsync(10000);
+      finish(registration);
+      expect(await display).toMatchObject({ code: 'PUSH_WORKER_TIMEOUT' });
+      expect(registration.showNotification).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports mobile service worker failures to the caller', async () => {
     vi.stubGlobal('navigator', {
       ...navigator,

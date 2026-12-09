@@ -1,5 +1,6 @@
 /* global axios */
 import { watch } from 'vue';
+import types from 'dashboard/store/mutation-types';
 import { useAlert } from 'dashboard/composables';
 import {
   setPopupRouteResolver,
@@ -49,8 +50,13 @@ export const executeNotificationRead = async (intent, store) => {
     return undefined;
   closePopupNotification(data.account_id, data.id);
   if (String(store.getters.getCurrentAccountId) === String(data.account_id)) {
+    if (store.getters['notifications/getNotificationById'](data.id).id) {
+      store.commit(`notifications/${types.READ_NOTIFICATION}`, {
+        id: data.id,
+        read_at: data.read_at,
+      });
+    }
     await store.dispatch('notifications/unReadCount');
-    await store.dispatch('notifications/index');
   }
   return data;
 };

@@ -24,7 +24,6 @@ import { onEvolutionGoConnectionClosed } from 'customDashboard/lib/evolution_go/
 // FORK: visual popup notifications for connected dashboard sessions
 import {
   closePopupNotification,
-  closeReadPopupNotifications,
   showPopupNotification,
 } from 'customDashboard/composables/usePopupNotifications';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -463,7 +462,6 @@ class ActionCableConnector extends BaseActionCableConnector {
 
   // FORK: contact conversation.read is not an agent read receipt
   onNotificationsRead = data => {
-    closeReadPopupNotifications(data);
     this.app.$store.dispatch('notifications/applyReadReceipt', data);
   };
 

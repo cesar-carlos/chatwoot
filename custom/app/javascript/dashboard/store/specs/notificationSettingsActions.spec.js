@@ -62,17 +62,19 @@ describe('account-scoped notification preferences', () => {
     const state = {
       records: {
         1: { id: 1, account_id: 1 },
-        2: { id: 2, account_id: 1 },
-        3: { id: 3, account_id: 2 },
+        2: { id: 2, account_id: 2 },
+        3: { id: 3, account_id: 1, read_at: 'earlier' },
+        4: { id: 4, account_id: 1 },
       },
     };
     notificationReadMutations.applyReadReceipt(state, {
       account_id: 1,
-      through_notification_id: 1,
+      through_notification_id: 3,
       read_at: 'now',
     });
     expect(state.records[1].read_at).toBe('now');
     expect(state.records[2].read_at).toBeUndefined();
-    expect(state.records[3].read_at).toBeUndefined();
+    expect(state.records[3].read_at).toBe('earlier');
+    expect(state.records[4].read_at).toBeUndefined();
   });
 });

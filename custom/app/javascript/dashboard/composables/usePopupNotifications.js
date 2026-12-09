@@ -151,7 +151,10 @@ const forgetPopup = (accountId, conversationId, notification) => {
   const notifications = openPopups.get(key);
   if (!notifications) return;
   notifications.delete(notification);
-  if (!notifications.size) openPopups.delete(key);
+  if (!notifications.size) {
+    openPopups.delete(key);
+    popupContexts.delete(key);
+  }
 };
 
 const showPersistentPopup = async ({
@@ -189,11 +192,13 @@ const showPersistentPopup = async ({
   rememberPopup(accountId, notificationId, persistentPopup);
 
   try {
-    const registration =
-      (await navigator.serviceWorker.getRegistration('/sw.js')) ||
-      (await navigator.serviceWorker.register('/sw.js', {
-        updateViaCache: 'none',
-      }));
+    const registration = navigator.serviceWorker
+      .getRegistration('/sw.js')
+      .then(
+        existing =>
+          existing ||
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      );
     activeRegistration = await waitForActiveWorker(registration);
     if (dismissed) return;
     const url = conversationId

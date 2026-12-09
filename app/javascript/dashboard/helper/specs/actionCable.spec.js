@@ -79,7 +79,7 @@ describe('ActionCableConnector - Copilot Tests', () => {
     it('forwards bounded bulk read receipts', () => {
       const receipt = { account_id: 1, through_notification_id: 12 };
       actionCable.onNotificationsRead(receipt);
-      expect(closeReadPopupNotifications).toHaveBeenCalledWith(receipt);
+      expect(closeReadPopupNotifications).not.toHaveBeenCalled();
       expect(mockDispatch).toHaveBeenCalledWith(
         'notifications/applyReadReceipt',
         receipt
