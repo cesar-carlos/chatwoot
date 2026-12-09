@@ -1,4 +1,7 @@
 import { computed } from 'vue';
+// FORK: show failures from incremental label updates.
+import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
 import { useStore, useStoreGetters } from 'dashboard/composables/store';
 
 /**
@@ -6,6 +9,7 @@ import { useStore, useStoreGetters } from 'dashboard/composables/store';
  * @returns {Object} An object containing methods and computed properties for conversation labels
  */
 export function useConversationLabels() {
+  const { t } = useI18n();
   const store = useStore();
   const getters = useStoreGetters();
 
@@ -63,10 +67,14 @@ export function useConversationLabels() {
    * @returns {Promise<void>}
    */
   const onUpdateLabels = async selectedLabels => {
-    await store.dispatch('conversationLabels/update', {
-      conversationId: conversationId.value,
-      labels: selectedLabels,
-    });
+    try {
+      await store.dispatch('conversationLabels/update', {
+        conversationId: conversationId.value,
+        labels: selectedLabels,
+      });
+    } catch {
+      useAlert(t('LABEL_EDIT.SAVE_ERROR'));
+    }
   };
 
   /**
@@ -75,7 +83,7 @@ export function useConversationLabels() {
    * @param {string} value.title - The title of the label to be added
    */
   const addLabelToConversation = value => {
-    const result = activeLabels.value.map(item => item.title);
+    const result = [...savedLabels.value];
     result.push(value.title);
     onUpdateLabels(result);
   };
@@ -85,9 +93,7 @@ export function useConversationLabels() {
    * @param {string} value - The title of the label to be removed
    */
   const removeLabelFromConversation = value => {
-    const result = activeLabels.value
-      .map(label => label.title)
-      .filter(label => label !== value);
+    const result = savedLabels.value.filter(label => label !== value);
     onUpdateLabels(result);
   };
 

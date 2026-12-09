@@ -57,8 +57,12 @@ class ContactAPI extends ApiClient {
     });
   }
 
-  updateContactLabels(contactId, labels) {
-    return axios.post(`${this.url}/${contactId}/labels`, { labels });
+  // FORK: accept incremental edits while preserving the legacy replacement API.
+  updateContactLabels(contactId, labels, labelChanges) {
+    return axios.post(
+      `${this.url}/${contactId}/labels`,
+      labelChanges ? { label_changes: labelChanges } : { labels }
+    );
   }
 
   search(search = '', page = 1, sortAttr = 'name', label = '', options = {}) {

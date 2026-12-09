@@ -71,5 +71,10 @@
         "NO": "Não, Mantenha "
       }
     }
+  },
+  "LABEL_EDIT": {
+    "LOAD_ERROR": "Não foi possível carregar as etiquetas. Tente novamente.",
+    "SAVE_ERROR": "Não foi possível salvar as etiquetas. Tente novamente.",
+    "RETRY": "Tentar carregar as etiquetas novamente"
   }
 }

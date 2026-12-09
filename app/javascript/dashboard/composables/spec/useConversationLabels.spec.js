@@ -1,7 +1,10 @@
+import { useAlert } from 'dashboard/composables';
 import { useConversationLabels } from '../useConversationLabels';
 import { useStore, useStoreGetters } from 'dashboard/composables/store';
 
 vi.mock('dashboard/composables/store');
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 
 describe('useConversationLabels', () => {
   let store;
@@ -83,5 +86,10 @@ describe('useConversationLabels', () => {
       conversationId: 1,
       labels: ['Label 1'],
     });
+  });
+  it('shows an error when a label update fails', async () => {
+    store.dispatch.mockRejectedValueOnce(new Error('offline'));
+    await useConversationLabels().onUpdateLabels(['Label 1']);
+    expect(useAlert).toHaveBeenCalledWith('LABEL_EDIT.SAVE_ERROR');
   });
 });

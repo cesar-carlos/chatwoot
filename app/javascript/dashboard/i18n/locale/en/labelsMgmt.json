@@ -71,5 +71,10 @@
         "NO": "No, Keep "
       }
     }
+  },
+  "LABEL_EDIT": {
+    "LOAD_ERROR": "Could not load labels. Please try again.",
+    "SAVE_ERROR": "Could not save labels. Please try again.",
+    "RETRY": "Retry loading labels"
   }
 }

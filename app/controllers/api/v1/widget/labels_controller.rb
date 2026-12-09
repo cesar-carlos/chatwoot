@@ -1,8 +1,8 @@
 class Api::V1::Widget::LabelsController < Api::V1::Widget::BaseController
   def create
     if conversation.present? && label_defined_in_account?
-      conversation.label_list.add(permitted_params[:label])
-      conversation.save!
+      # FORK: coordinate with dashboard and automation edits.
+      conversation.add_labels(permitted_params[:label])
     end
 
     head :no_content
@@ -10,8 +10,8 @@ class Api::V1::Widget::LabelsController < Api::V1::Widget::BaseController
 
   def destroy
     if conversation.present?
-      conversation.label_list.remove(permitted_params[:id])
-      conversation.save!
+      # FORK: remove only this label under the shared lock.
+      conversation.remove_labels(permitted_params[:id])
     end
 
     head :no_content

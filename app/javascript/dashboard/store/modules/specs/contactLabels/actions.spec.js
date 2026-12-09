@@ -25,7 +25,9 @@ describe('#actions', () => {
     });
     it('sends correct actions if API is error', async () => {
       axios.get.mockRejectedValue({ message: 'Incorrect header' });
-      await actions.get({ commit });
+      await expect(actions.get({ commit })).rejects.toEqual({
+        message: 'Incorrect header',
+      });
       expect(commit.mock.calls).toEqual([
         [types.default.SET_CONTACT_LABELS_UI_FLAG, { isFetching: true }],
         [types.default.SET_CONTACT_LABELS_UI_FLAG, { isFetching: false }],

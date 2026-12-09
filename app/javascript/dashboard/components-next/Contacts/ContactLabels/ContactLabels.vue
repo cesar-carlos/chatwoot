@@ -1,7 +1,8 @@
 <script setup>
-import { computed, watch, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
-import { useMapGetter, useStore } from 'dashboard/composables/store';
+import { computed, ref, toRef } from 'vue';
+import { useMapGetter } from 'dashboard/composables/store';
+// FORK: incremental updates and visible request failures.
+import { useContactLabelEditor } from 'customDashboard/composables/useContactLabelEditor';
 
 import LabelItem from 'dashboard/components-next/label/LabelItem.vue';
 import AddLabel from 'dashboard/components-next/label/AddLabel.vue';
@@ -13,10 +14,9 @@ const props = defineProps({
   },
 });
 
-const store = useStore();
-const route = useRoute();
-
-const showDropdown = ref(false);
+const { busy, loadFailed, load, change } = useContactLabelEditor(
+  toRef(props, 'contactId')
+);
 
 // Store the currently hovered label's ID
 // Using JS state management instead of CSS :hover / group hover
@@ -47,62 +47,16 @@ const labelMenuItems = computed(() => {
     .toSorted((a, b) => Number(a.isSelected) - Number(b.isSelected));
 });
 
-const fetchLabels = async contactId => {
-  if (!contactId) {
-    return;
-  }
-  store.dispatch('contactLabels/get', contactId);
+const handleLabelAction = ({ value }) => {
+  const label = allLabels.value.find(item => item.id === value);
+  if (label)
+    change(
+      label.title,
+      savedLabels.value.some(item => item.id === value)
+    );
 };
 
-const handleLabelAction = async ({ value }) => {
-  try {
-    // Get current label titles
-    const currentLabels = savedLabels.value.map(label => label.title);
-
-    // Find the label title for the ID (value)
-    const selectedLabel = allLabels.value.find(label => label.id === value);
-    if (!selectedLabel) return;
-
-    let updatedLabels;
-
-    // If label is already selected, remove it (toggle behavior)
-    if (currentLabels.includes(selectedLabel.title)) {
-      updatedLabels = currentLabels.filter(
-        labelTitle => labelTitle !== selectedLabel.title
-      );
-    } else {
-      // Add the new label
-      updatedLabels = [...currentLabels, selectedLabel.title];
-    }
-
-    await store.dispatch('contactLabels/update', {
-      contactId: props.contactId,
-      labels: updatedLabels,
-    });
-
-    showDropdown.value = false;
-  } catch (error) {
-    // error
-  }
-};
-
-const handleRemoveLabel = label => {
-  return handleLabelAction({ value: label.id });
-};
-
-watch(
-  () => props.contactId,
-  (newVal, oldVal) => {
-    if (newVal !== oldVal) {
-      fetchLabels(newVal);
-    }
-  }
-);
-onMounted(() => {
-  if (route.params.contactId) {
-    fetchLabels(route.params.contactId);
-  }
-});
+const handleRemoveLabel = label => change(label.title, true);
 
 const handleMouseLeave = () => {
   // Reset hover state when mouse leaves the container
@@ -119,18 +73,33 @@ const handleLabelHover = labelId => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2" @mouseleave="handleMouseLeave">
-    <LabelItem
-      v-for="label in savedLabels"
-      :key="label.id"
-      :label="label"
-      :is-hovered="hoveredLabel === label.id"
-      @remove="handleRemoveLabel"
-      @hover="handleLabelHover(label.id)"
-    />
-    <AddLabel
-      :label-menu-items="labelMenuItems"
-      @update-label="handleLabelAction"
-    />
+  <div>
+    <button
+      v-if="loadFailed"
+      type="button"
+      class="text-n-blue-text"
+      @click="load"
+    >
+      {{ $t('LABEL_EDIT.RETRY') }}
+    </button>
+    <div
+      :inert="busy || loadFailed"
+      :aria-busy="busy"
+      class="flex flex-wrap items-center gap-2"
+      @mouseleave="handleMouseLeave"
+    >
+      <LabelItem
+        v-for="label in savedLabels"
+        :key="label.id"
+        :label="label"
+        :is-hovered="hoveredLabel === label.id"
+        @remove="handleRemoveLabel"
+        @hover="handleLabelHover(label.id)"
+      />
+      <AddLabel
+        :label-menu-items="labelMenuItems"
+        @update-label="handleLabelAction"
+      />
+    </div>
   </div>
 </template>

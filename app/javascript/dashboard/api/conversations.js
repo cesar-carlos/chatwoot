@@ -17,8 +17,12 @@ class ConversationApi extends ApiClient {
     });
   }
 
-  updateLabels(conversationID, labels) {
-    return axios.post(`${this.url}/${conversationID}/labels`, { labels });
+  // FORK: accept incremental edits while preserving the legacy replacement API.
+  updateLabels(conversationID, labels, labelChanges) {
+    return axios.post(
+      `${this.url}/${conversationID}/labels`,
+      labelChanges ? { label_changes: labelChanges } : { labels }
+    );
   }
 
   getSuggestions(conversationID, type) {

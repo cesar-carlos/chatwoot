@@ -1,9 +1,8 @@
 import * as types from '../mutation-types';
 import ConversationAPI from '../../api/conversations';
 
-// Each update sends the whole label list, so an update waits for the previous
-// one on the same conversation, only the latest one writes its result, and a
-// failure rolls back to the last list the server confirmed.
+// FORK: queue incremental edits per account/conversation. Only the latest edit
+// updates the optimistic state; failures restore the last confirmed labels.
 const pendingUpdates = {};
 
 const state = {
@@ -45,13 +44,29 @@ export const actions = {
     }
   },
   update: async ({ commit, state: $state }, { conversationId, labels }) => {
-    pendingUpdates[conversationId] ??= {
+    const accountUrl = ConversationAPI.url;
+    const pendingKey = `${accountUrl}/${conversationId}`;
+    pendingUpdates[pendingKey] ??= {
       savedLabels: $state.records[Number(conversationId)],
     };
-    const pending = pendingUpdates[conversationId];
+    const pending = pendingUpdates[pendingKey];
+    // FORK: capture this edit's intent before the optimistic store update.
+    const previousLabels = $state.records[Number(conversationId)] || [];
+    const labelChanges = {
+      add: labels.filter(label => !previousLabels.includes(label)),
+      remove: previousLabels.filter(label => !labels.includes(label)),
+    };
     const request = Promise.resolve(pending.request)
       .catch(() => {})
-      .then(() => ConversationAPI.updateLabels(conversationId, labels));
+      .then(() => {
+        if (ConversationAPI.url !== accountUrl)
+          throw new Error('Account changed');
+        return ConversationAPI.updateLabels(
+          conversationId,
+          labels,
+          labelChanges
+        );
+      });
     pending.request = request;
 
     commit(types.default.SET_CONVERSATION_LABELS, {
@@ -64,8 +79,12 @@ export const actions = {
     try {
       const response = await request;
       pending.savedLabels = response.data.payload;
+      if (ConversationAPI.url !== accountUrl) {
+        if (pending.request === request) delete pendingUpdates[pendingKey];
+        return;
+      }
       if (pending.request !== request) return;
-      delete pendingUpdates[conversationId];
+      delete pendingUpdates[pendingKey];
       commit(types.default.SET_CONVERSATION_LABELS, {
         id: conversationId,
         data: response.data.payload,
@@ -75,8 +94,12 @@ export const actions = {
         isError: false,
       });
     } catch (error) {
-      if (pending.request !== request) return;
-      delete pendingUpdates[conversationId];
+      if (ConversationAPI.url !== accountUrl) {
+        if (pending.request === request) delete pendingUpdates[pendingKey];
+        return;
+      }
+      if (pending.request !== request) throw error;
+      delete pendingUpdates[pendingKey];
       commit(types.default.SET_CONVERSATION_LABELS, {
         id: conversationId,
         data: pending.savedLabels,
@@ -85,6 +108,8 @@ export const actions = {
         isUpdating: false,
         isError: true,
       });
+      // FORK: surface failed edits even when a later edit succeeds.
+      throw error;
     }
   },
   setBulkConversationLabels({ commit }, conversations) {

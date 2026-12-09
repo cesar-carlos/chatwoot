@@ -55,8 +55,8 @@ class BulkActionsJob < ApplicationJob
   def remove_labels(conversation)
     return unless @params[:labels] && @params[:labels][:remove]
 
-    labels = conversation.label_list - @params[:labels][:remove]
-    conversation.update(label_list: labels)
+    # FORK: preserve labels added by another worker.
+    conversation.remove_labels(@params[:labels][:remove])
   end
 
   def records_to_updated(ids)

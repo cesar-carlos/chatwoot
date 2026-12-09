@@ -55,8 +55,8 @@ class ActionService
   def remove_label(labels)
     return if labels.empty?
 
-    labels = @conversation.label_list - labels
-    @conversation.update(label_list: labels)
+    # FORK: apply removals under the shared label lock.
+    @conversation.remove_labels(labels)
   end
 
   def assign_team(team_ids = [])

@@ -18,3 +18,6 @@ module Labelable
     update!(label_list: combined_labels)
   end
 end
+
+# FORK: atomic label changes without replacing concurrent edits.
+Labelable.prepend_mod_with('Labelable')

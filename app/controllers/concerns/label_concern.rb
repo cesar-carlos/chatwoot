@@ -8,3 +8,6 @@ module LabelConcern
     @labels = model.label_list
   end
 end
+
+# FORK: atomic label changes without replacing concurrent edits.
+LabelConcern.prepend_mod_with('LabelConcern')

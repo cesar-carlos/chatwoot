@@ -37,14 +37,21 @@ export const actions = {
       commit(types.SET_CONTACT_LABELS_UI_FLAG, {
         isFetching: false,
       });
+      // FORK: let the contact editor display a loading error and offer retry.
+      throw error;
     }
   },
-  update: async ({ commit }, { contactId, labels }) => {
+  // FORK: pass incremental edits from the contact editor.
+  update: async ({ commit }, { contactId, labels, labelChanges }) => {
     commit(types.SET_CONTACT_LABELS_UI_FLAG, {
       isUpdating: true,
     });
     try {
-      const response = await ContactAPI.updateContactLabels(contactId, labels);
+      const response = await ContactAPI.updateContactLabels(
+        contactId,
+        labels,
+        labelChanges
+      );
       commit(types.SET_CONTACT_LABELS, {
         id: contactId,
         data: response.data.payload,
