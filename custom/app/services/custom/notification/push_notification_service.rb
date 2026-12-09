@@ -56,7 +56,6 @@ module Custom::Notification::PushNotificationService
     case error
     when WebPush::ExpiredSubscription, WebPush::InvalidSubscription
       Rails.logger.info("WebPush subscription expired #{context}")
-      subscription.destroy!
     when WebPush::Unauthorized
       Rails.logger.error("WebPush authentication failed #{context}")
     when WebPush::TooManyRequests

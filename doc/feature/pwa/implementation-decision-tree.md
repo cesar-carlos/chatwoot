@@ -53,7 +53,7 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 
 ## Entrega e banner
 
-- Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → remover, depois de gravar `expired`. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
+- Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → gravar `expired` e remover na mesma transação somente se a inscrição ainda corresponde à usada no envio. Uma renovação preserva o registro e o diagnóstico atuais. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
 - **Podar inscrição órfã aos 60 dias**, não antes: some quem não sincronizou e não recebeu envio aceito nesse prazo. Envio aceito recente preserva a linha mesmo com sincronização antiga. Não tocar FCM. O aparelho com preferência `true` se reinscreve sozinho.
 - Texto longo → reduzir apenas título e corpo para caber em 3.900 bytes, preservando UTF-8, destino e destinatário. Metadados excessivos falham explicitamente.
 - Payload inválido ou falha da apresentação normal → aviso genérico mínimo; falha final continua erro. Nada de Push silencioso nem repetição indefinida.

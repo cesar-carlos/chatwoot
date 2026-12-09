@@ -45,6 +45,20 @@ RSpec.describe Notification::PushNotificationService do
     end
   end
 
+  it 'preserves a subscription synced again while the provider is processing the notification' do
+    endpoint = subscription.identifier
+    params = { subscription_type: 'browser_push', subscription_attributes: subscription.subscription_attributes.symbolize_keys }
+    original = NotificationSubscriptionBuilder.new(user: user, params: params).perform
+    response = instance_double(Net::HTTPResponse, code: '410', body: '{}')
+    allow(WebPush).to receive(:payload_send) do
+      NotificationSubscriptionBuilder.new(user: user, params: params).perform
+      raise WebPush::ExpiredSubscription.new(response, 'web.push.apple.com')
+    end
+
+    service.send(:send_browser_push, original)
+    expect(original.reload).to have_attributes(identifier: endpoint, last_push_status: nil, last_push_error: nil)
+  end
+
   it 'records rate limit and network failures without removing the subscription' do
     [
       WebPush::TooManyRequests.new(instance_double(Net::HTTPResponse, code: '429', body: '{}'), 'web.push.apple.com'),

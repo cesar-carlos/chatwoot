@@ -15,7 +15,6 @@ module Custom::Notification::PushTestService
     )
     expired = e.is_a?(WebPush::ExpiredSubscription) || e.is_a?(WebPush::InvalidSubscription)
     Custom::Notification::PushDeliveryRecorder.record(subscription, status: expired ? 'expired' : 'failed', error: e)
-    subscription.destroy! if expired
     result(subscription, 'browser_push', :failure, 'Push service did not accept the test notification')
   end
 
