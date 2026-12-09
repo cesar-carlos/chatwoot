@@ -249,11 +249,71 @@ describe('shared installation and assisted diagnostics UI', () => {
       expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_LISTED');
       expect(wrapper.text()).toContain(`PUSH_BANNER_HELP_${platform}`);
       expect(wrapper.text()).not.toContain(`PUSH_HELP_${platform}`);
+      expect(action(wrapper, 'PUSH_COPY_SETTINGS_ADDRESS')).toBeUndefined();
       expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
       expect(current.activate).not.toHaveBeenCalled();
       wrapper.unmount();
     }
   );
+
+  it('copies the Edge settings address while keeping the blocked test open', async () => {
+    api.platform.mockReturnValue('EDGE');
+    const current = device();
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    const writeText = vi.fn().mockResolvedValue();
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { clipboard: { value: { writeText } } })
+    );
+    try {
+      await wrapper.vm.test();
+      const address = 'edge://settings/content/notifications';
+      const dialog = wrapper.get('dialog[open]');
+      expect(dialog.get('code').text()).toBe(address);
+      const button = action(dialog, 'PUSH_COPY_SETTINGS_ADDRESS');
+      await button.trigger('click');
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith(address);
+      expect(api.alert).toHaveBeenCalledWith(
+        expect.stringContaining('PWA_ADDRESS_COPIED')
+      );
+      writeText.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+      await button.trigger('click');
+      await flushPromises();
+      expect(api.alert).toHaveBeenLastCalledWith(
+        expect.stringContaining('PWA_COPY_ERROR')
+      );
+      expect(wrapper.get('dialog[open]').get('code').text()).toBe(address);
+      expect(current.test).toHaveBeenCalledOnce();
+      expect(current.activate).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      wrapper.unmount();
+    }
+  });
+
+  it('offers iOS Settings guidance and a return check for a blocked iPhone', async () => {
+    api.platform.mockReturnValue('IOS');
+    const current = device();
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    await wrapper.vm.test();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('PUSH_HELP_IOS');
+    expect(action(dialog, 'PUSH_COPY_SETTINGS_ADDRESS')).toBeUndefined();
+    await action(dialog, 'PUSH_RECHECK_ACTION').trigger('click');
+    await flushPromises();
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(current.test).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
 
   it('updates an open denied result after returning from browser settings', async () => {
     const current = device();
