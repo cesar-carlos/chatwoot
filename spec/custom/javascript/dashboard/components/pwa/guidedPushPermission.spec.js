@@ -44,6 +44,11 @@ vi.mock('customDashboard/composables/usePwaInstallation', async () => {
 });
 import PwaPushInvitation from 'customDashboard/components/pwa/PwaPushInvitation.vue';
 import PwaDeviceSettings from 'customDashboard/components/pwa/PwaDeviceSettings.vue';
+import {
+  publishBrowserPushState,
+  startBrowserPushResumeSync,
+  stopBrowserPushResumeSync,
+} from 'customDashboard/helper/pushResume';
 import { startPushSession } from 'customDashboard/helper/pushSession';
 import { pushInvitationKey } from 'customDashboard/composables/usePwaPushInvitation';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -95,6 +100,7 @@ describe('guided notification permission UI', () => {
     });
     api.activate.mockResolvedValue(subscribed);
     api.ensure.mockResolvedValue(subscribed);
+    api.sendTest.mockResolvedValue({ data: { accepted: true } });
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
       configurable: true,
       value() {
@@ -246,14 +252,117 @@ describe('guided notification permission UI', () => {
     });
     await action(dialog, 'PUSH_ALLOW_ACTION').trigger('click');
     await flushPromises();
-    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_READY');
     expect(api.activate).toHaveBeenCalledOnce();
-    expect(api.sendTest).not.toHaveBeenCalled();
-    api.sendTest.mockResolvedValueOnce({ data: { accepted: true } });
-    await action(dialog, 'PUSH_TEST_ACTION').trigger('click');
-    await flushPromises();
     expect(api.sendTest).toHaveBeenCalledOnce();
     expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_ACCEPTED');
+    wrapper.unmount();
+  });
+
+  it('resumes once on returning from settings even with repeated focus and visibility events', async () => {
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'denied',
+      status: 'denied',
+    });
+    startBrowserPushResumeSync();
+    const wrapper = render(PwaDeviceSettings);
+    try {
+      await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('dialog[open]').text()).toContain(
+        'PUSH_TEST_AWAITING_PERMISSION'
+      );
+      api.ensure.mockResolvedValueOnce(api.environment());
+      window.dispatchEvent(new Event('focus'));
+      await flushPromises();
+      expect(api.sendTest).not.toHaveBeenCalled();
+
+      api.environment.mockReturnValue({
+        supported: true,
+        permission: 'granted',
+        status: 'granted',
+      });
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flushPromises();
+      window.dispatchEvent(new Event('focus'));
+      await flushPromises();
+      expect(api.sendTest).toHaveBeenCalledOnce();
+      expect(api.sendTest).toHaveBeenCalledWith(
+        subscribed.subscription.endpoint
+      );
+      expect(wrapper.get('dialog[open]').text()).toContain(
+        'PUSH_DIAGNOSTIC_ACCEPTED'
+      );
+    } finally {
+      wrapper.unmount();
+      stopBrowserPushResumeSync();
+    }
+  });
+
+  it('forgets the pending test when the client closes the dialog before granting permission', async () => {
+    const wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    wrapper.get('dialog[open]').element.close();
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    publishBrowserPushState(subscribed);
+    await flushPromises();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('preserves an explicit device opt-out after notification permission is granted', async () => {
+    localStorage.setItem('chatwoot:push-enabled:v1:agent@example.com', 'false');
+    const wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    publishBrowserPushState({ status: 'unsubscribed', permission: 'granted' });
+    await flushPromises();
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'PUSH_DIAGNOSTIC_OPT_OUT'
+    );
+    expect(api.activate).not.toHaveBeenCalled();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('cancels a resumed test when the dialog closes during subscription verification', async () => {
+    const wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    let finish;
+    api.ensure.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    publishBrowserPushState({ status: 'unsubscribed', permission: 'granted' });
+    await flushPromises();
+    expect(api.ensure).toHaveBeenCalledWith({ recoverPermission: true });
+    wrapper.get('dialog[open]').element.close();
+    finish(subscribed);
+    await flushPromises();
+    publishBrowserPushState(subscribed);
+    await flushPromises();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -294,8 +403,8 @@ describe('guided notification permission UI', () => {
     });
     await action(dialog, 'PUSH_RECHECK_ACTION').trigger('click');
     await flushPromises();
-    expect(action(dialog, 'PUSH_TEST_ACTION')).toBeDefined();
-    expect(api.sendTest).not.toHaveBeenCalled();
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_ACCEPTED');
+    expect(api.sendTest).toHaveBeenCalledOnce();
     expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
     wrapper.unmount();
   });

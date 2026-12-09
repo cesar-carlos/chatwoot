@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useDocumentVisibility } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -11,6 +12,8 @@ const { t } = useI18n();
 const prefix = 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.';
 const dialog = ref(null);
 const result = ref(null);
+const awaitingPermission = ref(false);
+const visibility = useDocumentVisibility();
 let mounted = true;
 let revision = 0;
 const busy = computed(() => props.device.disabled.value);
@@ -48,14 +51,33 @@ const display = value => {
 };
 const close = () => {
   revision += 1;
+  awaitingPermission.value = false;
   result.value = null;
 };
-const test = async () => {
+const runTest = async recoverPermission => {
   if (busy.value) return;
+  awaitingPermission.value = false;
+  revision += 1;
   const currentRevision = revision;
-  const value = await props.device.test();
-  if (currentRevision === revision) display(value);
+  const canSend = () => mounted && currentRevision === revision;
+  const value = await props.device.test({ recoverPermission, canSend });
+  if (canSend() && value) {
+    awaitingPermission.value = value.awaitingPermission === true;
+    display(value);
+  }
 };
+const test = () => runTest(false);
+watch(
+  () =>
+    awaitingPermission.value &&
+    visibility.value === 'visible' &&
+    !busy.value &&
+    props.device.permission.value === 'granted' &&
+    ['subscribed', 'unsubscribed'].includes(props.device.status.value),
+  ready => {
+    if (ready) runTest(true);
+  }
+);
 const inspect = async mode => {
   const currentRevision = revision;
   const testTag = result.value?.testTag ?? null;
@@ -107,6 +129,9 @@ onUnmounted(() => {
       </p>
       <p class="m-0 text-body-small text-n-slate-11">
         {{ t(`${prefix}PUSH_DIAGNOSTIC_${kind.toUpperCase()}`) }}
+      </p>
+      <p v-if="awaitingPermission" class="m-0 text-body-small text-n-slate-11">
+        {{ t(`${prefix}PUSH_TEST_AWAITING_PERMISSION`) }}
       </p>
       <div v-if="kind === 'accepted'" class="flex flex-wrap gap-2">
         <Button

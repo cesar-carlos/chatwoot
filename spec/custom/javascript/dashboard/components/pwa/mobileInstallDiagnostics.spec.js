@@ -315,7 +315,7 @@ describe('shared installation and assisted diagnostics UI', () => {
     wrapper.unmount();
   });
 
-  it('updates an open denied result after returning from browser settings', async () => {
+  it('updates a denied result without resending a test that already reached the server', async () => {
     const current = device();
     current.status.value = 'denied';
     current.test.mockResolvedValue({ kind: 'denied' });
@@ -400,16 +400,16 @@ describe('shared installation and assisted diagnostics UI', () => {
     wrapper.unmount();
   });
 
-  it('requires explicit activation and a separate click to send the test', async () => {
+  it('requires a new click after reactivating an opted-out device', async () => {
     const current = device();
-    current.test.mockResolvedValue({ kind: 'default' });
+    current.test.mockResolvedValue({ kind: 'opt_out' });
     const wrapper = mount(PushDeviceDiagnostics, {
       ...options,
       props: { device: current },
     });
     await wrapper.vm.test();
     await flushPromises();
-    const pending = action(wrapper, 'PUSH_ALLOW_ACTION').trigger('click');
+    const pending = action(wrapper, 'PUSH_ACTIVATE_ACTION').trigger('click');
     expect(current.activate).toHaveBeenCalledOnce();
     await pending;
     await flushPromises();

@@ -213,7 +213,11 @@ describe('shared Push device state', () => {
       await wrapper.vm.activate();
       api.ensure.mockClear();
       api.environment.mockReturnValue({ supported, permission, status });
-      expect(await wrapper.vm.test()).toEqual({ kind: status });
+      expect(await wrapper.vm.test()).toEqual(
+        supported
+          ? { kind: status, awaitingPermission: true }
+          : { kind: status }
+      );
       expect(api.ensure).not.toHaveBeenCalled();
       expect(api.test).not.toHaveBeenCalled();
       expect(api.activate).toHaveBeenCalledOnce();
@@ -390,7 +394,9 @@ describe('shared Push device state', () => {
       });
       api.optedOut.mockReturnValue(optedOut);
       finish(subscribed);
-      expect(await pending).toEqual({ kind });
+      expect(await pending).toEqual(
+        kind === 'denied' ? { kind, awaitingPermission: true } : { kind }
+      );
       expect(api.test).not.toHaveBeenCalled();
       wrapper.unmount();
     }
