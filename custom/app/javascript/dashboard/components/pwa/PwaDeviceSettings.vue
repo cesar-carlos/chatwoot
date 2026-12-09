@@ -11,6 +11,7 @@ import PushDeviceDiagnostics from './PushDeviceDiagnostics.vue';
 import { usePushDevice } from 'customDashboard/composables/usePushDevice';
 
 const props = defineProps({
+  accountId: { type: [Number, String], default: null },
   pushPreferencesReady: { type: Boolean, default: false },
   selectedPushFlags: { type: Array, default: () => [] },
 });
@@ -124,7 +125,12 @@ watch(permission, value => emit('permissionChange', value), {
         @click="diagnosticDialog.test()"
       />
     </div>
-    <PushDeviceDiagnostics ref="diagnosticDialog" :device="device" />
+    <PushDeviceDiagnostics
+      :key="accountId"
+      ref="diagnosticDialog"
+      :device="device"
+      :account-id="accountId"
+    />
     <Dialog
       ref="helpDialog"
       width="sm"

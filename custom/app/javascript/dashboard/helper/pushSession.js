@@ -1,4 +1,5 @@
 import Cookies from 'js-cookie';
+import { clearPendingPushTestsOnLogout } from './pendingPushTest';
 
 export const PUSH_OPERATION_TIMEOUT_MS = 10000;
 
@@ -30,6 +31,7 @@ export const isCurrentPushSession = session => {
 };
 export const beginPushLogout = () => {
   loggingOut = true;
+  clearPendingPushTestsOnLogout();
   generation += 1;
   requests.forEach(controller => controller.abort());
   requests.clear();

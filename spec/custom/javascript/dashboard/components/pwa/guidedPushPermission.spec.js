@@ -10,7 +10,12 @@ const api = vi.hoisted(() => ({
   alert: vi.fn(),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.route }) }));
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: api.route,
+    currentRoute: { value: { name: 'home' } },
+  }),
+}));
 vi.mock('shared/composables/useBranding', () => ({
   useBranding: () => ({ replaceInstallationName: value => value }),
 }));
@@ -49,7 +54,10 @@ import {
   startBrowserPushResumeSync,
   stopBrowserPushResumeSync,
 } from 'customDashboard/helper/pushResume';
-import { startPushSession } from 'customDashboard/helper/pushSession';
+import {
+  beginPushLogout,
+  startPushSession,
+} from 'customDashboard/helper/pushSession';
 import { pushInvitationKey } from 'customDashboard/composables/usePwaPushInvitation';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 
@@ -59,13 +67,15 @@ const subscribed = {
   subscription: { endpoint: 'https://push.example.test/device' },
 };
 const user = { id: 7, accounts: [{ id: 2, status: 'active' }] };
-const render = (component = PwaPushInvitation) =>
+const render = (component = PwaPushInvitation, props = {}) =>
   mount(component, {
     attachTo: document.body,
-    props:
-      component === PwaPushInvitation
+    props: {
+      ...(component === PwaPushInvitation
         ? { user, accountId: 2, ready: true }
-        : {},
+        : {}),
+      ...props,
+    },
     global: {
       stubs: {
         FluentIcon: true,
@@ -302,6 +312,141 @@ describe('guided notification permission UI', () => {
       wrapper.unmount();
       stopBrowserPushResumeSync();
     }
+  });
+
+  it('resumes from a fresh Home Screen window with the original ID even if the first response was lost', async () => {
+    const prefs = render(PwaDeviceSettings, { accountId: 2 });
+    await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const key = 'chatwoot:pending-push-test:v1';
+    const { id } = JSON.parse(localStorage.getItem(key));
+    prefs.unmount();
+    sessionStorage.clear();
+
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    let finish;
+    api.sendTest.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    let home = render(PwaPushInvitation, { ready: false });
+    await flushPromises();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    await home.setProps({ ready: true });
+    await flushPromises();
+    expect(api.sendTest.mock.calls).toEqual([
+      [subscribed.subscription.endpoint, id],
+    ]);
+    home.unmount();
+    home = render();
+    await flushPromises();
+    finish({ data: { accepted: true } });
+    await flushPromises();
+    expect(api.sendTest.mock.calls).toEqual([
+      [subscribed.subscription.endpoint, id],
+      [subscribed.subscription.endpoint, id],
+    ]);
+    expect(home.get('dialog[open]').text()).toContain(
+      'PUSH_DIAGNOSTIC_ACCEPTED'
+    );
+    expect(api.route).not.toHaveBeenCalled();
+    expect(api.activate).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBeNull();
+    home.unmount();
+    home = render();
+    await flushPromises();
+    expect(api.sendTest).toHaveBeenCalledTimes(2);
+    home.unmount();
+  });
+
+  it('keeps blocked permission guidance on the home screen and lets the client cancel there', async () => {
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'denied',
+      status: 'denied',
+    });
+    const prefs = render(PwaDeviceSettings, { accountId: 2 });
+    await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    prefs.unmount();
+    const home = render();
+    await flushPromises();
+    expect(home.findAll('dialog[open]')).toHaveLength(1);
+    expect(home.get('dialog[open]').text()).toContain('PUSH_DIAGNOSTIC_DENIED');
+    home.get('dialog[open]').element.close();
+    home.unmount();
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    const reopened = render();
+    await flushPromises();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    expect(api.activate).not.toHaveBeenCalled();
+    reopened.unmount();
+  });
+
+  it.each(['other account', 'inactive membership', 'other session', 'expired'])(
+    'does not resume a home screen request with %s',
+    async scenario => {
+      const prefs = render(PwaDeviceSettings, { accountId: 2 });
+      await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
+      await flushPromises();
+      prefs.unmount();
+      api.environment.mockReturnValue({
+        supported: true,
+        permission: 'granted',
+        status: 'granted',
+      });
+      const props = {};
+      if (scenario === 'other account') {
+        props.accountId = 3;
+        props.user = { ...user, accounts: [{ id: 3, status: 'active' }] };
+      }
+      if (scenario === 'inactive membership')
+        props.user = { ...user, accounts: [{ id: 2, status: 'inactive' }] };
+      if (scenario === 'other session')
+        api.cookie.mockReturnValue(
+          JSON.stringify({ uid: 'agent@example.com', client: 'another' })
+        );
+      if (scenario === 'expired')
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60 * 1000);
+      const home = render(PwaPushInvitation, props);
+      try {
+        await flushPromises();
+        expect(home.find('dialog[open]').exists()).toBe(false);
+        expect(api.sendTest).not.toHaveBeenCalled();
+      } finally {
+        home.unmount();
+        vi.restoreAllMocks();
+      }
+    }
+  );
+
+  it('clears the durable request on logout before another home screen can resume it', async () => {
+    const prefs = render(PwaDeviceSettings, { accountId: 2 });
+    await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    prefs.unmount();
+    beginPushLogout();
+    expect(localStorage.getItem('chatwoot:pending-push-test:v1')).toBeNull();
+    startPushSession();
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    const home = render();
+    await flushPromises();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    home.unmount();
   });
 
   it('restores a reloaded page and reuses the same request ID after a lost response', async () => {

@@ -286,6 +286,7 @@ export default {
   <div id="profile-settings-notifications" class="flex flex-col gap-6">
     <!-- FORK: device readiness and event selection remain separate per account -->
     <PwaDeviceSettings
+      :account-id="accountId"
       :push-preferences-ready="
         preferencesReady && !notificationSettingsUpdating
       "

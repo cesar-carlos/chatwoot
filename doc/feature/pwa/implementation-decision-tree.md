@@ -45,7 +45,7 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 ## Teste do dispositivo
 
 - Fluxo: leitura fresca de ambiente/permissão/opt-out → inscrição confirmada pelo helper → envio ao endpoint confirmado.
-- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Se um teste aguarda apenas a permissão, o diálogo aberto retoma o pedido uma vez ao confirmar a liberação e a inscrição. Uma recarga da mesma página restaura o pedido por até dez minutos. O servidor reconhece o identificador de uma tentativa repetida e preserva um único envio. A ativação fora do teste não dispara envio.
+- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Se um teste aguarda apenas a permissão, o diálogo aberto retoma o pedido uma vez ao confirmar a liberação e a inscrição. Por até dez minutos, reabrir o PWA instalado restaura o pedido na conta e sessão de origem, inclusive na tela inicial. Uma aba comum restaura o pedido ao recarregar as preferências. O servidor reconhece o identificador de uma tentativa repetida e preserva um único envio. A ativação fora do teste não dispara envio.
 - Aceito → perguntar ao usuário. **Não recebi** → conferir novamente sem reenviar.
 - 404 → recuperação explícita e outro clique; 429 → aguardar (no máximo três testes em 60 segundos corridos, sem rajada extra na virada do minuto); 401/403 → sessão/autorização; 422/502/rede/timeout → cadastro, envio ou conexão.
 - Diálogo fechado → invalidar a apresentação anterior; o envio já iniciado pode chegar, mas sua resposta não reabre o diálogo.

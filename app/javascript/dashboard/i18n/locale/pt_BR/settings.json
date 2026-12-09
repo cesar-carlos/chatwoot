@@ -293,7 +293,7 @@
         "PUSH_DIAGNOSTIC_DISPLAY_UNKNOWN": "O serviço push aceitou o teste. Não foi possível consultar este aviso no aparelho. Confira a Central de Notificações do sistema.",
         "PUSH_CHECK_SAME_TEST": "Verificar este mesmo teste",
         "PUSH_DIAGNOSTIC_ACCEPTED": "O serviço aceitou o teste. A notificação apareceu neste dispositivo?",
-        "PUSH_TEST_AWAITING_PERMISSION": "Permita as notificações e volte a esta tela. O app enviará o teste uma vez. Feche este diálogo para cancelar.",
+        "PUSH_TEST_AWAITING_PERMISSION": "Permita as notificações e volte ao app. O app enviará o teste uma vez. Feche este diálogo para cancelar.",
         "PUSH_DIAGNOSTIC_RESUMING": "Verificando a permissão e a inscrição deste aparelho para retomar o teste.",
         "PUSH_DIAGNOSTIC_PROCESSING": "O serviço já está processando este teste. Confira as notificações do aparelho.",
         "PUSH_DIAGNOSTIC_EXPIRED": "O pedido de teste expirou. Toque em testar para iniciar outro.",

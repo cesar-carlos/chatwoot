@@ -8,47 +8,76 @@ const currentOwner = () => {
   return uid && client ? JSON.stringify([uid, client]) : null;
 };
 
-export const restorePendingPushTest = () => {
+const storeFor = accountId => (accountId ? localStorage : sessionStorage);
+
+const readPendingTest = accountId => {
   try {
-    const record = JSON.parse(sessionStorage.getItem(key));
+    const storage = storeFor(accountId);
+    const record = JSON.parse(storage.getItem(key));
     if (!record) return null;
     if (
-      record.owner &&
-      record.owner === currentOwner() &&
-      record.path === window.location.pathname &&
-      typeof record.id === 'string' &&
-      record.expiresAt > Date.now()
-    )
-      return record;
-    sessionStorage.removeItem(key);
+      !record.owner ||
+      record.owner !== currentOwner() ||
+      typeof record.id !== 'string' ||
+      !(record.expiresAt > Date.now())
+    ) {
+      storage.removeItem(key);
+      return null;
+    }
+    // A different account may be displayed briefly while the dashboard starts.
+    if (accountId)
+      return record.accountId === String(accountId) ? record : null;
+    if (record.path === window.location.pathname) return record;
+    storage.removeItem(key);
   } catch {
     // Storage can be disabled. The open dialog still works in memory.
   }
   return null;
 };
 
-export const rememberPendingPushTest = () => {
+export const restoreInstalledPushTest = accountId =>
+  accountId ? readPendingTest(accountId) : null;
+
+export const restorePendingPushTest = accountId =>
+  restoreInstalledPushTest(accountId) || readPendingTest(null);
+
+export const rememberPendingPushTest = accountId => {
   try {
     const owner = currentOwner();
     if (!owner) return null;
+    const scope = accountId
+      ? { accountId: String(accountId) }
+      : { path: window.location.pathname };
     const record = {
       id: crypto.randomUUID(),
       owner,
-      path: window.location.pathname,
+      ...scope,
       expiresAt: Date.now() + lifetime,
     };
-    sessionStorage.setItem(key, JSON.stringify(record));
+    storeFor(accountId).setItem(key, JSON.stringify(record));
     return record;
   } catch {
     return null;
   }
 };
 
-export const forgetPendingPushTest = id => {
+export const clearPendingPushTestsOnLogout = () => {
+  ['localStorage', 'sessionStorage'].forEach(name => {
+    try {
+      window[name].removeItem(key);
+    } catch {
+      // Each store can be unavailable independently during logout.
+    }
+  });
+};
+
+export const forgetPendingPushTest = record => {
+  if (!record) return;
   try {
-    if (id && JSON.parse(sessionStorage.getItem(key))?.id === id)
-      sessionStorage.removeItem(key);
+    const storage = storeFor(record.accountId);
+    if (JSON.parse(storage.getItem(key))?.id === record.id)
+      storage.removeItem(key);
   } catch {
-    // An unavailable tab store cannot be restored on reload.
+    // Storage may have become unavailable since the test was requested.
   }
 };

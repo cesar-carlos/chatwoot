@@ -293,7 +293,7 @@
         "PUSH_DIAGNOSTIC_DISPLAY_UNKNOWN": "The push service accepted the test. This device could not confirm whether it currently lists the notification. Check your system notification center.",
         "PUSH_CHECK_SAME_TEST": "Check this same test",
         "PUSH_DIAGNOSTIC_ACCEPTED": "The service accepted the test. Did the notification appear on this device?",
-        "PUSH_TEST_AWAITING_PERMISSION": "Allow notifications and return to this screen. The app will send your test once. Close this dialog to cancel.",
+        "PUSH_TEST_AWAITING_PERMISSION": "Allow notifications and return to the app. The app will send your test once. Close this dialog to cancel.",
         "PUSH_DIAGNOSTIC_RESUMING": "Checking permission and this device's subscription to resume your test.",
         "PUSH_DIAGNOSTIC_PROCESSING": "The service is already processing this test. Check the notifications on this device.",
         "PUSH_DIAGNOSTIC_EXPIRED": "This test request expired. Select the test button to start another.",

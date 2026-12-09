@@ -9,10 +9,17 @@ import {
   rememberPendingPushTest,
   restorePendingPushTest,
 } from 'customDashboard/helper/pendingPushTest';
+import { isPwaStandalone } from 'customDashboard/helper/pushHelper';
 import PushPermissionHelp from './PushPermissionHelp.vue';
 import PwaInstallationHelp from './PwaInstallationHelp.vue';
 
-const props = defineProps({ device: { type: Object, required: true } });
+const props = defineProps({
+  device: { type: Object, required: true },
+  accountId: { type: [String, Number], default: null },
+});
+const installedAccount = computed(() =>
+  props.accountId && isPwaStandalone() ? props.accountId : null
+);
 const { t } = useI18n();
 const prefix = 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.';
 const dialog = ref(null);
@@ -23,7 +30,7 @@ let mounted = true;
 let revision = 0;
 let pendingTest = null;
 const forget = () => {
-  forgetPendingPushTest(pendingTest?.id);
+  forgetPendingPushTest(pendingTest);
   pendingTest = null;
 };
 const busy = computed(() => props.device.disabled.value);
@@ -72,7 +79,8 @@ const runTest = async recoverPermission => {
   const currentRevision = revision;
   const canSend = () => mounted && currentRevision === revision;
   const validRequest = () =>
-    !pendingTest || restorePendingPushTest()?.id === pendingTest.id;
+    !pendingTest ||
+    restorePendingPushTest(installedAccount.value)?.id === pendingTest.id;
   let value = null;
   if (validRequest()) {
     value = await props.device.test({
@@ -89,7 +97,8 @@ const runTest = async recoverPermission => {
   }
   if (value) {
     awaitingPermission.value = value.awaitingPermission === true;
-    if (awaitingPermission.value) pendingTest ??= rememberPendingPushTest();
+    if (awaitingPermission.value)
+      pendingTest ??= rememberPendingPushTest(installedAccount.value);
     else forget();
     display(value);
   }
@@ -132,7 +141,7 @@ const activate = async () => {
     };
 };
 onMounted(() => {
-  pendingTest = restorePendingPushTest();
+  pendingTest = restorePendingPushTest(installedAccount.value);
   if (!pendingTest) return;
   awaitingPermission.value = true;
   const permission = props.device.permission.value;
@@ -141,7 +150,8 @@ onMounted(() => {
 defineExpose({ test });
 onUnmounted(() => {
   mounted = false;
-  forget();
+  // The installed app can lose its entire window on the way back from Settings.
+  if (!pendingTest?.accountId) forget();
 });
 </script>
 
