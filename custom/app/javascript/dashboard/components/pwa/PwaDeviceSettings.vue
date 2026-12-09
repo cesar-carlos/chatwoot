@@ -25,7 +25,6 @@ const {
   reason,
   activity,
   subscribed,
-  endpoint,
   busy,
   disabled,
   activate,
@@ -117,7 +116,6 @@ watch(permission, value => emit('permissionChange', value), {
         </a>
       </div>
       <Button
-        v-if="subscribed && endpoint"
         sm
         faded
         :label="t(`${prefix}PUSH_TEST_ACTION`)"

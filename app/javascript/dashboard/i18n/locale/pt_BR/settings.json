@@ -292,7 +292,7 @@
         "PUSH_DIAGNOSTIC_DISPLAY_UNKNOWN": "O serviço push aceitou o teste. Não foi possível consultar este aviso no aparelho. Confira a Central de Notificações do sistema.",
         "PUSH_CHECK_SAME_TEST": "Verificar este mesmo teste",
         "PUSH_DIAGNOSTIC_ACCEPTED": "O serviço aceitou o teste. A notificação apareceu neste dispositivo?",
-        "PUSH_DIAGNOSTIC_READY": "A permissão de notificações está concedida e este dispositivo tem uma inscrição ativa. Se o aviso não apareceu, confira os ajustes de exibição abaixo.",
+        "PUSH_DIAGNOSTIC_READY": "As notificações estão ativadas neste dispositivo. Toque em “Testar notificações neste dispositivo” para enviar o teste.",
         "PUSH_DIAGNOSTIC_DENIED": "As notificações estão bloqueadas para este site ou app. Siga as orientações para liberar e depois verifique novamente.",
         "PUSH_DIAGNOSTIC_DEFAULT": "Permita as notificações antes de enviar um teste. Somente o botão abaixo abre o pedido de permissão do navegador.",
         "PUSH_DIAGNOSTIC_OPT_OUT": "Você desativou as notificações neste dispositivo. Ative explicitamente antes de testar.",

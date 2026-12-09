@@ -60,6 +60,8 @@ Os maskables foram derivados dos ícones regulares: símbolo reduzido a 80% sobr
 
 ### Teste neste dispositivo
 
+O botão **Testar notificações neste dispositivo** fica nas preferências mesmo antes da ativação. Se a permissão estiver pendente, ele abre um diálogo com **Permitir notificações**. Esse toque abre o pedido nativo. Se a permissão estiver bloqueada, o diálogo mostra as instruções do aparelho e permite verificar novamente. Após a ativação, o cliente pode enviar o teste no mesmo diálogo.
+
 `usePushDevice.test`/`inspect` revalidam ambiente, permissão e opt-out antes e depois de cada espera, confirmam a inscrição pelo helper e enviam usando esse endpoint. `PushDeviceDiagnostics` mostra:
 
 | Resultado | Comportamento |

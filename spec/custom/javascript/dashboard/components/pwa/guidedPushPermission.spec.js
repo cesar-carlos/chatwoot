@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   activate: vi.fn(),
   cookie: vi.fn(),
   route: vi.fn(),
+  sendTest: vi.fn(),
   alert: vi.fn(),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
@@ -27,7 +28,7 @@ vi.mock('customDashboard/helper/pushHelper', async () => {
   };
 });
 vi.mock('customDashboard/api/notificationSubscription', () => ({
-  testBrowserSubscription: vi.fn(),
+  testBrowserSubscription: api.sendTest,
 }));
 vi.mock('customDashboard/composables/usePwaInstallation', async () => {
   const { ref } = await import('vue');
@@ -226,25 +227,75 @@ describe('guided notification permission UI', () => {
     wrapper.unmount();
   });
 
-  it('settings explain unlocking and confirm recovery before exposing a test', async () => {
+  it('opens permission from the test and sends only after permission and subscription are confirmed', async () => {
+    const wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_DEFAULT');
+    expect(api.activate).not.toHaveBeenCalled();
+    expect(api.sendTest).not.toHaveBeenCalled();
+
+    api.activate.mockImplementationOnce(() => {
+      api.environment.mockReturnValue({
+        supported: true,
+        status: 'granted',
+        permission: 'granted',
+      });
+      return Promise.resolve(subscribed);
+    });
+    await action(dialog, 'PUSH_ALLOW_ACTION').trigger('click');
+    await flushPromises();
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(api.activate).toHaveBeenCalledOnce();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    api.sendTest.mockResolvedValueOnce({ data: { accepted: true } });
+    await action(dialog, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    expect(api.sendTest).toHaveBeenCalledOnce();
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_ACCEPTED');
+    wrapper.unmount();
+  });
+
+  it('opens installation instructions from the test in an iOS browser tab', async () => {
+    api.environment.mockReturnValue({
+      supported: false,
+      permission: 'default',
+      status: 'requires_install',
+    });
+    const wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_REQUIRES_INSTALL');
+    expect(action(dialog, 'PUSH_ALLOW_ACTION')).toBeUndefined();
+    expect(api.activate).not.toHaveBeenCalled();
+    expect(api.sendTest).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('opens settings guidance from the test for blocked permission and rechecks on return', async () => {
     api.environment.mockReturnValue({
       supported: true,
       permission: 'denied',
       status: 'denied',
     });
     const wrapper = render(PwaDeviceSettings);
-    await action(wrapper, 'PUSH_HELP_ACTION').trigger('click');
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.text()).toContain('PUSH_DIAGNOSTIC_DENIED');
     expect(api.activate).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('PUSH_RECHECK_ACTION');
-    expect(action(wrapper, 'PUSH_TEST_ACTION')).toBeUndefined();
+    expect(api.sendTest).not.toHaveBeenCalled();
     api.environment.mockReturnValue({
       supported: true,
       permission: 'granted',
       status: 'granted',
     });
-    await action(wrapper, 'PUSH_RECHECK_ACTION').trigger('click');
+    await action(dialog, 'PUSH_RECHECK_ACTION').trigger('click');
     await flushPromises();
-    expect(action(wrapper, 'PUSH_TEST_ACTION')).toBeDefined();
+    expect(action(dialog, 'PUSH_TEST_ACTION')).toBeDefined();
+    expect(api.sendTest).not.toHaveBeenCalled();
     expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
     wrapper.unmount();
   });

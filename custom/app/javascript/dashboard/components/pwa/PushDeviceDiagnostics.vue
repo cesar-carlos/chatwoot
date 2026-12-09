@@ -128,11 +128,7 @@ onUnmounted(() => {
         />
       </div>
       <PushPermissionHelp
-        v-if="
-          ['denied', 'ready', 'banner', 'listed', 'listed_fallback'].includes(
-            kind
-          )
-        "
+        v-if="['denied', 'banner', 'listed', 'listed_fallback'].includes(kind)"
         :permission-denied="kind === 'denied'"
         :busy="busy"
         @recheck="inspect('recover')"
