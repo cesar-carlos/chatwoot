@@ -61,7 +61,7 @@ const chooseEvents = () => {
   router.push({
     name: 'profile_settings_index',
     params: { accountId: props.accountId },
-    hash: '#profile-settings-notifications',
+    hash: '#profile-settings-notification-events',
   });
 };
 watch(open, value => {

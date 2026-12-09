@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import { reactive } from 'vue';
 import { createStore } from 'vuex';
 import { describe, expect, it, vi } from 'vitest';
 import NotificationPreferences from 'dashboard/routes/dashboard/settings/profile/NotificationPreferences.vue';
@@ -9,7 +10,8 @@ const deviceStub = {
   props: ['pushPreferencesReady', 'selectedPushFlags'],
   template: '<div />',
 };
-const render = request => {
+const render = (request, hash = '') => {
+  const route = reactive({ hash });
   const store = createStore({
     state: { accountId: 1, flags: [] },
     getters: {
@@ -34,17 +36,23 @@ const render = request => {
     },
   });
   const wrapper = mount(NotificationPreferences, {
+    attachTo: document.body,
     global: {
+      mocks: { $route: route },
       plugins: [store],
       stubs: {
         PwaDeviceSettings: deviceStub,
         TableHeaderCell: true,
-        CheckBox: true,
         NextButton: true,
       },
     },
   });
-  return { wrapper, store, device: () => wrapper.findComponent(deviceStub) };
+  return {
+    wrapper,
+    store,
+    route,
+    device: () => wrapper.findComponent(deviceStub),
+  };
 };
 
 describe('per-account event selection passed to the device', () => {
@@ -62,6 +70,61 @@ describe('per-account event selection passed to the device', () => {
     });
     wrapper.unmount();
   });
+  it('associates each mobile label with its own visible-layout checkbox', async () => {
+    const { wrapper } = render(vi.fn().mockResolvedValue([]));
+    try {
+      await flushPromises();
+      const inputs = wrapper
+        .findAll('input[type="checkbox"]')
+        .map(input => input.element);
+      expect(new Set(inputs.map(input => input.id)).size).toBe(inputs.length);
+      wrapper.findAll('label[for]').forEach(label => {
+        expect(label.element.control).toBe(
+          label.element.parentElement.querySelector('input')
+        );
+      });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps a pop-up event unchecked when permission is denied', async () => {
+    vi.stubGlobal('Notification', { permission: 'denied' });
+    const { wrapper } = render(vi.fn().mockResolvedValue([]));
+    try {
+      await flushPromises();
+      const input = wrapper.get(
+        'input[value="popup_conversation_assignment"]'
+      ).element;
+      input.click();
+      await flushPromises();
+      expect(wrapper.vm.selectedPopupFlags).toEqual([]);
+      expect(input.checked).toBe(false);
+    } finally {
+      wrapper.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('focuses the event selection on arrival and on a same-page route change', async () => {
+    const hash = '#profile-settings-notification-events';
+    const { wrapper, route } = render(vi.fn().mockResolvedValue([]), hash);
+    try {
+      await flushPromises();
+      const target = wrapper.get(hash).element;
+      expect(document.activeElement).toBe(target);
+      route.hash = '';
+      wrapper.get('input').element.focus();
+      await flushPromises();
+      expect(document.activeElement).not.toBe(target);
+      route.hash = hash;
+      await flushPromises();
+      expect(document.activeElement).toBe(target);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('does not present unloaded preferences as an empty saved selection', async () => {
     let finish;
     const request = vi.fn(

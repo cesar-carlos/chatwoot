@@ -110,6 +110,8 @@ export default {
     },
   },
   watch: {
+    // FORK: land on event selection when navigation changes only the profile fragment.
+    '$route.hash': { handler: 'focusEventSelection', flush: 'post' },
     emailFlags(value) {
       this.selectedEmailFlags = value || [];
     },
@@ -129,9 +131,15 @@ export default {
     },
   },
   mounted() {
+    this.focusEventSelection(this.$route?.hash);
     this.loadPreferences();
   },
   methods: {
+    // FORK: focus the section after it mounts, including when navigating from the push invitation.
+    focusEventSelection(hash) {
+      if (hash === '#profile-settings-notification-events')
+        this.$refs.eventSelection?.focus();
+    },
     // FORK: ignore stale responses after an account switch and expose retry
     loadPreferences() {
       return loadNotificationPreferences(this);
@@ -314,6 +322,7 @@ export default {
     <!-- FORK: keyboard-accessible destination for the device's event-selection link -->
     <p
       id="profile-settings-notification-events"
+      ref="eventSelection"
       tabindex="-1"
       class="rounded-lg border border-n-slate-6 bg-n-solid-2 px-4 py-3 text-sm text-n-slate-11"
     >
@@ -407,8 +416,10 @@ export default {
             :key="type"
             class="flex items-center justify-center col-span-2 min-w-0 px-0 text-sm"
           >
+            <!-- FORK: keep desktop IDs distinct from the mobile label targets. -->
             <CheckBox
               v-if="type !== 'popup' || canSelectPopup(notification)"
+              :id="`desktop_${type}_${notification.value}`"
               :value="`${type}_${notification.value}`"
               :is-checked="checkFlagStatus(type, notification.value)"
               :disabled="

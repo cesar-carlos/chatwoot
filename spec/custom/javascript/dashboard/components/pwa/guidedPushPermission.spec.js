@@ -144,7 +144,7 @@ describe('guided notification permission UI', () => {
     expect(api.route).toHaveBeenCalledWith({
       name: 'profile_settings_index',
       params: { accountId: 2 },
-      hash: '#profile-settings-notifications',
+      hash: '#profile-settings-notification-events',
     });
     wrapper.unmount();
   });
