@@ -13,6 +13,7 @@
     "SELECT": "Usar na campanha",
     "CHOOSE": "Escolher da biblioteca de mídias",
     "CLOSE": "Fechar biblioteca de mídias",
+    "DELETE_NAMED": "Excluir {name}",
     "DELETE": "Excluir",
     "DELETE_WARNING": "Excluir este arquivo desativa seu link público e pode interromper campanhas agendadas ou documentos que o utilizam. Cópias já baixadas não podem ser revogadas.",
     "CONFIRM_DELETE": "Excluir arquivo e desativar link",

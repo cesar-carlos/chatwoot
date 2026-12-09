@@ -13,6 +13,7 @@
     "SELECT": "Use in campaign",
     "CHOOSE": "Choose from media library",
     "CLOSE": "Close media library",
+    "DELETE_NAMED": "Delete {name}",
     "DELETE": "Delete",
     "DELETE_WARNING": "Deleting this file disables its public link and may break scheduled campaigns or documents that use it. Existing downloaded copies cannot be revoked.",
     "CONFIRM_DELETE": "Delete file and disable link",

@@ -45,7 +45,11 @@ describe('media library interface', () => {
   const button = (wrapper, label) =>
     wrapper
       .findAllComponents(Button)
-      .find(b => b.props('label') === `MEDIA_LIBRARY.${label}`);
+      .find(b =>
+        label === 'DELETE'
+          ? b.attributes('title') === 'MEDIA_LIBRARY.DELETE'
+          : b.props('label') === `MEDIA_LIBRARY.${label}`
+      );
 
   it('requires confirmation before deleting and permits cancellation', async () => {
     const wrapper = shallowMount(MediaLibrary);
@@ -75,6 +79,30 @@ describe('media library interface', () => {
     );
     await button(wrapper, 'SELECT').vm.$emit('click');
     expect(wrapper.emitted('select')).toEqual([[item]]);
+    wrapper.unmount();
+  });
+
+  it('opens the file chooser from the upload button without submitting a campaign', async () => {
+    const wrapper = mount(MediaLibrary);
+    await flushPromises();
+    const input = wrapper.find('input[type="file"]');
+    const click = vi.spyOn(input.element, 'click').mockImplementation(() => {});
+    await button(wrapper, 'UPLOAD').trigger('click');
+    expect(click).toHaveBeenCalledOnce();
+    expect(button(wrapper, 'UPLOAD').attributes('type')).toBe('button');
+    expect(http.post).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('only shows pagination when more than one page is available', async () => {
+    const wrapper = mount(MediaLibrary);
+    await flushPromises();
+    expect(button(wrapper, 'NEXT')).toBeUndefined();
+    http.get.mockResolvedValue({ data: { items: [item], total: 26 } });
+    await button(wrapper, 'SEARCH').vm.$emit('click');
+    await flushPromises();
+    expect(button(wrapper, 'NEXT').attributes('disabled')).toBeUndefined();
+    expect(button(wrapper, 'PREVIOUS').attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
 

@@ -24,6 +24,13 @@ Templates de imagem aceitam apenas JPEG/PNG; WebP aparece apenas na biblioteca g
 - Exclusão exige confirmação na interface e revoga imediatamente a rota pública; remoção física usa o purge assíncrono do Active Storage. Cópias já baixadas por destinatários ou provedores não podem ser revogadas.
 - A exclusão pode quebrar campanhas agendadas ou documentos que ainda utilizem o link. Não há inventário universal de referências externas nem bloqueio de exclusão por referências.
 
+
+## Interface
+
+A biblioteca e o seletor nas campanhas compartilham uma grade responsiva, ajustada à largura disponível, com miniaturas de imagens e ícones para PDFs. Botões, campos, ícones e carregamento reutilizam os componentes de `components-next` e as cores semânticas dos temas claro e escuro.
+
+O botão **Enviar arquivo** abre o seletor nativo. Copiar link é uma ação secundária; excluir usa um ícone com nome acessível do arquivo e mantém a confirmação antes da remoção. Nomes longos são truncados com título completo disponível. A paginação aparece somente quando necessária. Falha de carregamento não é apresentada como biblioteca vazia.
+
 ## API e persistência
 
 `/api/v1/accounts/:account_id/media_library_items`:
