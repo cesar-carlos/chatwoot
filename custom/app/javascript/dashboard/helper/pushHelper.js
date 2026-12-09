@@ -42,10 +42,9 @@ export const currentPushUid = () => {
 
 export const readPushPreference = () => {
   const uid = currentPushUid();
-  if (uid) {
-    const preference = localStorage.getItem(pushPreferenceStorageKey(uid));
-    if (preference !== null) return preference;
-  }
+  if (!uid) return null;
+  const preference = localStorage.getItem(pushPreferenceStorageKey(uid));
+  if (preference !== null) return preference;
   // A legacy "false" mixed logout with an explicit opt-out, so only an old
   // opt-in still applies. A missing uid is treated as no preference.
   return localStorage.getItem(LEGACY_PUSH_ENABLED_KEY) === 'true'
@@ -131,9 +130,9 @@ export const getPushEnvironment = () => {
   };
 };
 
-const registerServiceWorker = async () =>
+const registerServiceWorker = () =>
   waitForActiveWorker(
-    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
   );
 
 const currentApplicationServerKey = () => {

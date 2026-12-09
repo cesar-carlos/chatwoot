@@ -135,6 +135,20 @@ describe('custom browser push helper', () => {
     expect(result.status).toBe('subscribed');
   });
 
+  it.each([undefined, 'invalid-json', sessionFor('')])(
+    'ignores legacy opt-in without an identifiable user (%s)',
+    async cookie => {
+      authCookie.mockReturnValue(cookie);
+      localStorage.setItem('chatwoot_push_enabled', 'true');
+
+      await expect(ensurePushSubscription()).resolves.toMatchObject({
+        status: 'unsubscribed',
+      });
+      expect(pushManager.subscribe).not.toHaveBeenCalled();
+      expect(subscriptionApi.create).not.toHaveBeenCalled();
+    }
+  );
+
   it('recovers a newly allowed permission only when requested by the Push flow', async () => {
     const result = await ensurePushSubscription({ recoverPermission: true });
     expect(pushManager.subscribe).toHaveBeenCalledOnce();

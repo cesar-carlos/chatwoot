@@ -123,6 +123,7 @@ describe('one-time PWA Push invitation', () => {
     wrapper.unmount();
 
     const again = render({}, 'unsubscribed');
+    expect(again.wrapper.vm.open).toBe(false);
     expect(again.wrapper.vm.recovery).toBe(false);
     expect(localStorage.getItem(pushRecoveryKey(7))).toBe('shown');
     again.wrapper.unmount();

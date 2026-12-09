@@ -80,16 +80,54 @@ describe('notification session lifecycle', () => {
     expect(registration.pushManager.subscribe).toHaveBeenCalledOnce();
   });
 
-  it('times out an inactive worker and releases its listeners', async () => {
+  it('releases the push queue when registration stalls and ignores a late registration', async () => {
+    vi.useFakeTimers();
+    let finishRegistration;
+    navigator.serviceWorker.register.mockReturnValueOnce(
+      new Promise(resolve => {
+        finishRegistration = resolve;
+      })
+    );
+    const first = requestAndSubscribe().catch(error => error);
+    const second = requestAndSubscribe();
+    await vi.advanceTimersByTimeAsync(10000);
+    finishRegistration(registration);
+
+    expect(await first).toMatchObject({ code: 'PUSH_WORKER_TIMEOUT' });
+    await expect(second).resolves.toMatchObject({ status: 'subscribed' });
+    expect(registration.pushManager.getSubscription).toHaveBeenCalledOnce();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('uses the remaining registration deadline for activation and releases listeners', async () => {
     vi.useFakeTimers();
     const worker = new EventTarget();
     worker.state = 'installing';
     const inactive = new EventTarget();
     inactive.installing = worker;
-    const pending = waitForActiveWorker(inactive);
+    const removeWorkerListener = vi.spyOn(worker, 'removeEventListener');
+    const removeRegistrationListener = vi.spyOn(
+      inactive,
+      'removeEventListener'
+    );
+    const delayedRegistration = new Promise(resolve => {
+      setTimeout(() => resolve(inactive), 7000);
+    });
+    const pending = waitForActiveWorker(delayedRegistration);
     const assertion = expect(pending).rejects.toThrow('activation timed out');
-    await vi.advanceTimersByTimeAsync(10000);
+
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(removeRegistrationListener).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await assertion;
+    expect(removeWorkerListener).toHaveBeenCalledWith(
+      'statechange',
+      expect.any(Function)
+    );
+    expect(removeRegistrationListener).toHaveBeenCalledWith(
+      'updatefound',
+      expect.any(Function)
+    );
   });
 
   it('aborts stalled synchronization and allows logout without waiting for that queue', async () => {
