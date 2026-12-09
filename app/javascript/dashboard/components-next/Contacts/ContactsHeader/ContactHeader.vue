@@ -21,6 +21,7 @@ defineProps({
 
 const emit = defineEmits([
   'search',
+  'manageLabels', // FORK: contact label maintenance
   'filter',
   'update:sort',
   'add',
@@ -108,6 +109,7 @@ const emit = defineEmits([
             />
             <ContactMoreActions
               @add="emit('add')"
+              @manage-labels="emit('manageLabels')"
               @import="emit('import')"
               @export="emit('export')"
             />

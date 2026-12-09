@@ -56,7 +56,8 @@
       "API": {
         "SUCCESS_MESSAGE": "Etiqueta atualizada com sucesso",
         "ERROR_MESSAGE": "Ocorreu um erro, por favor tente novamente"
-      }
+      },
+      "SCOPE_NOTICE": "Renomear atualiza esta etiqueta nos contatos e nas conversas associados."
     },
     "DELETE": {
       "BUTTON_TEXT": "Excluir",
@@ -66,7 +67,7 @@
       },
       "CONFIRM": {
         "TITLE": "Confirmar exclusão",
-        "MESSAGE": "Você tem certeza que deseja excluir ",
+        "MESSAGE": "A exclusão remove esta etiqueta do catálogo, dos contatos e das conversas. Deseja excluir ",
         "YES": "Sim, excluir ",
         "NO": "Não, Mantenha "
       }
@@ -85,7 +86,7 @@
     "RETRY": "Recarregar etiquetas",
     "NAME": "Nome da etiqueta",
     "CREATE": "Criar etiqueta",
-    "PERSISTENCE": "A etiqueta é criada imediatamente e permanece disponível se você cancelar a importação.",
+    "PERSISTENCE": "A etiqueta é criada imediatamente e permanece disponível se você cancelar.",
     "LOAD_ERROR": "Não foi possível carregar as etiquetas. Tente novamente.",
     "CREATE_ERROR": "Não foi possível criar a etiqueta. Verifique o nome e suas permissões.",
     "UNAVAILABLE": "A etiqueta selecionada não está mais disponível. Escolha outra.",
@@ -109,5 +110,66 @@
       "ignored_suffix_columns": "Colunas extras de produtos ignoradas"
     },
     "PREVIEW_SERVER_VALIDATION": "A prévia não consegue alinhar estas linhas com segurança. Durante a importação, o servidor validará o arquivo e recuperará apenas os padrões reconhecidos."
+  },
+  "LABEL_MAINTENANCE": {
+    "TITLE": "Gerenciar etiquetas dos contatos",
+    "HELP": "Organize as etiquetas dos contatos sem enviar mensagens nem acionar integrações de contatos. Remover aqui mantém a etiqueta no catálogo e nas conversas.",
+    "ACTION": "Operação",
+    "ACTIONS": {
+      "add": "Adicionar etiqueta",
+      "remove": "Remover etiqueta",
+      "replace": "Substituir etiqueta"
+    },
+    "SOURCE": "Etiqueta a remover",
+    "DESTINATION": "Etiqueta a adicionar",
+    "SCOPE": "Aplicar em",
+    "SCOPES": {
+      "selected": "Contatos selecionados ({count})",
+      "current": "Todos os resultados da visualização atual",
+      "all": "Todos os contatos da listagem desta conta"
+    },
+    "MODES": {
+      "selected": "Contatos selecionados manualmente",
+      "all": "Todos os contatos da listagem da conta",
+      "active": "Contatos ativos no momento da revisão",
+      "search": "Resultados da busca no momento da revisão",
+      "filtered": "Contatos filtrados no momento da revisão",
+      "label": "Contatos com a etiqueta selecionada na lateral"
+    },
+    "ALL_WARNING": "Este alcance inclui todas as páginas da listagem. Confira a quantidade antes de confirmar.",
+    "REVIEW": "Revisar contatos",
+    "CONFIRM": "Confirmar alterações",
+    "CONFIRM_HELP": "Somente os contatos revisados serão processados. Mudanças nas etiquetas após a revisão podem alterar a quantidade final. A revisão expira após 30 minutos.",
+    "TOTAL": "{total} contatos revisados · {count} alterações previstas",
+    "RESUME": "Retomar processamento parado",
+    "REFRESH": "Atualizar",
+    "NEW": "Nova revisão",
+    "HISTORY": "Operações recentes",
+    "CLOSE": "Fechar",
+    "REQUEST_ERROR": "Não foi possível concluir a solicitação. Atualize o resultado ou tente novamente.",
+    "STATUS": {
+      "preparing": "Preparando revisão",
+      "ready": "Aguardando confirmação",
+      "queued": "Aguardando processamento",
+      "processing": "Processando",
+      "completed": "Concluído",
+      "completed_with_errors": "Concluído com erros",
+      "failed": "Interrompido com erro",
+      "expired": "Revisão expirada. Prepare uma nova revisão."
+    },
+    "COUNTS": {
+      "changed": "Alterados: {count}",
+      "unchanged": "Sem alteração: {count}",
+      "skipped": "Ignorados: {count}",
+      "failed": "Falhas: {count}",
+      "pending": "Pendentes: {count}"
+    },
+    "ERRORS": {
+      "access_revoked": "O solicitante perdeu o acesso. Contatos pendentes não foram alterados.",
+      "label_changed": "Uma etiqueta foi renomeada ou excluída. Prepare uma nova revisão para os contatos restantes.",
+      "invalid_selection": "A seleção de contatos não está mais disponível. Prepare uma nova revisão.",
+      "contact_update_failed": "Não foi possível atualizar o contato #{id}."
+    },
+    "SEARCH_TERM": "Busca: {value}"
   }
 }

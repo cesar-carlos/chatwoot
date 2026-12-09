@@ -16,6 +16,8 @@ import ContactsList from 'dashboard/components-next/Contacts/Pages/ContactsList.
 import ContactsBulkActionBar from '../components/ContactsBulkActionBar.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import BulkActionsAPI from 'dashboard/api/bulkActions';
+// FORK: reviewable, silent contact label maintenance.
+import ContactLabelMaintenance from 'customDashboard/components/ContactLabelMaintenance.vue';
 
 // Only order backed by index_contacts_on_account_id_and_last_activity_at
 const DEFAULT_SORT = '-last_activity_at';
@@ -357,52 +359,39 @@ const fetchContactsBasedOnContext = async (page, options = {}) => {
   });
 };
 
+// FORK: capture the list's actual precedence rather than combining hidden filters.
+const showLabelMaintenance = ref(false);
+const labelListRevision = ref(0);
+const maintenanceAccountId = useMapGetter('getCurrentAccountId');
+const maintenanceContext = computed(() => {
+  if (searchQuery.value) return { mode: 'search', q: searchQuery.value };
+  if (isActiveView.value) return { mode: 'active' };
+  if (activeLabel.value) return { mode: 'label', label: activeLabel.value };
+  if (activeSegmentId.value && !activeSegment.value) return null;
+  if (activeSegment.value?.query || hasAppliedFilters.value) {
+    const query =
+      activeSegment.value?.query || filterQueryGenerator(appliedFilters.value);
+    return query.payload?.length
+      ? { mode: 'filtered', payload: query.payload }
+      : { mode: 'all' };
+  }
+  return { mode: 'all' };
+});
+watch(maintenanceAccountId, () => {
+  showLabelMaintenance.value = false;
+});
+const onLabelsMaintained = async () => {
+  try {
+    await store.dispatch('labels/get');
+    await fetchContactsBasedOnContext(pageNumber.value);
+    labelListRevision.value += 1;
+  } catch {
+    useAlert(t('LABEL_MAINTENANCE.REQUEST_ERROR'));
+  }
+};
+
 const onPageChange = page =>
   fetchContactsBasedOnContext(page, { clearSelection: false });
-
-const assignLabels = async labels => {
-  if (!labels.length || !selectedContactIds.value.length) {
-    return;
-  }
-
-  isBulkActionLoading.value = true;
-  try {
-    await BulkActionsAPI.create({
-      type: 'Contact',
-      ids: selectedContactIds.value,
-      labels: { add: labels },
-    });
-    useAlert(t('CONTACTS_BULK_ACTIONS.ASSIGN_LABELS_SUCCESS'));
-    clearSelection();
-    await fetchContactsBasedOnContext(pageNumber.value);
-  } catch (error) {
-    useAlert(t('CONTACTS_BULK_ACTIONS.ASSIGN_LABELS_FAILED'));
-  } finally {
-    isBulkActionLoading.value = false;
-  }
-};
-
-const removeLabels = async labels => {
-  if (!labels.length || !selectedContactIds.value.length) {
-    return;
-  }
-
-  isBulkActionLoading.value = true;
-  try {
-    await BulkActionsAPI.create({
-      type: 'Contact',
-      ids: selectedContactIds.value,
-      labels: { remove: labels },
-    });
-    useAlert(t('CONTACTS_BULK_ACTIONS.REMOVE_LABELS_SUCCESS'));
-    clearSelection();
-    await fetchContactsBasedOnContext(pageNumber.value);
-  } catch (error) {
-    useAlert(t('CONTACTS_BULK_ACTIONS.REMOVE_LABELS_FAILED'));
-  } finally {
-    isBulkActionLoading.value = false;
-  }
-};
 
 const deleteContacts = async () => {
   if (!selectedContactIds.value.length) {
@@ -549,6 +538,7 @@ onMounted(async () => {
       @update:sort="handleSort"
       @apply-filter="fetchSavedOrAppliedFilteredContact"
       @clear-filters="fetchContacts"
+      @manage-labels="showLabelMaintenance = true"
       @load-more="loadMoreSearchResults"
     >
       <div
@@ -574,8 +564,7 @@ onMounted(async () => {
           :is-loading="isBulkActionLoading"
           @toggle-all="toggleSelectAll"
           @clear-selection="clearSelection"
-          @assign-labels="assignLabels"
-          @remove-labels="removeLabels"
+          @manage-labels="showLabelMaintenance = true"
           @delete-selected="openBulkDeleteDialog"
         />
         <ContactEmptyState
@@ -598,6 +587,7 @@ onMounted(async () => {
 
         <div v-else class="flex flex-col gap-4 pt-4 pb-6">
           <ContactsList
+            :key="labelListRevision"
             :contacts="contacts"
             :selected-contact-ids="selectedContactIds"
             @toggle-contact="toggleContactSelection"
@@ -615,5 +605,15 @@ onMounted(async () => {
         </div>
       </template>
     </ContactsListLayout>
+    <!-- FORK: unmount on close/account change to cancel polling and stale responses. -->
+    <ContactLabelMaintenance
+      v-if="showLabelMaintenance"
+      :key="maintenanceAccountId"
+      :account-id="Number(maintenanceAccountId)"
+      :selected-ids="selectedContactIds"
+      :context="maintenanceContext"
+      @close="showLabelMaintenance = false"
+      @finished="onLabelsMaintained"
+    />
   </div>
 </template>

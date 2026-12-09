@@ -4,7 +4,7 @@
 
 O catálogo de etiquetas pertence à conta: título, cor, descrição e exibição lateral. Contatos e conversas têm associações independentes em `tags`/`taggings` (`acts-as-taggable-on`). Classificar uma conversa não classifica automaticamente o contato. Automações aplicam etiquetas à conversa; campanhas selecionam contatos com qualquer etiqueta do público (OU). Não há classificação exclusiva ou pontuação implícita.
 
-Administradores gerenciam o catálogo. Os endpoints de associação mantêm autenticação, associação à conta e autorização existentes; esta alteração não amplia permissões.
+Administradores e funções personalizadas com `label_manage` gerenciam o catálogo. Os endpoints de associação mantêm autenticação, associação à conta e autorização existentes; esta alteração não amplia permissões.
 
 ## Edições concorrentes
 
@@ -39,7 +39,7 @@ O contrato externo legado `{"labels":[...]}` continua substituindo a lista intei
 
 Renomear continua atualizando associações por job. Cada registro é bloqueado e conferido novamente antes da troca; uma etiqueta removida enquanto o job aguardava não é restaurada. A fila deve estar funcionando. Não foi transformado em processo síncrono. Exclusão do catálogo conserva o serviço existente e sua limpeza em segundo plano.
 
-## Validação e publicação
+## Validação e publicação da edição incremental
 
 Validação local: **117 exemplos RSpec** e **48 testes Vitest** aprovados, além de ESLint e RuboCop direcionados. Inclui dois workers PostgreSQL simultâneos por tipo de registro e regressões de Captain, automações e widget.
 
@@ -49,4 +49,8 @@ Não requer migração, alteração de configuração nem novo serviço. Publica
 
 ## Etiquetas de importação
 
-A tela Dados permite selecionar ou criar uma etiqueta para o lote de contatos dos três provedores. A associação preserva etiquetas existentes e não emite callbacks de contatos. Consulte [importação de contatos](../data-imports/README.md#etiqueta-opcional-do-lote) para regras, permissões, retomadas e falhas.
+A tela Dados permite selecionar ou criar uma etiqueta para o lote de contatos das fontes disponíveis. A associação preserva etiquetas existentes e não emite callbacks de contatos. Consulte [importação de contatos](../data-imports/README.md#etiqueta-opcional-do-lote) para regras, permissões, retomadas e falhas.
+
+## Manutenção em lote
+
+O menu e a seleção da listagem oferecem adição, remoção e substituição revisadas, com acompanhamento assíncrono e permissão delegada de catálogo. Consulte [manutenção de etiquetas](maintenance.md) para uso, API, permissões, migração aditiva e recuperação. Esta entrega não inclui deploy.

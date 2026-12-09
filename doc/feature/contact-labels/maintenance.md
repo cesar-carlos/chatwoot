@@ -1,0 +1,111 @@
+# Manutenção de etiquetas dos contatos
+
+## Objetivo e acesso
+
+Em Contatos, o menu de três pontos e a barra de seleção abrem **Gerenciar etiquetas dos contatos**. A manutenção adiciona, remove ou substitui associações de etiquetas em lote. Não exclui contatos, não envia mensagens, não dispara campanhas e não emite eventos/webhooks de alteração de contato.
+
+| Perfil | Manutenção das associações | Criar/editar/renomear/excluir no catálogo |
+| --- | --- | --- |
+| Administrador | Sim | Sim |
+| Atendente padrão | Sim | Não |
+| Função personalizada com `contact_manage` | Sim | Somente se também tiver `label_manage` |
+| Função personalizada com `label_manage` | Somente se também tiver `contact_manage` | Sim |
+
+Funções personalizadas substituem as permissões do atendente padrão, conforme o contrato existente. A nova opção **Gerenciar etiquetas** (`label_manage`) não é concedida automaticamente a nenhuma função. Ela não concede exportação, importação nem exclusão de contatos. API, rotas, navegação e seletor de criação usam a mesma concessão. A criação de etiquetas na importação reutiliza essa permissão.
+
+## Como usar
+
+1. Abra Contatos e, opcionalmente, selecione contatos entre páginas ou aplique busca/filtros.
+2. Abra **Gerenciar etiquetas dos contatos**.
+3. Escolha adicionar, remover ou substituir. Selecione a etiqueta de origem/destino; quem gerencia o catálogo pode criar um destino pelo seletor existente.
+4. Escolha selecionados, todos os resultados da visualização atual ou toda a listagem da conta. “Todos” não significa apenas a página carregada.
+5. Clique em **Revisar contatos**. Confira operação, etiquetas, alcance, total revisado e quantidade prevista de alterações.
+6. Confirme. A tela distingue entrada na fila de conclusão efetiva e mostra alterados, sem alteração, ignorados, falhas e pendentes.
+7. Pode fechar o diálogo: o trabalho confirmado continua. Reabra e consulte **Operações recentes** para acompanhar. Os últimos 20 registros ficam disponíveis; atendentes veem seus próprios registros e administradores podem consultar todos da conta. Apenas o solicitante confirma/retoma sua operação.
+
+A criação no seletor é imediata: cancelar a revisão não exclui a etiqueta criada. Uma nova revisão abandona somente a visualização anterior, sem executar revisões ainda não confirmadas nem cancelar trabalhos já confirmados.
+
+## Regras de associação
+
+- Adicionar preserva as outras etiquetas e não duplica associações.
+- Remover retira exclusivamente a etiqueta escolhida do contato. O cadastro da etiqueta e suas associações com conversas permanecem.
+- Substituir exige origem e destino diferentes. Só altera contatos que ainda possuem a origem no momento da execução. Se já possuem destino, apenas remove a origem.
+- Mudanças concorrentes em outras etiquetas são preservadas por bloqueio da linha do contato. Operações opostas sobre a mesma etiqueta seguem a ordem dos bloqueios.
+- O catálogo é separado: **renomear/excluir em Configurações → Etiquetas continua afetando contatos e conversas**. Os avisos nessas telas explicam o alcance.
+
+## Seleção e revisão
+
+A seleção respeita a precedência real da tela: busca, ativos, etiqueta lateral, segmento/filtros ou listagem completa. Reutiliza `Contacts::FilterService` e a seleção existente de exportação; busca/ativos conservam a semântica dos endpoints atuais. A listagem completa segue `resolved_contacts`, inclusive o comportamento de `crm_v2` para visitantes ocultos.
+
+Os IDs são persistidos em uma única instrução `INSERT SELECT` na preparação. Nenhuma mudança de etiquetas ocorre nessa fase. A revisão expira **30 minutos após ficar pronta**. Novos contatos encontrados depois não entram no lote. Alterações nas etiquetas entre revisão e execução podem mudar a quantidade efetivamente alterada; a quantidade prevista não é promessa de resultado fixo. Um contato excluído após preparação é contabilizado como ignorado.
+
+IDs explícitos de outra conta, escopos contraditórios, filtros inválidos, etiquetas inexistentes e tipos incorretos são rejeitados. Falhas não fazem a seleção recair em “todos”. Mudar o formulário ou o contexto durante a preparação invalida a resposta anterior na interface. Trocar de conta/fechar desmonta o diálogo e interrompe o acompanhamento local.
+
+## API e processamento
+
+Base autenticada: `/api/v1/accounts/:account_id/contact_label_operations`.
+
+| Método | Rota | Função |
+| --- | --- | --- |
+| GET | base | Últimas 20 operações autorizadas |
+| POST | base | Validar solicitação e enfileirar preparação; retorna 202 |
+| GET | `/:id` | Consultar revisão, contadores e resultado |
+| POST | `/:id/confirm` | Confirmar revisão válida; repetição não duplica execução |
+| POST | `/:id/resume` | Retomar preparação/execução sem progresso há mais de 5 minutos |
+
+Exemplo de substituição:
+
+```json
+{
+  "operation": "replace",
+  "source_label_id": 10,
+  "destination_label_id": 11,
+  "selection": { "mode": "selected", "ids": [101, 102] }
+}
+```
+
+Operações: `add`, `remove`, `replace`. Enviar somente o ID aplicável nas operações de adicionar/remover. Seleções: `selected` + `ids`, `search` + `q`, `label` + `label` (título), `filtered` + `payload` (contrato atual de filtros), `active` ou `all`. IDs devem ser inteiros positivos. Não enviar paginação ou ordenação como alcance.
+
+Resposta inclui `id`, `user_id`, `operation`, `selection`, `label_snapshot`, `status`, `expected_changes`, `total`, `counts`, datas, `stalled`, `error_code` e uma amostra de até 20 falhas individuais. Erros de entrada retornam 422. Autenticação/autorização preservam a resposta padrão do projeto (401); IDs ausentes na conta retornam 404.
+
+Estados: `preparing` → `ready` → `queued` → `processing` → `completed` / `completed_with_errors`. A confirmação pode retornar `expired`; perda de acesso, etiqueta renomeada/excluída ou seleção indisponível terminam em `failed` com motivo seguro.
+
+Cada job de execução processa até **500 contatos** e agenda a continuação quando necessário. A alteração e o resultado individual são gravados na mesma transação; itens concluídos não são reaplicados em entregas repetidas ou retomadas. O bloqueio da operação serializa workers duplicados. Exceções de validação individuais revertem aquele contato, registram falha e permitem continuar. Falhas de infraestrutura seguem o mecanismo de retry da fila; o botão de retomada recupera trabalhos parados sem apagar resultados.
+
+A associação do solicitante e as permissões atuais são conferidas durante cada item. As etiquetas são identificadas por ID e título revisado, bloqueadas durante a gravação; renomeação/exclusão interrompe o restante sem desfazer contatos já processados. Falhas exibidas não incluem dados sensíveis das exceções. A exclusão no catálogo também adquire o bloqueio da etiqueta antes de registrar o instante de corte da limpeza, incluindo associações que acabaram de ser confirmadas por uma manutenção concorrente.
+
+O serviço silencioso de associações é compartilhado com importações. O contrato externo legado `bulk_actions` permanece disponível e não ganha implicitamente os novos escopos; a interface de contatos usa o novo fluxo revisado.
+
+## Estrutura, migração e recuperação
+
+Comportamento em `custom/`: modelos de operação/item, política, controlador, seleção, preparação, execução, jobs, componentes e composable. Pontos upstream mínimos estão marcados `FORK:`. `label_manage` entra na lista validada das funções personalizadas, com traduções `en`/`pt_BR`.
+
+Migração aditiva `20261209160000_create_contact_label_operations`: cria duas tabelas e índices; não altera contatos, etiquetas, credenciais ou dados existentes. Itens mantêm o ID do contato após exclusão para permitir contabilização. O histórico acompanha o ciclo de vida da conta; não há limpeza automática nesta entrega.
+
+Publicação e deploy exigem autorização separada. Ao implantar futuramente, aplicar a migração antes de disponibilizar endpoints e workers novos. Para rollback, concluir/interromper operacionalmente os jobs novos antes de retornar à imagem anterior; não remover as tabelas nem restaurar backup sobre atendimentos novos. Voltar a versão da aplicação não desfaz classificações já efetuadas. Uma nova operação deve ser revisada para corrigir classificações; não existe desfazer automático.
+
+## Validação local
+
+Testes simulados cobrem API, isolamento, permissões delegadas, escopos, expiração, confirmação duplicada, perda de acesso, etiquetas renomeadas/excluídas, entrega repetida, lotes, rollback por contato, falhas parciais, preservação de conversas, concorrência PostgreSQL, silêncio dos eventos e os fluxos do diálogo. Regressões incluem importações e editores incrementais existentes.
+
+Nenhum teste requer chamadas reais a WhatsApp, Evolution Go ou produção. Resultados finais de testes/lint são registrados na entrega; não tratar código publicado como implantação automática.
+
+### Resultado da revisão de 09/12/2026
+
+- 228 exemplos RSpec aprovados, incluindo importações, etiquetas incrementais, funções personalizadas e concorrência PostgreSQL.
+- 85 testes Vitest aprovados na regressão; os 17 testes diretamente relacionados ao diálogo/seletor/composable foram repetidos após o ajuste final da expiração e passaram.
+- RuboCop em 28 arquivos Ruby e ESLint direcionado sem erros; `git diff --check` aprovado.
+- Inventário atualizado: 871 marcadores `FORK:`; alterações revisadas nos pontos de entrada, permissão, schema e componentes.
+- Migração aplicada somente no banco local descartável `chatwoot_labels_test`. Sem chamadas a APIs reais, publicação no GitHub ou acesso à produção.
+
+Avisos existentes de Rack (nome de status depreciado), Browserslist/source map de dependência e mocks Vue das importações não impediram os testes.
+
+### Revisão final adicional de 09/12/2026
+
+Foram corrigidas três condições de concorrência e recuperação:
+
+- Jobs duplicados: a gravação de uma falha confere novamente o estado sob bloqueio. Uma falha atrasada da preparação não substitui uma revisão pronta; uma falha atrasada da execução não substitui um resultado concluído por outro worker.
+- Histórico: respostas antigas são descartadas quando uma atualização mais recente já foi solicitada. O erro do histórico tem estado separado do acompanhamento da operação, não interrompe seu polling e é limpo ao atualizar o histórico novamente.
+- Seleção durante a preparação: alterações de contexto ou IDs selecionados invalidam também a requisição ainda sem resposta. A resposta obsoleta não habilita confirmação; o usuário deve revisar a seleção atual. Operações já confirmadas continuam no servidor.
+
+Validação desta revisão: 230 exemplos RSpec aprovados; 88 testes Vitest na regressão, seguidos por 13 testes direcionados após a correção adicional de seleção (incluindo uma nova regressão). ESLint, RuboCop dos arquivos Ruby alterados e `git diff --check` aprovados. Foram usados exclusivamente PostgreSQL/Redis locais descartáveis e respostas simuladas. Não houve acesso, migração ou alteração em produção, nem push ou deploy.

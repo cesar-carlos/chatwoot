@@ -19,3 +19,6 @@ class LabelPolicy < ApplicationPolicy
     @account_user.administrator?
   end
 end
+
+# FORK: explicit delegation of label catalog management.
+LabelPolicy.prepend_mod_with('LabelPolicy')

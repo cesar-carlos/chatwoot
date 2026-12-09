@@ -43,7 +43,8 @@
       "CONVERSATION_REPLY_ASSIGNED_ONLY": "Permitir responder somente se a conversa estiver atribuída ao agente",
       "CONTACT_MANAGE": "Gerenciar contatos",
       "REPORT_MANAGE": "Gerenciar relatórios",
-      "KNOWLEDGE_BASE_MANAGE": "Gerenciar base de conhecimento"
+      "KNOWLEDGE_BASE_MANAGE": "Gerenciar base de conhecimento",
+      "LABEL_MANAGE": "Gerenciar etiquetas"
     },
     "FORM": {
       "NAME": {

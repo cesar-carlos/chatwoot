@@ -56,7 +56,8 @@
       "API": {
         "SUCCESS_MESSAGE": "Label updated successfully",
         "ERROR_MESSAGE": "There was an error, please try again"
-      }
+      },
+      "SCOPE_NOTICE": "Renaming updates this label on associated contacts and conversations."
     },
     "DELETE": {
       "BUTTON_TEXT": "Delete",
@@ -66,7 +67,7 @@
       },
       "CONFIRM": {
         "TITLE": "Confirm Deletion",
-        "MESSAGE": "Are you sure to delete ",
+        "MESSAGE": "Deleting removes this label from the catalog, contacts and conversations. Delete ",
         "YES": "Yes, Delete ",
         "NO": "No, Keep "
       }
@@ -85,7 +86,7 @@
     "RETRY": "Reload labels",
     "NAME": "Label name",
     "CREATE": "Create label",
-    "PERSISTENCE": "The label is created immediately and remains available if you cancel the import.",
+    "PERSISTENCE": "The label is created immediately and remains available if you cancel.",
     "LOAD_ERROR": "Could not load labels. Try again.",
     "CREATE_ERROR": "Could not create the label. Check its name and your permissions.",
     "UNAVAILABLE": "The selected label is no longer available. Choose another label.",
@@ -109,5 +110,66 @@
       "ignored_suffix_columns": "Extra product columns ignored"
     },
     "PREVIEW_SERVER_VALIDATION": "The preview cannot safely align these rows. The server will validate the file and recover only recognized patterns during import."
+  },
+  "LABEL_MAINTENANCE": {
+    "TITLE": "Manage contact labels",
+    "HELP": "Organize contact labels without sending messages or triggering contact integrations. Removing a label here keeps it in the catalog and on conversations.",
+    "ACTION": "Operation",
+    "ACTIONS": {
+      "add": "Add label",
+      "remove": "Remove label",
+      "replace": "Replace label"
+    },
+    "SOURCE": "Label to remove",
+    "DESTINATION": "Label to add",
+    "SCOPE": "Apply to",
+    "SCOPES": {
+      "selected": "Selected contacts ({count})",
+      "current": "All results in the current view",
+      "all": "All contacts in this account’s contact list"
+    },
+    "MODES": {
+      "selected": "Manually selected contacts",
+      "all": "All contacts in the account’s contact list",
+      "active": "Contacts active at review time",
+      "search": "Search results at review time",
+      "filtered": "Filtered contacts at review time",
+      "label": "Contacts with the selected sidebar label"
+    },
+    "ALL_WARNING": "This scope includes every page of the contact list. Review the count before confirming.",
+    "REVIEW": "Review contacts",
+    "CONFIRM": "Confirm changes",
+    "CONFIRM_HELP": "Only the reviewed contacts will be processed. Changes to their labels since review may affect the final count. Reviews expire after 30 minutes.",
+    "TOTAL": "{total} contacts reviewed · {count} expected changes",
+    "RESUME": "Resume stalled processing",
+    "REFRESH": "Refresh",
+    "NEW": "New review",
+    "HISTORY": "Recent operations",
+    "CLOSE": "Close",
+    "REQUEST_ERROR": "Could not complete the request. Refresh the result or try again.",
+    "STATUS": {
+      "preparing": "Preparing review",
+      "ready": "Ready for confirmation",
+      "queued": "Waiting for processing",
+      "processing": "Processing",
+      "completed": "Completed",
+      "completed_with_errors": "Completed with errors",
+      "failed": "Stopped with an error",
+      "expired": "Review expired. Prepare a new review."
+    },
+    "COUNTS": {
+      "changed": "Changed: {count}",
+      "unchanged": "Unchanged: {count}",
+      "skipped": "Skipped: {count}",
+      "failed": "Failed: {count}",
+      "pending": "Pending: {count}"
+    },
+    "ERRORS": {
+      "access_revoked": "The requesting user no longer has access. Unprocessed contacts were not changed.",
+      "label_changed": "A label was renamed or deleted. Prepare a new review for the remaining contacts.",
+      "invalid_selection": "The contact selection is no longer available. Prepare a new review.",
+      "contact_update_failed": "Could not update contact #{id}."
+    },
+    "SEARCH_TERM": "Search: {value}"
   }
 }

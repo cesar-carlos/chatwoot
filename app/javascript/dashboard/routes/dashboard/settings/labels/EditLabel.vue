@@ -80,6 +80,10 @@ export default {
 <template>
   <div class="flex flex-col h-auto overflow-auto">
     <woot-modal-header :header-title="pageTitle" />
+    <!-- FORK: distinguish catalog renaming from contact-only maintenance. -->
+    <p class="px-6 text-sm text-n-slate-11">
+      {{ $t('LABEL_MGMT.EDIT.SCOPE_NOTICE') }}
+    </p>
     <form class="flex flex-wrap mx-0" @submit.prevent="editLabel">
       <woot-input
         v-model="title"

@@ -42,6 +42,7 @@ const props = defineProps({
 const emit = defineEmits([
   'update:sort',
   'search',
+  'manageLabels', // FORK: contact label maintenance
   'applyFilter',
   'clearFilters',
 ]);
@@ -306,6 +307,7 @@ usePageCommands(() => [
     @search="emit('search', $event)"
     @update:sort="emit('update:sort', $event)"
     @add="openCreateNewContactDialog"
+    @manage-labels="emit('manageLabels')"
     @import="openContactImportDialog"
     @export="openContactExportDialog"
     @filter="onToggleFilters"

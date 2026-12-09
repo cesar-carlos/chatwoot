@@ -7,6 +7,7 @@ export const AVAILABLE_CUSTOM_ROLE_PERMISSIONS = [
   'inbox_manage', // FORK: custom role inbox manage permission
   'conversation_reply_assigned_only', // FORK: custom role reply assigned only
   'contact_manage',
+  'label_manage', // FORK: label catalog management
   'report_manage',
   'knowledge_base_manage',
 ];

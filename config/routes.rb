@@ -342,6 +342,11 @@ Rails.application.routes.draw do
               post :call, on: :member, to: 'calls#create' if ChatwootApp.enterprise?
             end
           end
+          # FORK: reviewable contact label maintenance.
+          resources :contact_label_operations, only: [:index, :show, :create] do
+            post :confirm, on: :member
+            post :resume, on: :member
+          end
           resources :data_exports, only: [:index, :show, :create] do
             member do
               get :download

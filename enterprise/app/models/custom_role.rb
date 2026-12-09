@@ -41,6 +41,7 @@ class CustomRole < ApplicationRecord
   after_destroy_commit :invalidate_filtered_unread_count_visibility_destroy
 
   # FORK: conversation_team_unassigned_manage, inbox_view_manage, inbox_manage, conversation_reply_assigned_only
+  # FORK: label_manage delegates label catalog management.
   PERMISSIONS = %w[
     conversation_manage
     conversation_unassigned_manage
@@ -50,6 +51,7 @@ class CustomRole < ApplicationRecord
     inbox_manage
     conversation_reply_assigned_only
     contact_manage
+    label_manage
     report_manage
     knowledge_base_manage
   ].freeze

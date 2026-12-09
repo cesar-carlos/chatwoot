@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n';
 
 import BulkSelectBar from 'dashboard/components-next/captain/assistant/BulkSelectBar.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
-import BulkLabelActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkLabelActions.vue';
 import Policy from 'dashboard/components/policy.vue';
 
 const props = defineProps({
@@ -24,8 +23,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'clearSelection',
-  'assignLabels',
-  'removeLabels',
+  'manageLabels', // FORK: review and track contact label operations
   'toggleAll',
   'deleteSelected',
 ]);
@@ -69,14 +67,6 @@ const selectionModel = computed({
     emit('toggleAll', shouldSelectAll);
   },
 });
-
-const handleAssignLabels = labels => {
-  emit('assignLabels', labels);
-};
-
-const handleRemoveLabels = labels => {
-  emit('removeLabels', labels);
-};
 </script>
 
 <template>
@@ -102,18 +92,15 @@ const handleRemoveLabels = labels => {
       </template>
       <template #actions>
         <div class="flex items-center gap-2 ml-auto">
-          <BulkLabelActions
-            type="contact"
-            :is-loading="isLoading"
-            :disabled="!selectedCount"
-            @assign="handleAssignLabels"
-          />
-          <BulkLabelActions
-            type="contact"
-            action="remove"
-            :is-loading="isLoading"
-            :disabled="!selectedCount"
-            @remove="handleRemoveLabels"
+          <!-- FORK: one reviewed, tracked flow for adding/removing/replacing. -->
+          <Button
+            type="button"
+            variant="ghost"
+            color="slate"
+            icon="i-lucide-tags"
+            :label="t('LABEL_MAINTENANCE.TITLE')"
+            :disabled="isLoading"
+            @click="emit('manageLabels')"
           />
           <div class="w-px h-3 bg-n-weak rounded-lg" />
           <Policy :permissions="['administrator']">

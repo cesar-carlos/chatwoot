@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_190000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_160000) do
   # FORK: account-owned media library; retain the custom SQL below when regenerating.
   create_table "media_library_items", force: :cascade do |t|
     t.bigint "account_id", null: false
@@ -905,6 +905,34 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_190000) do
     t.index ["account_id", "domain"], name: "index_companies_on_account_and_domain", unique: true, where: "(domain IS NOT NULL)"
     t.index ["account_id"], name: "index_companies_on_account_id"
     t.index ["name", "account_id"], name: "index_companies_on_name_and_account_id"
+  end
+
+  # FORK: durable contact label maintenance review and per-contact results.
+  create_table "contact_label_operation_items", force: :cascade do |t|
+    t.bigint "contact_label_operation_id", null: false
+    t.bigint "contact_id", null: false
+    t.string "status", default: "pending", null: false
+    t.string "error_code"
+    t.index ["contact_label_operation_id", "contact_id"], name: "index_label_operation_contact", unique: true
+    t.index ["contact_label_operation_id", "status", "id"], name: "index_label_operation_pending"
+  end
+
+  create_table "contact_label_operations", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id"
+    t.string "operation", null: false
+    t.string "status", default: "preparing", null: false
+    t.jsonb "selection", default: {}, null: false
+    t.jsonb "label_snapshot", default: {}, null: false
+    t.integer "expected_changes", default: 0, null: false
+    t.datetime "expires_at"
+    t.datetime "completed_at"
+    t.string "error_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "user_id", "id"], name: "index_contact_label_operations_history"
+    t.index ["account_id"], name: "index_contact_label_operations_on_account_id"
+    t.index ["user_id"], name: "index_contact_label_operations_on_user_id"
   end
 
   create_table "contact_inboxes", force: :cascade do |t|
@@ -2147,5 +2175,9 @@ $function$
   # no candidate create_trigger statement could be found, creating an adapter-specific one
   execute("CREATE TRIGGER conversations_before_insert_row_tr BEFORE INSERT ON \"conversations\" FOR EACH ROW EXECUTE FUNCTION conversations_before_insert_row_tr()")
 
+  # FORK: cascade journals with their account/operation; preserve history when users leave.
+  add_foreign_key "contact_label_operation_items", "contact_label_operations", on_delete: :cascade
+  add_foreign_key "contact_label_operations", "accounts", on_delete: :cascade
+  add_foreign_key "contact_label_operations", "users", on_delete: :nullify
   add_foreign_key "chatgpt_connections", "account_users", on_delete: :cascade
 end

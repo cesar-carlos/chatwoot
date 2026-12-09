@@ -6,12 +6,19 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import { usePolicy } from 'dashboard/composables/usePolicy';
 
-const emit = defineEmits(['add', 'import', 'export']);
+const emit = defineEmits(['add', 'import', 'export', 'manageLabels']); // FORK: contact label maintenance
 
 const { t } = useI18n();
 const { checkPermissions } = usePolicy();
 
 const contactMenuItems = computed(() => [
+  // FORK: contact-only label maintenance, separate from catalog management.
+  {
+    label: t('LABEL_MAINTENANCE.TITLE'),
+    action: 'manageLabels',
+    value: 'manageLabels',
+    icon: 'i-lucide-tags',
+  },
   {
     label: t('CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.ADD_CONTACT'),
     action: 'add',
@@ -46,7 +53,10 @@ const contactMenuItems = computed(() => [
 const showActionsDropdown = ref(false);
 
 const handleContactAction = ({ action }) => {
-  if (action === 'add') {
+  // FORK: bubble maintenance intent to the contact list.
+  if (action === 'manageLabels') {
+    emit('manageLabels');
+  } else if (action === 'add') {
     emit('add');
   } else if (action === 'import') {
     emit('import');

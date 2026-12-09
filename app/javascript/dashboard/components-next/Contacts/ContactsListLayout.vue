@@ -29,6 +29,7 @@ const emit = defineEmits([
   'update:currentPage',
   'update:sort',
   'search',
+  'manageLabels', // FORK: contact label maintenance
   'applyFilter',
   'clearFilters',
   'loadMore',
@@ -95,6 +96,7 @@ const showPagination = computed(() => {
         :is-active-view="isActiveView"
         @update:sort="emit('update:sort', $event)"
         @search="emit('search', $event)"
+        @manage-labels="emit('manageLabels')"
         @apply-filter="emit('applyFilter', $event)"
         @clear-filters="emit('clearFilters')"
       />

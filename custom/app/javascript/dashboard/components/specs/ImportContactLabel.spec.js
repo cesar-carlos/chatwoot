@@ -3,12 +3,15 @@ import { ref } from 'vue';
 import ImportContactLabel from '../ImportContactLabel.vue';
 import LabelsAPI from 'dashboard/api/labels';
 
-const admin = ref(true);
+const permissions = ref(['administrator']);
 vi.mock('dashboard/api/labels', () => ({
   default: { get: vi.fn(), create: vi.fn() },
 }));
-vi.mock('dashboard/composables/useAdmin', () => ({
-  useAdmin: () => ({ isAdmin: admin }),
+vi.mock('dashboard/composables/usePolicy', () => ({
+  usePolicy: () => ({
+    checkPermissions: required =>
+      required.some(value => permissions.value.includes(value)),
+  }),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 const label = { id: 7, title: 'batch', color: '#123456' };
@@ -18,7 +21,7 @@ const mountPicker = () =>
   });
 describe('ImportContactLabel', () => {
   beforeEach(() => {
-    admin.value = true;
+    permissions.value = ['administrator'];
     LabelsAPI.get.mockResolvedValue({ data: { payload: [label] } });
     LabelsAPI.create.mockResolvedValue({ data: label });
   });
@@ -110,10 +113,18 @@ describe('ImportContactLabel', () => {
     expect(wrapper.emitted('busy').at(-1)).toEqual([false]);
   });
 
-  it('hides creation for non-administrators', async () => {
-    admin.value = false;
+  it('hides creation without catalog management permission', async () => {
+    permissions.value = ['agent'];
     const wrapper = mountPicker();
     await flushPromises();
+    expect(wrapper.text()).not.toContain('IMPORT_LABEL.NEW');
+  });
+  it('allows creation with explicit delegated catalog management', async () => {
+    permissions.value = ['label_manage', 'custom_role'];
+    const wrapper = mountPicker();
+    await flushPromises();
+    expect(wrapper.text()).toContain('IMPORT_LABEL.NEW');
+    await wrapper.setProps({ allowCreate: false });
     expect(wrapper.text()).not.toContain('IMPORT_LABEL.NEW');
   });
 });

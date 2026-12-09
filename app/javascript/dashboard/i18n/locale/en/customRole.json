@@ -43,7 +43,8 @@
       "CONVERSATION_REPLY_ASSIGNED_ONLY": "Allow replies only when the conversation is assigned to the agent",
       "CONTACT_MANAGE": "Manage contacts",
       "REPORT_MANAGE": "Manage reports",
-      "KNOWLEDGE_BASE_MANAGE": "Manage knowledge base"
+      "KNOWLEDGE_BASE_MANAGE": "Manage knowledge base",
+      "LABEL_MANAGE": "Manage labels"
     },
     "FORM": {
       "NAME": {
