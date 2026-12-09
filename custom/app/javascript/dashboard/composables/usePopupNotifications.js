@@ -1,4 +1,5 @@
 import { frontendURL, conversationUrl } from 'dashboard/helper/URLHelper';
+import { requestNotificationPermission } from 'customDashboard/helper/notificationPermission';
 import { waitForActiveWorker } from 'customDashboard/helper/serviceWorker';
 
 const DEFAULT_ICON = '/brand-assets/logo_thumbnail.svg';
@@ -61,14 +62,7 @@ export const isPopupNotificationEnabled = (
   );
 };
 
-export const requestPopupNotificationPermission = () => {
-  if (typeof Notification === 'undefined') {
-    return Promise.resolve('unsupported');
-  }
-  if (Notification.permission === 'granted') return Promise.resolve('granted');
-  if (Notification.permission === 'denied') return Promise.resolve('denied');
-  return Notification.requestPermission();
-};
+export const requestPopupNotificationPermission = requestNotificationPermission;
 
 export const popupMessageBody = (body, senderName) => {
   const text = body || '';

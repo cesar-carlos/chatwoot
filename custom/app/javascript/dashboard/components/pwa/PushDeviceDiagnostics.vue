@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -16,6 +16,22 @@ let revision = 0;
 const busy = computed(() => props.device.disabled.value);
 const activity = computed(() => props.device.activity.value);
 const kind = computed(() => result.value?.kind);
+// A permission decision can change while the diagnostic dialog remains open.
+watch(
+  () => props.device.status.value,
+  status => {
+    if (
+      status === 'checking' ||
+      !['denied', 'default', 'ready', 'banner'].includes(kind.value)
+    )
+      return;
+    if (kind.value === 'banner' && status === 'subscribed') return;
+    result.value = {
+      kind:
+        status === 'subscribed' ? 'ready' : props.device.reason.value || status,
+    };
+  }
+);
 const display = value => {
   if (!mounted || !value) return;
   result.value = value;
@@ -46,7 +62,8 @@ const activate = async () => {
   const value = await props.device.activate();
   if (mounted && currentRevision === revision && value)
     result.value = {
-      kind: value.status === 'subscribed' ? 'ready' : value.status,
+      kind:
+        value.status === 'subscribed' ? 'ready' : value.reason || value.status,
     };
 };
 defineExpose({ test });
@@ -97,6 +114,7 @@ onUnmounted(() => {
       </div>
       <PushPermissionHelp
         v-if="['denied', 'ready', 'banner'].includes(kind)"
+        :permission-denied="kind === 'denied'"
         :busy="busy"
         @recheck="inspect(true)"
       />

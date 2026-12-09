@@ -77,7 +77,7 @@ watch(open, value => {
         {{ t(`${prefix}PUSH_ACTIVATED_HINT`) }}
       </p>
       <PushPermissionHelp
-        v-if="showHelp && !subscribed"
+        v-if="showHelp && status === 'denied'"
         :busy="disabled"
         @recheck="refresh({ recoverPermission: true })"
       />

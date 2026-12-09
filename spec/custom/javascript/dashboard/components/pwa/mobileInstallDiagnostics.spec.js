@@ -64,6 +64,8 @@ const renderPromotion = () =>
     },
   });
 const device = () => ({
+  status: ref('subscribed'),
+  reason: ref(null),
   disabled: ref(false),
   activity: ref(null),
   test: vi.fn().mockResolvedValue({ kind: 'accepted' }),
@@ -186,7 +188,7 @@ describe('shared installation and assisted diagnostics UI', () => {
     expect(current.inspect).toHaveBeenCalledWith({ recoverPermission: false });
     expect(current.test).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
-    expect(wrapper.text()).toContain('PUSH_HELP_SYSTEM');
+    expect(wrapper.text()).toContain('PUSH_BANNER_HELP_ANDROID');
     wrapper.unmount();
   });
 
@@ -217,6 +219,45 @@ describe('shared installation and assisted diagnostics UI', () => {
     expect(current.activate).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_BANNER');
     expect(wrapper.text()).toContain('PUSH_BANNER_HELP_ANDROID');
+    wrapper.unmount();
+  });
+
+  it.each(['EDGE', 'IOS'])(
+    'only shows display guidance after confirming permission and subscription on %s',
+    async platform => {
+      api.platform.mockReturnValue(platform);
+      const current = device();
+      const wrapper = mount(PushDeviceDiagnostics, {
+        ...options,
+        props: { device: current },
+      });
+      await wrapper.vm.test();
+      await action(wrapper, 'PUSH_NOT_RECEIVED_ACTION').trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
+      expect(wrapper.text()).toContain(`PUSH_BANNER_HELP_${platform}`);
+      expect(wrapper.text()).not.toContain(`PUSH_HELP_${platform}`);
+      expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
+      expect(current.activate).not.toHaveBeenCalled();
+      wrapper.unmount();
+    }
+  );
+
+  it('updates an open denied result after returning from browser settings', async () => {
+    const current = device();
+    current.status.value = 'denied';
+    current.test.mockResolvedValue({ kind: 'denied' });
+    const wrapper = mount(PushDeviceDiagnostics, {
+      ...options,
+      props: { device: current },
+    });
+    await wrapper.vm.test();
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_DENIED');
+    current.status.value = 'subscribed';
+    await flushPromises();
+    expect(wrapper.text()).toContain('PUSH_DIAGNOSTIC_READY');
+    expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
+    expect(current.test).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
 

@@ -131,20 +131,21 @@ watch(permission, value => emit('permissionChange', value), {
       ref="helpDialog"
       width="sm"
       overflow-y-auto
-      :title="t(`${prefix}PUSH_HELP_ACTION`)"
+      :title="
+        t(
+          `${prefix}${status === 'denied' ? 'PUSH_HELP_ACTION' : 'BROWSER_PERMISSION'}`
+        )
+      "
       :show-confirm-button="false"
       :cancel-button-label="t(`${prefix}PUSH_DONE_ACTION`)"
     >
       <PushPermissionHelp
+        v-if="status === 'denied'"
         :busy="disabled"
         @recheck="refresh({ recoverPermission: true })"
       />
-      <p
-        v-if="subscribed"
-        class="mt-3 text-body-small text-n-slate-11"
-        role="status"
-      >
-        {{ t(`${prefix}PUSH_ACTIVATED_HINT`) }}
+      <p v-else class="mt-3 text-body-small text-n-slate-11" role="status">
+        {{ pushStatusMessage }}
       </p>
     </Dialog>
   </div>

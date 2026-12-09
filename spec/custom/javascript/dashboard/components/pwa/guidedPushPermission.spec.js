@@ -245,6 +245,7 @@ describe('guided notification permission UI', () => {
     await action(wrapper, 'PUSH_RECHECK_ACTION').trigger('click');
     await flushPromises();
     expect(action(wrapper, 'PUSH_TEST_ACTION')).toBeDefined();
+    expect(action(wrapper, 'PUSH_RECHECK_ACTION')).toBeUndefined();
     wrapper.unmount();
   });
 });

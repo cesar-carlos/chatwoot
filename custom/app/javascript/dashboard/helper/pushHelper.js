@@ -1,4 +1,5 @@
 import Cookies from 'js-cookie';
+import { requestNotificationPermission } from './notificationPermission';
 import {
   destroyBrowserSubscription,
   synchronizeBrowserSubscription,
@@ -326,10 +327,9 @@ export const requestAndSubscribe = () => {
   pushSession();
   const environment = getPushEnvironment();
   // Start the permission prompt during the click, not after a queued sync.
-  const permission =
-    environment.supported && environment.permission === PUSH_STATUS.DEFAULT
-      ? Notification.requestPermission()
-      : Promise.resolve(environment.permission);
+  const permission = environment.supported
+    ? requestNotificationPermission()
+    : Promise.resolve(environment.permission);
   return enqueueOperation(session =>
     requestAndSubscribeOperation(session, environment, permission)
   );

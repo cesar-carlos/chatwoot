@@ -103,6 +103,60 @@ describe('browser push resume synchronization', () => {
     });
   });
 
+  it('listens to permission changes without a focus event and detaches on stop', async () => {
+    const permission = new EventTarget();
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        permissions: {
+          value: { query: vi.fn().mockResolvedValue(permission) },
+        },
+      })
+    );
+    try {
+      startBrowserPushResumeSync();
+      await Promise.resolve();
+      getPushEnvironment.mockReturnValue({ permission: 'granted' });
+      permission.dispatchEvent(new Event('change'));
+      expect(ensurePushSubscription).toHaveBeenCalledWith({
+        recoverPermission: true,
+      });
+      await syncBrowserPush();
+      stopBrowserPushResumeSync();
+      permission.dispatchEvent(new Event('change'));
+      expect(ensurePushSubscription).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('discards an old denial when permission changes during synchronization', async () => {
+    let finish;
+    ensurePushSubscription.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    startBrowserPushResumeSync();
+    const listener = vi.fn();
+    window.addEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    try {
+      const old = syncBrowserPush();
+      getPushEnvironment.mockReturnValue({ permission: 'granted' });
+      await Promise.resolve();
+      finish({ status: 'denied', permission: 'denied' });
+      await old;
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+      expect(listener.mock.calls[0][0].detail.status).toBe('subscribed');
+      expect(ensurePushSubscription).toHaveBeenLastCalledWith({
+        recoverPermission: true,
+      });
+    } finally {
+      window.removeEventListener(BROWSER_PUSH_SYNC_EVENT, listener);
+    }
+  });
+
   it('does not automatically opt in when Pop-up permission is granted', async () => {
     getPushEnvironment.mockReturnValue({ permission: 'default' });
     startBrowserPushResumeSync();

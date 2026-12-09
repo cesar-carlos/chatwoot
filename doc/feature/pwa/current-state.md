@@ -56,7 +56,7 @@ Os maskables foram derivados dos ícones regulares: símbolo reduzido a 80% sobr
 - `chatwoot:push-invitation:v1:<user_id>` guarda só a apresentação local; não vai ao servidor, não contém credenciais e não altera o opt-out. Limpar o armazenamento pode reapresentar o convite; armazenamento indisponível suprime o convite.
 - Opt-out explícito na chave do usuário atual, ou inscrição ativa, suprimem o convite. O `false` antigo não suprime. Permissão negada mostra ajuda Chrome/Edge, Android, iOS/PWA ou genérica; o app não consegue desbloqueá-la.
 - **Recuperação única:** na PWA, com conta ativa, permissão `granted`, status `unsubscribed`, chave antiga `false`, chave nova ausente e `chatwoot:push-recovery:v1:<user_id>` ainda vazio, o mesmo diálogo mostra `PUSH_RECOVERY_DESCRIPTION` (en/pt_BR). A chave de recuperação é gravada antes de abrir. **Agora não** não muda preferências. Ativar grava a chave nova `true`. Depois que a recuperação é apresentada, o convite comum também fica suprimido para esse usuário no aparelho.
-- Foco/visibilidade e **Já liberei, verificar novamente** reavaliam a permissão. Bloqueado → concedido pode concluir a inscrição, respeitando opt-out. Permissão concedida só para Pop-up não cria inscrição Push.
+- O painel observa as mudanças de permissão quando o navegador oferece essa API. Foco, visibilidade e **Já liberei, verificar novamente** também reavaliam a permissão. Bloqueado → concedido pode concluir a inscrição, respeitando opt-out. Permissão concedida só para Pop-up não cria inscrição Push.
 
 ### Teste neste dispositivo
 
@@ -65,7 +65,7 @@ Os maskables foram derivados dos ícones regulares: símbolo reduzido a 80% sobr
 | Resultado | Comportamento |
 |---|---|
 | Aceito | Pergunta **Recebi / Não recebi / Recebi som ou aviso, mas não apareceu banner** |
-| **Não recebi** | Confere novamente os itens locais, sem reenviar; itens válidos levam a orientações de sistema/Foco, sem afirmar bloqueio detectado |
+| **Não recebi** | Confere novamente os itens locais, sem reenviar; permissão concedida e inscrição ativa levam aos ajustes de exibição do sistema. O diálogo acompanha mudanças de permissão enquanto está aberto |
 | **Som sem banner** | Revalida sem enviar; orienta categoria Android ou Banners/Foco/Resumo Agendado no iOS |
 | Permissão negada, iOS fora da PWA, opt-out, inscrição não confirmada | Não envia; abre a ajuda correspondente |
 | HTTP 401/403 · 404 · 422 · 429 · 502 · rede · timeout | Mensagens próprias (`pushDiagnostic`): sessão/autorização · reativar o dispositivo · cadastro · aguardar · provedor · conexão. Falhas de transporte não são atribuídas à permissão |

@@ -1,4 +1,5 @@
 import i18n from 'dashboard/i18n';
+import { requestNotificationPermission } from 'customDashboard/helper/notificationPermission';
 import { getWavoipDeviceStatus } from 'customDashboard/lib/wavoip/wavoipDeviceStatus';
 
 const DEFAULT_ICON = '/brand-assets/logo_thumbnail.svg';
@@ -61,13 +62,8 @@ export function notifyIncomingWavoipOffer(offer, inbox) {
   };
 }
 
-export function requestWavoipNotificationPermission() {
-  if (typeof Notification === 'undefined')
-    return Promise.resolve('unsupported');
-  if (Notification.permission === 'granted') return Promise.resolve('granted');
-  if (Notification.permission === 'denied') return Promise.resolve('denied');
-  return Notification.requestPermission();
-}
+export const requestWavoipNotificationPermission =
+  requestNotificationPermission;
 
 export function useWavoipNotifications() {
   const onOffer = (offer, inbox) => {
