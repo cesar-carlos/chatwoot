@@ -203,6 +203,14 @@ const openConversation = async (url, recipient) => {
   await clients.openWindow(url.href);
 };
 
+// Each click rechecks the live windows after the preceding focus or open settles.
+let navigation = Promise.resolve();
+const enqueueNavigation = (url, recipient) => {
+  const open = () => openConversation(url, recipient);
+  navigation = navigation.then(open, open);
+  return navigation;
+};
+
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const data = event.notification.data || {};
@@ -211,7 +219,7 @@ self.addEventListener('notificationclick', event => {
     data.account_id &&
     dashboardAccountId(url.href) !== String(data.account_id)
   ) {
-    event.waitUntil(openConversation(new URL('/app', self.location.origin)));
+    event.waitUntil(enqueueNavigation(new URL('/app', self.location.origin)));
     return;
   }
   if (event.action === 'mark_read' && realNotification(data)) {
@@ -241,7 +249,7 @@ self.addEventListener('notificationclick', event => {
     url.searchParams.set('notification_intent', nonce);
     event.waitUntil(consumed);
     event.waitUntil(
-      openConversation(url, data.user_id).catch(error => {
+      enqueueNavigation(url, data.user_id).catch(error => {
         pendingIntents.get(nonce)?.consume();
         throw error;
       })
@@ -254,7 +262,7 @@ self.addEventListener('notificationclick', event => {
   ) {
     url.searchParams.set('notification_recipient', String(data.user_id));
   }
-  event.waitUntil(openConversation(url, data.user_id));
+  event.waitUntil(enqueueNavigation(url, data.user_id));
 });
 
 self.addEventListener('message', event => {

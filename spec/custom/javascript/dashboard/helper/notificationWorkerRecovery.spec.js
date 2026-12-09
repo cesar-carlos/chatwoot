@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 
 describe('mobile push worker recovery', () => {
   let listener;
@@ -141,6 +142,71 @@ describe('mobile push worker recovery', () => {
       ]);
     }
   );
+
+  const tap = (account, conversation) => {
+    const event = {
+      notification: {
+        data: {
+          url: `/app/accounts/${account}/conversations/${conversation}`,
+          account_id: account,
+          user_id: 7,
+          notification_id: conversation,
+        },
+        close: vi.fn(),
+      },
+      waitUntil: vi.fn(),
+    };
+    click(event);
+    return Promise.all(event.waitUntil.mock.calls.map(([work]) => work));
+  };
+
+  it.each([
+    [1, 23],
+    [2, 22],
+  ])(
+    'finishes both opens in tap order when the second targets %i/%i',
+    async (account, conversation) => {
+      const opened = [];
+      let release;
+      const delay = new Promise(resolve => {
+        release = resolve;
+      });
+      const openWindow = vi.fn(async href => {
+        if (href.includes('/1/conversations/22?')) await delay;
+        opened.push(href);
+      });
+      vi.stubGlobal('clients', {
+        matchAll: vi.fn().mockResolvedValue([]),
+        openWindow,
+      });
+      const first = tap(1, 22);
+      await vi.waitFor(() => expect(openWindow).toHaveBeenCalledOnce());
+      const second = tap(account, conversation);
+      await flushPromises();
+      release();
+      await Promise.all([first, second]);
+      expect(opened).toEqual([
+        'https://chat.example.test/app/accounts/1/conversations/22?notification_recipient=7',
+        `https://chat.example.test/app/accounts/${account}/conversations/${conversation}?notification_recipient=7`,
+      ]);
+    }
+  );
+
+  it('opens the second conversation even if the first window fails to open', async () => {
+    const openWindow = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('window closed'))
+      .mockResolvedValue(null);
+    vi.stubGlobal('clients', {
+      matchAll: vi.fn().mockResolvedValue([]),
+      openWindow,
+    });
+    const first = expect(tap(1, 22)).rejects.toThrow('window closed');
+    await Promise.all([first, tap(2, 22)]);
+    expect(openWindow).toHaveBeenLastCalledWith(
+      'https://chat.example.test/app/accounts/2/conversations/22?notification_recipient=7'
+    );
+  });
 
   it('keeps the test identity on both displays without copying content into the fallback', async () => {
     const tag = 'push-test-123';

@@ -63,16 +63,26 @@ export const executeNotificationRead = async (intent, store) => {
 
 export const startNotificationActions = (router, store, t) => {
   setPopupRouteResolver(() => router.currentRoute.value);
+  const pendingReads = new Set();
+  let active = true;
+  let reads = Promise.resolve();
   const reportWindowContext = event => {
     if (event.data?.type === 'notification-window-context') {
-      event.ports[0]?.postMessage({
-        path: window.location.pathname,
-        userId: store.getters.getCurrentUser?.id,
-      });
+      // Navigating this window now could interrupt a read before it reaches the server.
+      const busy =
+        pendingReads.size ||
+        router.currentRoute.value.query.notification_intent;
+      event.ports[0]?.postMessage(
+        busy
+          ? null
+          : {
+              path: window.location.pathname,
+              userId: store.getters.getCurrentUser?.id,
+            }
+      );
     }
   };
   navigator.serviceWorker?.addEventListener('message', reportWindowContext);
-  let processing = false;
   let deliveryErrorShown = false;
   const reportDeliveryError = () => {
     if (deliveryErrorShown) return;
@@ -87,8 +97,10 @@ export const startNotificationActions = (router, store, t) => {
       store.getters.getAuthUIFlags?.isFetching,
     ],
     async ([nonce, userId, fetching]) => {
-      if (!nonce || processing || fetching) return;
-      processing = true;
+      if (!nonce || pendingReads.has(nonce) || fetching) return;
+      pendingReads.add(nonce);
+      const sameSession = () =>
+        active && store.getters.getCurrentUser?.id === userId;
       try {
         await router.replace({
           query: {
@@ -99,6 +111,7 @@ export const startNotificationActions = (router, store, t) => {
         const intent = await consumeNotificationIntent(nonce);
         // Always consume the intent, including when login is required. Never
         // persist it for automatic execution after a subsequent login.
+        if (!sameSession()) return;
         if (!userId) {
           useAlert(
             t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_LOGIN_REQUIRED')
@@ -107,16 +120,23 @@ export const startNotificationActions = (router, store, t) => {
           return;
         }
         if (!intent) throw new Error('Notification action expired');
-        await executeNotificationRead(intent, store);
+        const read = () => {
+          if (sameSession()) return executeNotificationRead(intent, store);
+          return undefined;
+        };
+        reads = reads.then(read, read);
+        await reads;
       } catch (error) {
-        useAlert(t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_READ_ERROR'));
+        if (sameSession())
+          useAlert(t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTION_READ_ERROR'));
       } finally {
-        processing = false;
+        pendingReads.delete(nonce);
       }
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   );
   return () => {
+    active = false;
     stop();
     navigator.serviceWorker?.removeEventListener(
       'message',

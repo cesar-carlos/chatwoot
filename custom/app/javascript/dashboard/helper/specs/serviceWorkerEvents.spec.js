@@ -178,6 +178,61 @@ describe('PWA service worker', () => {
     expect(clientsApi.openWindow).not.toHaveBeenCalled();
   });
 
+  it('finishes navigating the first account before focusing the already open conversation in the second', async () => {
+    const origin = workerGlobal.location.origin;
+    const focusOrder = [];
+    let finishNavigation;
+    const first = {
+      url: origin + '/app/accounts/1/dashboard',
+      navigate: vi.fn(
+        () =>
+          new Promise(resolve => {
+            finishNavigation = () => resolve(first);
+          })
+      ),
+      focus: vi.fn(async () => {
+        focusOrder.push(1);
+        return first;
+      }),
+    };
+    const second = {
+      url: origin + '/app/accounts/2/conversations/22',
+      focus: vi.fn(async () => {
+        focusOrder.push(2);
+        return second;
+      }),
+    };
+    clientsApi.matchAll.mockResolvedValue([
+      withLiveUrl(first),
+      withLiveUrl(second),
+    ]);
+    const tap = account => {
+      const event = {
+        notification: {
+          close: vi.fn(),
+          data: {
+            url: `/app/accounts/${account}/conversations/22`,
+            account_id: account,
+            user_id: 7,
+            notification_id: account + 10,
+          },
+        },
+        waitUntil: vi.fn(),
+      };
+      listeners.notificationclick(event);
+      return event.waitUntil.mock.calls[0][0];
+    };
+    const opening = tap(1);
+    await vi.waitFor(() => expect(first.navigate).toHaveBeenCalledOnce());
+    const focusing = tap(2);
+    await Promise.resolve();
+    expect(clientsApi.matchAll).toHaveBeenCalledOnce();
+    finishNavigation();
+    await Promise.all([opening, focusing]);
+    expect(focusOrder).toEqual([1, 2]);
+    expect(clientsApi.openWindow).not.toHaveBeenCalled();
+  });
+
   it('preserves the only open window when the agent switched accounts without reloading', async () => {
     const client = {
       url: 'https://chat.example.test/app/accounts/2/dashboard',

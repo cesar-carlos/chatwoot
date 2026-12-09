@@ -116,6 +116,7 @@ const conversationFromNotification = notification => {
   };
 };
 
+let popupNavigation = Promise.resolve();
 const navigateToConversation = async (accountId, conversationId) => {
   if (!accountId || !conversationId) return;
   const path = frontendURL(conversationUrl({ accountId, id: conversationId }));
@@ -357,10 +358,19 @@ export const showPopupNotification = async (payload, store) => {
       nativeNotification.close();
       try {
         window.focus();
-        await navigateToConversation(accountId, conversationId);
+      } catch {
+        // The router can still open the conversation if window focus is unavailable.
+      }
+      const open = () => navigateToConversation(accountId, conversationId);
+      const navigation = popupNavigation.then(open, open);
+      popupNavigation = navigation;
+      try {
+        await navigation;
       } catch (error) {
         // eslint-disable-next-line no-console
         console.error('Could not navigate from desktop notification');
+        // A full-page fallback would unload the newer click's pending navigation.
+        if (navigation !== popupNavigation) return;
         try {
           window.location.assign(
             frontendURL(conversationUrl({ accountId, id: conversationId }))

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 
 const routerPush = vi.fn();
 
@@ -215,6 +216,40 @@ describe('usePopupNotifications', () => {
     });
 
     window.focus = originalFocus;
+  });
+
+  it('completes rapid native popup navigations in order across accounts', async () => {
+    const flags = ['popup_assigned_conversation_new_message'];
+    const store = storeFor({ 1: flags, 2: flags });
+    vi.spyOn(window, 'focus').mockImplementation(() => {});
+    let release;
+    const delay = new Promise(resolve => {
+      release = resolve;
+    });
+    const opened = [];
+    routerPush.mockImplementation(async ({ path }) => {
+      if (path.includes('/1/')) await delay;
+      opened.push(path);
+    });
+    await showPopupNotification(messageNotification(), store);
+    await showPopupNotification(
+      messageNotification({ account_id: 2, id: 10 }),
+      store
+    );
+    const [first, second] = Notification.mock.results.map(
+      result => result.value
+    );
+    const opening = first.onclick();
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalledOnce());
+    const next = second.onclick();
+    await flushPromises();
+    release();
+    await Promise.all([opening, next]);
+    expect(opened).toEqual([
+      '/app/accounts/1/conversations/42',
+      '/app/accounts/2/conversations/42',
+    ]);
+    window.focus.mockRestore();
   });
 
   it('uses the service worker when the mobile Notification constructor is unavailable', async () => {
