@@ -1288,3 +1288,7 @@ en:
         test_email:
           queued: 'Test email on its way to %{email}. Ask the user to check their inbox and spam folder.'
           subject: 'Test email from %{brand_name} support'
+
+  # FORK: Data7 structural validation.
+  data_imports_data7:
+    invalid_format: "Data7 file does not match the required format. %{reason}"

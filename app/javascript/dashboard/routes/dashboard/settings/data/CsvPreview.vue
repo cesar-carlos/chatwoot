@@ -6,6 +6,7 @@ import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
 const props = defineProps({
   file: { type: File, required: true },
+  data7: { type: Boolean, default: false },
 });
 
 const PREVIEW_ROWS = 5;
@@ -13,6 +14,8 @@ const headers = ref([]);
 const rows = ref([]);
 const isLoading = ref(false);
 const hasError = ref(false);
+// FORK: Hide ambiguous Data7 previews until server validation.
+const needsServerValidation = ref(false);
 
 watch(
   () => props.file,
@@ -24,11 +27,13 @@ watch(
     headers.value = [];
     rows.value = [];
     hasError.value = false;
+    needsServerValidation.value = false;
     isLoading.value = true;
 
     // Decode without byte chunks to preserve UTF-8 characters at chunk boundaries.
     Papa.parse(file, {
-      delimiter: ',',
+      // FORK: Data7 delimiters are inferred; the server remains authoritative.
+      delimiter: props.data7 ? '' : ',',
       skipEmptyLines: true,
       preview: PREVIEW_ROWS + 1,
       worker: true,
@@ -37,6 +42,31 @@ watch(
 
         headers.value = data[0] || [];
         rows.value = data.slice(1, PREVIEW_ROWS + 1);
+        // FORK: Never preview ignored business columns from Data7.
+        if (props.data7) {
+          const required = ['NomeCliente', 'Celular', 'Pais', 'EMail'];
+          const positions = required.map(name =>
+            headers.value.findIndex(header => String(header).trim() === name)
+          );
+          needsServerValidation.value = rows.value.some(
+            row => row.length !== headers.value.length
+          );
+          hasError.value =
+            positions.includes(-1) ||
+            required.some(
+              name =>
+                headers.value.filter(header => String(header).trim() === name)
+                  .length > 1
+            ) ||
+            errors.length > 0;
+          headers.value = required;
+          rows.value = rows.value.map(row =>
+            positions.map(position => row[position] || '')
+          );
+
+          isLoading.value = false;
+          return;
+        }
         hasError.value =
           errors.length > 0 ||
           rows.value.some(row => row.length > headers.value.length);
@@ -69,6 +99,9 @@ watch(
     </div>
     <Banner v-else-if="hasError" color="amber">
       {{ $t('DATA_IMPORTS.CSV.PREVIEW_ERROR') }}
+    </Banner>
+    <Banner v-else-if="needsServerValidation" color="amber">
+      {{ $t('DATA7.PREVIEW_SERVER_VALIDATION') }}
     </Banner>
     <p v-else-if="!rows.length" class="text-body-main text-n-slate-11">
       {{ $t('DATA_IMPORTS.CSV.PREVIEW_EMPTY') }}

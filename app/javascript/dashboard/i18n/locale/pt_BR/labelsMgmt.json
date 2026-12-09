@@ -90,5 +90,24 @@
     "CREATE_ERROR": "Não foi possível criar a etiqueta. Verifique o nome e suas permissões.",
     "UNAVAILABLE": "A etiqueta selecionada não está mais disponível. Escolha outra.",
     "DELETED": "(excluída)"
+  },
+  "DATA7": {
+    "DEFAULT_NAME": "Importação Data7 - {date}",
+    "HELP": "Colunas obrigatórias: NomeCliente, Celular, Pais, EMail. Nome e celular são obrigatórios em cada linha. Demais colunas são ignoradas.",
+    "GROUPS": "Telefones únicos",
+    "DUPLICATES": "Repetidos agrupados",
+    "UNCHANGED": "Contatos existentes preservados",
+    "WARNINGS": {
+      "country_defaulted": "País ajustado para Brasil",
+      "email_discarded": "E-mails inválidos descartados",
+      "email_in_use": "E-mails já utilizados descartados",
+      "name_conflict": "Nomes diferentes agrupados",
+      "email_conflict": "E-mails diferentes agrupados",
+      "country_conflict": "Países diferentes agrupados",
+      "email_columns_recovered": "Colunas extras de e-mail recuperadas",
+      "email_line_break_recovered": "Quebras de linha em e-mail recuperadas",
+      "ignored_suffix_columns": "Colunas extras de produtos ignoradas"
+    },
+    "PREVIEW_SERVER_VALIDATION": "A prévia não consegue alinhar estas linhas com segurança. Durante a importação, o servidor validará o arquivo e recuperará apenas os padrões reconhecidos."
   }
 }

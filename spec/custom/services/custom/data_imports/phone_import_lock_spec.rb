@@ -9,7 +9,10 @@ RSpec.describe Custom::DataImports::PhoneImportLock do
   after { account.destroy! }
 
   def import_phone(provider, phone, data_import)
-    if provider == 'csv'
+    if provider == 'data7'
+      Custom::DataImports::Data7::ContactWriter.new(Account.find(account.id),
+                                                    { 'name' => 'Concurrent', 'phone_number' => phone, 'country' => 'BR' }).perform.first.id
+    elsif provider == 'csv'
       DataImports::Csv::ContactWriter.new(Account.find(account.id), { 'name' => 'Concurrent', 'phone_number' => phone }).perform.first.id
     else
       importer = DataImports::Importer.new(data_import: DataImport.find(data_import.id))
@@ -17,9 +20,9 @@ RSpec.describe Custom::DataImports::PhoneImportLock do
     end
   end
 
-  %w[csv intercom freshdesk].repeated_combination(2).each do |providers|
+  %w[csv data7 intercom freshdesk].repeated_combination(2).each do |providers|
     it "serializes #{providers.join(' and ')} imports of both spellings" do
-      imports = providers.map { |provider| create(:data_import, provider.to_sym, account: account) unless provider == 'csv' }
+      imports = providers.map { |provider| create(:data_import, provider.to_sym, account: account) unless %w[csv data7].include?(provider) }
       account_id = account.id
       ready = Queue.new
       start = Queue.new

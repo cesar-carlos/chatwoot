@@ -36,7 +36,7 @@ Regressão: suítes existentes de importação CSV, Intercom e Freshdesk, com se
 
 Não há migração, limpeza de cadastros ou alteração de configuração. Publicação é uma ação separada. Rollback utiliza a versão anterior da aplicação, sem restaurar o banco.
 
-A equivalência é aplicada à busca de contatos existentes; não constitui garantia de exclusão mútua entre importações independentes criando, ao mesmo tempo, as duas formas de um telefone ainda inexistente. Os índices atuais garantem unicidade do valor exato, não das variantes. Cadastros antigos duplicados exigem revisão explícita; não são consolidados automaticamente.
+A equivalência usa `PhoneImportLock` para serializar importações concorrentes das variantes brasileiras na mesma conta. Os índices continuam garantindo unicidade do valor exato; o bloqueio compartilhado protege os caminhos de importação. Cadastros antigos duplicados exigem revisão explícita e não são consolidados automaticamente.
 
 Validação local: 148 exemplos RSpec aprovados (24 novos + 124 de regressão), sem chamadas reais aos provedores. Lint Ruby, git diff --check e inventário FORK conferidos.
 
@@ -78,3 +78,7 @@ Validação inicial da etiqueta por lote: 216 exemplos RSpec e 15 testes Vitest 
 - Atribuição silenciosa e edição manual usam o mesmo bloqueio do contato. Um teste com duas conexões simultâneas verifica que nenhuma das etiquetas é perdida.
 
 Validação da revisão: regressões Rails dos três provedores e API aprovadas, incluindo concorrência com edição manual; 18 testes Vitest aprovados. Lint direcionado, git diff --check e inventário FORK conferidos. Sem chamadas reais aos provedores ou à produção.
+
+## Fonte Data7
+
+A fonte CSV especializada **Data7** reutiliza upload, execução em segundo plano, etiqueta de lote e bloqueios existentes. Suas regras específicas de campos obrigatórios, agrupamento e preenchimento sem sobrescrita estão em [Importação Data7](data7.md), incluindo a recuperação restrita das linhas desalinhadas e os resultados de duas importações locais de `D:\modelo.csv`. As regras Data7 não substituem as regras do CSV genérico descritas acima.

@@ -86,9 +86,8 @@ class DataImports::Csv::Importer
 
       begin
         DataImportItem.transaction(requires_new: true) do
-          # FORK: Apply the import label inside the same item transaction.
-          contact, outcome = DataImports::Csv::ContactWriter.new(@data_import.account, item.metadata.fetch('fields'),
-                                                                 data_import: @data_import).perform
+          # FORK: Keep format-specific writing inside the item transaction.
+          contact, outcome = write_contact(item)
           item.update!(status: :imported, chatwoot_record_type: 'Contact', chatwoot_record_id: contact.id,
                        attempt_count: item.attempt_count + 1, last_error_code: nil, last_error_message: nil,
                        metadata: item.metadata.merge('outcome' => outcome))
@@ -101,6 +100,11 @@ class DataImports::Csv::Importer
       record_progress(item)
       true
     end
+  end
+
+  # FORK: Shared transaction boundary delegates format-specific contact writing.
+  def write_contact(item)
+    DataImports::Csv::ContactWriter.new(@data_import.account, item.metadata.fetch('fields'), data_import: @data_import).perform
   end
 
   def record_progress(item)
@@ -133,3 +137,6 @@ class DataImports::Csv::Importer
       'errors' => { 'count' => failed + @data_import.import_errors.non_skip_logs.count } }
   end
 end
+
+# FORK: Extend CSV processing for the Data7 file format.
+DataImports::Csv::Importer.prepend_mod_with('DataImports::Csv::Importer')

@@ -1,4 +1,6 @@
 export const IMPORT_SOURCES = [
+  // FORK: Data7 shares the CSV transport.
+  { value: 'data7', label: 'Data7', iconClass: 'i-lucide-file-spreadsheet' },
   {
     value: 'csv',
     label: 'CSV',
@@ -27,4 +29,6 @@ const DEFAULT_IMPORT_SOURCE = {
 };
 
 export const importSourceFor = dataImport =>
-  importSourceConfigFor(dataImport?.source_provider) || DEFAULT_IMPORT_SOURCE;
+  importSourceConfigFor(
+    dataImport?.file_format === 'data7' ? 'data7' : dataImport?.source_provider
+  ) || DEFAULT_IMPORT_SOURCE;

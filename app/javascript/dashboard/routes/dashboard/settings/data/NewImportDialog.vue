@@ -33,7 +33,9 @@ const dialogRef = ref(null);
 const sourceProvider = ref(
   props.initialSource || (props.integrationEnabled ? 'intercom' : 'csv')
 );
-const isFile = computed(() => sourceProvider.value === 'csv');
+// FORK: Both file sources use the existing upload flow.
+const isData7 = computed(() => sourceProvider.value === 'data7');
+const isFile = computed(() => ['csv', 'data7'].includes(sourceProvider.value));
 const file = ref(null);
 const dropZoneRef = ref(null);
 const fileInputRef = ref(null);
@@ -44,6 +46,7 @@ const sourceConfig = computed(
 const importOpenedAt = ref(new Date());
 const defaultImportName = computed(() => {
   const date = formatDate(importOpenedAt.value);
+  if (isData7.value) return t('DATA7.DEFAULT_NAME', { date });
   if (isFile.value) return t('DATA_IMPORTS.DEFAULT_IMPORT_NAMES.CSV', { date });
   if (sourceProvider.value === 'freshdesk')
     return t('DATA_IMPORTS.DEFAULT_IMPORT_NAMES.FRESHDESK', { date });
@@ -67,7 +70,8 @@ const closeDrawer = () => emit('close');
 
 const sourceOptions = computed(() =>
   IMPORT_SOURCES.filter(
-    source => props.integrationEnabled || source.value === 'csv'
+    source =>
+      props.integrationEnabled || ['csv', 'data7'].includes(source.value)
   ).map(source => ({
     ...source,
     label: source.value === 'csv' ? t('DATA_IMPORTS.CSV.SOURCE') : source.label,
@@ -101,7 +105,9 @@ const canCreate = computed(
 );
 
 const validationPayload = () => ({
-  source_provider: sourceProvider.value,
+  // FORK: Data7 is a CSV specialization.
+  source_provider: isFile.value ? 'csv' : sourceProvider.value,
+  ...(isData7.value ? { file_format: 'data7' } : {}),
   access_token: accessToken.value.trim(),
   ...(sourceConfig.value.requiresDomain ? { domain: domain.value.trim() } : {}),
   import_types: selectedImportTypes.value,
@@ -293,7 +299,11 @@ watch(
         </legend>
         <div
           class="grid gap-2"
-          :class="sourceOptions.length > 1 ? 'grid-cols-3' : 'grid-cols-1'"
+          :class="
+            sourceOptions.length > 1
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : 'grid-cols-1'
+          "
         >
           <label
             v-for="source in sourceOptions"
@@ -363,7 +373,11 @@ watch(
             {{ $t('DATA_IMPORTS.CSV.FILE') }}
           </label>
           <a
-            href="/downloads/import-contacts-sample.csv"
+            :href="
+              isData7
+                ? '/downloads/import-data7-sample.csv'
+                : '/downloads/import-contacts-sample.csv'
+            "
             download
             class="inline-flex items-center gap-1 text-label-small text-n-blue-11 hover:underline"
           >
@@ -428,7 +442,10 @@ watch(
             }}</span>
           </label>
         </div>
-        <CsvPreview v-if="file" :file="file" />
+        <p v-if="isData7" class="text-body-main text-n-slate-11">
+          {{ $t('DATA7.HELP') }}
+        </p>
+        <CsvPreview v-if="file" :file="file" :data7="isData7" />
         <p class="text-label-small text-n-slate-11">
           {{ $t('DATA_IMPORTS.CSV.HELP') }}
         </p>

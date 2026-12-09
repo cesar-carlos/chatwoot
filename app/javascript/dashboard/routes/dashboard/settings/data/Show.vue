@@ -18,6 +18,8 @@ import { POLL_INTERVAL_MS, isActiveImport } from './importStatus';
 import SettingsLayout from '../SettingsLayout.vue';
 import ImportDetailHeader from './components/ImportDetailHeader.vue';
 import ImportSummaryTiles from './components/ImportSummaryTiles.vue';
+// FORK: Specialized file grouping diagnostics.
+import Data7Summary from 'customDashboard/components/Data7Summary.vue';
 import ImportProgress from './components/ImportProgress.vue';
 import ImportErrorsSection from './components/ImportErrorsSection.vue';
 import ImportSkipLogsSection from './components/ImportSkipLogsSection.vue';
@@ -269,6 +271,10 @@ onBeforeUnmount(() => {
           }}
         </p>
         <ImportSummaryTiles :data-import="dataImport" />
+        <Data7Summary
+          v-if="dataImport.file_format === 'data7'"
+          :data-import="dataImport"
+        />
         <div
           v-if="dataImport.source_provider === 'csv'"
           class="flex items-center gap-3 rounded-xl border border-n-weak bg-n-solid-1 px-5 py-4"

@@ -72,6 +72,39 @@ describe('NewImportDialog', () => {
     vi.clearAllMocks();
   });
 
+  it('uploads Data7 using the CSV transport and selected label', async () => {
+    const wrapper = mountDialog({
+      initialSource: 'data7',
+      integrationEnabled: false,
+    });
+    wrapper
+      .findComponent({ name: 'ImportContactLabel' })
+      .vm.$emit('update:modelValue', 7);
+    const input = wrapper.get('input[type="file"]');
+    Object.defineProperty(input.element, 'files', {
+      value: [
+        new File(
+          ['NomeCliente;Celular;Pais;EMail\nExample;66998765432;BR;'],
+          'data7.csv'
+        ),
+      ],
+    });
+    await input.trigger('change');
+    await wrapper.get('[data-test="confirm"]').trigger('click');
+    await flushPromises();
+    expect(DataImportsAPI.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source_provider: 'csv',
+        file_format: 'data7',
+        contact_label_id: 7,
+        import_types: ['contacts'],
+      }),
+      expect.any(Function)
+    );
+    expect(DataImportsAPI.validateSource).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it('includes the selected label in the submitted import', async () => {
     const wrapper = mountDialog({ initialSource: 'csv' });
     wrapper
@@ -170,7 +203,7 @@ describe('NewImportDialog', () => {
     const wrapper = mountDialog({ integrationEnabled: false });
     expect(
       wrapper.findAll('input[type="radio"]').map(option => option.element.value)
-    ).toEqual(['csv']);
+    ).toEqual(['data7', 'csv']);
   });
 });
 

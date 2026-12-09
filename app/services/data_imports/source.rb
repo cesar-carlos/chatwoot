@@ -25,6 +25,8 @@ class DataImports::Source
   end
 
   def self.validate_source(provider, params, import_types)
+    # FORK: Data7 only specializes the CSV source.
+    validate_file_format(provider, params)
     supported_types = self.import_types(provider)
     unless import_types.is_a?(Array) && import_types.any? && (import_types - supported_types).empty? && import_types.uniq == import_types
       raise ArgumentError, invalid_types_message(import_types, supported_types)
@@ -34,6 +36,15 @@ class DataImports::Source
 
     source_class(provider).credentials_validator(source_params: params, import_types: import_types).perform
   end
+
+  # FORK: Keep specialized CSV metadata out of remote source contracts.
+  def self.validate_file_format(provider, params)
+    return unless params.key?(:file_format)
+    return if provider == 'csv' && params[:file_format] == 'data7'
+
+    raise ArgumentError, 'Unsupported import file format.'
+  end
+  private_class_method :validate_file_format
 
   def self.invalid_types_message(import_types, supported_types)
     invalid_types = import_types.is_a?(Array) ? import_types - supported_types : []

@@ -24,3 +24,6 @@ class DataImports::Csv::RejectedRowsExporter
     ActiveStorage::Blob.create_and_upload!(io: file, filename: "contacts-#{@data_import.id}-rejected.csv", content_type: 'text/csv')
   end
 end
+
+# FORK: Preserve Data7 source fields in recoverable error exports.
+DataImports::Csv::RejectedRowsExporter.prepend_mod_with('DataImports::Csv::RejectedRowsExporter')

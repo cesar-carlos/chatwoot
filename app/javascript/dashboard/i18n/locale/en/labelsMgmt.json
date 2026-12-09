@@ -90,5 +90,24 @@
     "CREATE_ERROR": "Could not create the label. Check its name and your permissions.",
     "UNAVAILABLE": "The selected label is no longer available. Choose another label.",
     "DELETED": "(deleted)"
+  },
+  "DATA7": {
+    "DEFAULT_NAME": "Data7 import - {date}",
+    "HELP": "Required columns: NomeCliente, Celular, Pais, EMail. Name and phone are required for each row. Other columns are ignored.",
+    "GROUPS": "Unique phones",
+    "DUPLICATES": "Grouped duplicates",
+    "UNCHANGED": "Existing contacts preserved",
+    "WARNINGS": {
+      "country_defaulted": "Country defaulted to Brazil",
+      "email_discarded": "Invalid emails discarded",
+      "email_in_use": "Emails already in use discarded",
+      "name_conflict": "Different names grouped",
+      "email_conflict": "Different emails grouped",
+      "country_conflict": "Different countries grouped",
+      "email_columns_recovered": "Extra email columns recovered",
+      "email_line_break_recovered": "Email line breaks recovered",
+      "ignored_suffix_columns": "Extra product columns ignored"
+    },
+    "PREVIEW_SERVER_VALIDATION": "The preview cannot safely align these rows. The server will validate the file and recover only recognized patterns during import."
   }
 }

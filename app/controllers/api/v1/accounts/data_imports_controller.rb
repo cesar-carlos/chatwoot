@@ -126,7 +126,10 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
     # FORK: Reject malformed label IDs instead of silently dropping them in strong params.
     Custom::DataImports::ContactLabel.validate!(Current.account, params[:contact_label_id],
                                                 params[:import_types] || DataImports::Source.import_types(params[:source_provider]))
-    params.permit(:contact_label_id, :name, :source_provider, :access_token, :domain, :import_file, import_types: [])
+    # FORK: Do not silently drop malformed multipart format values.
+    raise ArgumentError, 'Unsupported import file format.' if params.key?(:file_format) && params[:file_format] != 'data7'
+
+    params.permit(:file_format, :contact_label_id, :name, :source_provider, :access_token, :domain, :import_file, import_types: [])
   end
 
   def creation_service

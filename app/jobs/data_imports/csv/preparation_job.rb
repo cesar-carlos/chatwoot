@@ -55,3 +55,6 @@ class DataImports::Csv::PreparationJob < DataImports::BaseJob
     end
   end
 end
+
+# FORK: Data7 adapts preparation without duplicating the CSV job lifecycle.
+DataImports::Csv::PreparationJob.prepend_mod_with('DataImports::Csv::PreparationJob')

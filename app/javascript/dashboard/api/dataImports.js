@@ -33,6 +33,8 @@ class DataImportsAPI extends ApiClient {
     form.append('import_types[]', 'contacts');
     form.append('name', payload.name);
     form.append('import_file', payload.file);
+    // FORK: Preserve the specialized CSV format.
+    if (payload.file_format) form.append('file_format', payload.file_format);
     // FORK: Preserve optional classification in multipart uploads.
     if (payload.contact_label_id)
       form.append('contact_label_id', payload.contact_label_id);

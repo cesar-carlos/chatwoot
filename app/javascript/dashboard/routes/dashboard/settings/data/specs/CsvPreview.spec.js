@@ -24,3 +24,72 @@ describe('CsvPreview', () => {
     wrapper.unmount();
   });
 });
+
+describe('Data7 preview', () => {
+  it('shows only the four mapped columns and completes loading', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: {
+        data7: true,
+        file: csv(
+          'Other;NomeCliente;Celular;Pais;EMail;\nSECRET;Example;66998765432;BR;;\n'
+        ),
+      },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() => expect(wrapper.findAll('tbody tr')).toHaveLength(1));
+    expect(wrapper.findAll('th')).toHaveLength(4);
+    expect(wrapper.text()).not.toContain('SECRET');
+    wrapper.unmount();
+  });
+
+  it('reports missing required columns', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: {
+        data7: true,
+        file: csv('NomeCliente;Celular\nExample;66998765432\n'),
+      },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('DATA_IMPORTS.CSV.PREVIEW_ERROR')
+    );
+    wrapper.unmount();
+  });
+  it('hides shifted fields and defers recovery to the server', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: {
+        data7: true,
+        file: csv(
+          'NomeCliente;Celular;EMail;Pais\nExample;66998765432;one@example.com;two@example.com;BR\n'
+        ),
+      },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('DATA7.PREVIEW_SERVER_VALIDATION')
+    );
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    await wrapper.setProps({
+      file: csv('NomeCliente;Celular;EMail;Pais\nExample;66998765432;;BR\n'),
+    });
+    await vi.waitFor(() => expect(wrapper.findAll('tbody tr')).toHaveLength(1));
+    wrapper.unmount();
+  });
+
+  it('rejects duplicate required headers in the preview', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: {
+        data7: true,
+        file: csv(
+          'NomeCliente;Celular;EMail;Pais;Pais\nExample;66998765432;;BR;US\n'
+        ),
+      },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('DATA_IMPORTS.CSV.PREVIEW_ERROR')
+    );
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    wrapper.unmount();
+  });
+});
