@@ -176,7 +176,11 @@ export const usePushDevice = () => {
       false,
       'checking'
     );
-  const test = ({ recoverPermission = false, canSend = () => true } = {}) =>
+  const test = ({
+    recoverPermission = false,
+    canSend = () => true,
+    requestId,
+  } = {}) =>
     runAction(
       async session => {
         const checked = await preflight(session, recoverPermission);
@@ -185,7 +189,10 @@ export const usePushDevice = () => {
         if (checked?.kind !== 'ready') return checked;
         if (!live() || !canSend()) return null;
         activity.value = 'testing';
-        const response = await testBrowserSubscription(checked.endpoint);
+        const response = await testBrowserSubscription(
+          checked.endpoint,
+          requestId
+        );
         if (!mounted || !isCurrentPushSession(session)) return null;
         const blocked = diagnosticBlock();
         if (blocked) return blocked;

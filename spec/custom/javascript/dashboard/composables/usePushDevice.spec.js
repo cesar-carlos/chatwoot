@@ -262,7 +262,8 @@ describe('shared Push device state', () => {
       testTag: 'push-test-123',
     });
     expect(api.test).toHaveBeenCalledWith(
-      'https://push.example.test/new-device'
+      'https://push.example.test/new-device',
+      undefined
     );
     expect(api.ensure).toHaveBeenCalledWith({ recoverPermission: false });
     wrapper.unmount();

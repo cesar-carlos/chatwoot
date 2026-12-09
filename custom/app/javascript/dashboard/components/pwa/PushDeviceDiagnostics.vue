@@ -1,9 +1,14 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useDocumentVisibility } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import {
+  forgetPendingPushTest,
+  rememberPendingPushTest,
+  restorePendingPushTest,
+} from 'customDashboard/helper/pendingPushTest';
 import PushPermissionHelp from './PushPermissionHelp.vue';
 import PwaInstallationHelp from './PwaInstallationHelp.vue';
 
@@ -16,6 +21,11 @@ const awaitingPermission = ref(false);
 const visibility = useDocumentVisibility();
 let mounted = true;
 let revision = 0;
+let pendingTest = null;
+const forget = () => {
+  forgetPendingPushTest(pendingTest?.id);
+  pendingTest = null;
+};
 const busy = computed(() => props.device.disabled.value);
 const activity = computed(() => props.device.activity.value);
 const kind = computed(() => result.value?.kind);
@@ -34,7 +44,7 @@ watch(
     }
     if (
       status === 'checking' ||
-      !['denied', 'default', 'ready', 'banner'].includes(kind.value)
+      !['denied', 'default', 'ready', 'resuming', 'banner'].includes(kind.value)
     )
       return;
     if (kind.value === 'banner' && status === 'subscribed') return;
@@ -50,6 +60,7 @@ const display = value => {
   dialog.value.open();
 };
 const close = () => {
+  forget();
   revision += 1;
   awaitingPermission.value = false;
   result.value = null;
@@ -60,9 +71,26 @@ const runTest = async recoverPermission => {
   revision += 1;
   const currentRevision = revision;
   const canSend = () => mounted && currentRevision === revision;
-  const value = await props.device.test({ recoverPermission, canSend });
-  if (canSend() && value) {
+  const validRequest = () =>
+    !pendingTest || restorePendingPushTest()?.id === pendingTest.id;
+  let value = null;
+  if (validRequest()) {
+    value = await props.device.test({
+      recoverPermission,
+      canSend: () => canSend() && validRequest(),
+      requestId: pendingTest?.id,
+    });
+  }
+  if (!canSend()) return;
+  if (!value && !validRequest()) {
+    forget();
+    display({ kind: 'expired' });
+    return;
+  }
+  if (value) {
     awaitingPermission.value = value.awaitingPermission === true;
+    if (awaitingPermission.value) pendingTest ??= rememberPendingPushTest();
+    else forget();
     display(value);
   }
 };
@@ -103,9 +131,17 @@ const activate = async () => {
         value.status === 'subscribed' ? 'ready' : value.reason || value.status,
     };
 };
+onMounted(() => {
+  pendingTest = restorePendingPushTest();
+  if (!pendingTest) return;
+  awaitingPermission.value = true;
+  const permission = props.device.permission.value;
+  display({ kind: permission === 'granted' ? 'resuming' : permission });
+});
 defineExpose({ test });
 onUnmounted(() => {
   mounted = false;
+  forget();
 });
 </script>
 
@@ -195,6 +231,7 @@ onUnmounted(() => {
             'listed_fallback',
             'not_listed',
             'display_unknown',
+            'expired',
             'invalid',
             'delivery',
             'connection',

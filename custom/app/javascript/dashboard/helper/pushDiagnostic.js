@@ -40,6 +40,7 @@ export const classifyPushDiagnosticError = error => {
     401: 'session',
     403: 'session',
     404: 'missing',
+    409: 'processing',
     422: 'invalid',
     429: 'limited',
     502: 'delivery',

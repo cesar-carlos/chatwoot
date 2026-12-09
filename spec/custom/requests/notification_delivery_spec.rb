@@ -101,6 +101,34 @@ RSpec.describe 'Notification delivery API', type: :request do
       expect(WebPush).to have_received(:payload_send).exactly(3).times
     end
 
+    it 'reserves a resumed test before delivery and replays the original response without consuming another test' do
+      subscription = create(:notification_subscription, :browser_push, user: user, identifier: endpoint, subscription_attributes: attributes)
+      request_id = SecureRandom.uuid
+      allow(WebPush).to receive(:payload_send) do
+        overlap = Custom::Notification::BrowserPushTestRequest.new(user, subscription, request_id).perform
+        expect(overlap).to eq([{ accepted: false }, :conflict])
+      end
+
+      payload = { endpoint: endpoint, request_id: request_id }
+      post '/api/v1/notification_subscriptions/test', params: payload, headers: headers, as: :json
+      expect(response).to have_http_status(:ok)
+      original = response.parsed_body
+      expect(original.fetch('test_tag')).to be_present
+      3.times do
+        post '/api/v1/notification_subscriptions/test', params: payload, headers: headers, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq(original)
+      end
+      expect(WebPush).to have_received(:payload_send).once
+      expect(Redis::Alfred.get("browser-push-test:#{user.id}").to_i).to eq(1)
+    end
+
+    it 'rejects a malformed test request ID before delivery' do
+      post '/api/v1/notification_subscriptions/test', params: { endpoint: endpoint, request_id: { invalid: true } }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(WebPush).not_to have_received(:payload_send)
+    end
+
     it 'does not test another user device' do
       create(:notification_subscription, :browser_push, identifier: endpoint)
       post '/api/v1/notification_subscriptions/test', params: { endpoint: endpoint }, headers: headers, as: :json

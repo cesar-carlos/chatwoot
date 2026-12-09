@@ -22,15 +22,16 @@ module Custom::Api::V1::NotificationSubscriptionsController
       return render json: { error: 'Invalid endpoint' }, status: :unprocessable_entity
     end
 
+    request_id = params[:request_id]
+    if params.key?(:request_id) && !(request_id.is_a?(String) && request_id.match?(/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/))
+      return render json: { error: 'Invalid test request ID' }, status: :unprocessable_entity
+    end
+
     subscription = browser_push_subscription
     return head :not_found unless subscription
-    return head :too_many_requests unless push_test_allowed?
 
-    result = Notification::PushTestService.new(user: current_user, subscription_ids: [subscription.id]).perform.first
-    return head :not_found unless result
-
-    accepted = result[:status] == :success
-    render json: result.slice(:message, :test_tag).merge(accepted: accepted), status: accepted ? :ok : :bad_gateway
+    body, status = Custom::Notification::BrowserPushTestRequest.new(current_user, subscription, request_id).perform
+    render json: body, status: status
   end
 
   def destroy
@@ -44,13 +45,6 @@ module Custom::Api::V1::NotificationSubscriptionsController
   end
 
   private
-
-  def push_test_allowed?
-    key = "browser-push-test:#{current_user.id}"
-    count = Redis::Alfred.incr(key)
-    Redis::Alfred.expire(key, 60) if count == 1
-    count <= 3
-  end
 
   def browser_push_subscription
     return if params[:endpoint].blank?

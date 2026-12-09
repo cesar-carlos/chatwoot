@@ -91,7 +91,10 @@ describe('guided notification permission UI', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     localStorage.clear();
-    api.cookie.mockReturnValue(JSON.stringify({ uid: 'agent@example.com' }));
+    sessionStorage.clear();
+    api.cookie.mockReturnValue(
+      JSON.stringify({ uid: 'agent@example.com', client: 'test-client' })
+    );
     startPushSession();
     api.environment.mockReturnValue({
       supported: true,
@@ -289,7 +292,8 @@ describe('guided notification permission UI', () => {
       await flushPromises();
       expect(api.sendTest).toHaveBeenCalledOnce();
       expect(api.sendTest).toHaveBeenCalledWith(
-        subscribed.subscription.endpoint
+        subscribed.subscription.endpoint,
+        expect.any(String)
       );
       expect(wrapper.get('dialog[open]').text()).toContain(
         'PUSH_DIAGNOSTIC_ACCEPTED'
@@ -299,6 +303,86 @@ describe('guided notification permission UI', () => {
       stopBrowserPushResumeSync();
     }
   });
+
+  it('restores a reloaded page and reuses the same request ID after a lost response', async () => {
+    let wrapper = render(PwaDeviceSettings);
+    await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const key = 'chatwoot:pending-push-test:v1';
+    const stored = sessionStorage.getItem(key);
+    const { id } = JSON.parse(stored);
+    // A document reload preserves the tab store and discards the old Vue instance.
+    wrapper.unmount();
+    sessionStorage.setItem(key, stored);
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    let finish;
+    api.sendTest.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    wrapper = render(PwaDeviceSettings);
+    await flushPromises();
+    expect(api.sendTest).toHaveBeenCalledWith(
+      subscribed.subscription.endpoint,
+      id
+    );
+    const inFlight = sessionStorage.getItem(key);
+    wrapper.unmount();
+    sessionStorage.setItem(key, inFlight);
+    wrapper = render(PwaDeviceSettings);
+    await flushPromises();
+    finish({ data: { accepted: true } });
+    await flushPromises();
+    expect(api.sendTest.mock.calls).toEqual([
+      [subscribed.subscription.endpoint, id],
+      [subscribed.subscription.endpoint, id],
+    ]);
+    expect(wrapper.get('dialog[open]').text()).toContain(
+      'PUSH_DIAGNOSTIC_ACCEPTED'
+    );
+    expect(sessionStorage.getItem(key)).toBeNull();
+    wrapper.unmount();
+    wrapper = render(PwaDeviceSettings);
+    await flushPromises();
+    expect(api.sendTest).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it.each(['expired', 'other session', 'other path'])(
+    'discards a saved test on reload (%s)',
+    async scenario => {
+      const wrapper = render(PwaDeviceSettings);
+      await action(wrapper, 'PUSH_TEST_ACTION').trigger('click');
+      await flushPromises();
+      const key = 'chatwoot:pending-push-test:v1';
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      wrapper.unmount();
+      if (scenario === 'expired') saved.expiresAt = Date.now() - 1;
+      if (scenario === 'other path') saved.path = '/another-account';
+      if (scenario === 'other session')
+        api.cookie.mockReturnValue(
+          JSON.stringify({ uid: 'agent@example.com', client: 'new-login' })
+        );
+      sessionStorage.setItem(key, JSON.stringify(saved));
+      api.environment.mockReturnValue({
+        supported: true,
+        permission: 'granted',
+        status: 'granted',
+      });
+      const reloaded = render(PwaDeviceSettings);
+      await flushPromises();
+      expect(api.sendTest).not.toHaveBeenCalled();
+      expect(reloaded.find('dialog[open]').exists()).toBe(false);
+      expect(sessionStorage.getItem(key)).toBeNull();
+      reloaded.unmount();
+    }
+  );
 
   it('forgets the pending test when the client closes the dialog before granting permission', async () => {
     const wrapper = render(PwaDeviceSettings);

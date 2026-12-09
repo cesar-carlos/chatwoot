@@ -16,7 +16,11 @@ export const synchronizeBrowserSubscription = payload =>
     axios.post(NotificationSubscriptions.url, payload, options)
   );
 
-export const testBrowserSubscription = endpoint =>
+export const testBrowserSubscription = (endpoint, requestId) =>
   pushRequest(options =>
-    axios.post(`${NotificationSubscriptions.url}/test`, { endpoint }, options)
+    axios.post(
+      `${NotificationSubscriptions.url}/test`,
+      { endpoint, request_id: requestId },
+      options
+    )
   );
