@@ -318,7 +318,7 @@ describe('guided notification permission UI', () => {
     const prefs = render(PwaDeviceSettings, { accountId: 2 });
     await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
     await flushPromises();
-    const key = 'chatwoot:pending-push-test:v1';
+    const key = 'chatwoot:pending-push-test:v1:account:2';
     const { id } = JSON.parse(localStorage.getItem(key));
     prefs.unmount();
     sessionStorage.clear();
@@ -362,6 +362,80 @@ describe('guided notification permission UI', () => {
     home = render();
     await flushPromises();
     expect(api.sendTest).toHaveBeenCalledTimes(2);
+    home.unmount();
+  });
+
+  it('keeps separate tests in two accounts and cancelling one leaves the other resumable', async () => {
+    const first = render(PwaDeviceSettings, { accountId: 2 });
+    await action(first, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const second = render(PwaDeviceSettings, { accountId: 3 });
+    await action(second, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    second.get('dialog[open]').element.close();
+    second.unmount();
+    first.unmount();
+
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    const home = render();
+    await flushPromises();
+    expect(home.get('dialog[open]').text()).toContain(
+      'PUSH_DIAGNOSTIC_ACCEPTED'
+    );
+    expect(api.sendTest).toHaveBeenCalledOnce();
+    home.unmount();
+  });
+
+  it('closes the waiting dialog when the same test is cancelled in another installed window', async () => {
+    const prefs = render(PwaDeviceSettings, { accountId: 2 });
+    await action(prefs, 'PUSH_TEST_ACTION').trigger('click');
+    await flushPromises();
+    const home = render();
+    await flushPromises();
+    expect(home.get('dialog[open]').text()).toContain(
+      'PUSH_TEST_AWAITING_PERMISSION'
+    );
+    prefs.get('dialog[open]').element.close();
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        storageArea: localStorage,
+        key: 'chatwoot:pending-push-test:v1:account:2',
+      })
+    );
+    await flushPromises();
+    expect(home.find('dialog[open]').exists()).toBe(false);
+    expect(api.sendTest).not.toHaveBeenCalled();
+    prefs.unmount();
+    home.unmount();
+  });
+
+  it('resumes a pending test saved by an older installed app with its original ID', async () => {
+    const key = 'chatwoot:pending-push-test:v1';
+    const id = crypto.randomUUID();
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        owner: JSON.stringify(['agent@example.com', 'test-client']),
+        accountId: '2',
+        id,
+        expiresAt: Date.now() + 60000,
+      })
+    );
+    api.environment.mockReturnValue({
+      supported: true,
+      permission: 'granted',
+      status: 'granted',
+    });
+    const home = render();
+    await flushPromises();
+    expect(api.sendTest.mock.calls).toEqual([
+      [subscribed.subscription.endpoint, id],
+    ]);
+    expect(localStorage.getItem(key)).toBeNull();
     home.unmount();
   });
 
@@ -436,7 +510,9 @@ describe('guided notification permission UI', () => {
     await flushPromises();
     prefs.unmount();
     beginPushLogout();
-    expect(localStorage.getItem('chatwoot:pending-push-test:v1')).toBeNull();
+    expect(
+      localStorage.getItem('chatwoot:pending-push-test:v1:account:2')
+    ).toBeNull();
     startPushSession();
     api.environment.mockReturnValue({
       supported: true,

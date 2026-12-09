@@ -8,6 +8,7 @@ import {
   forgetPendingPushTest,
   rememberPendingPushTest,
   restorePendingPushTest,
+  restoreInstalledPushTest,
 } from 'customDashboard/helper/pendingPushTest';
 import { isPwaStandalone } from 'customDashboard/helper/pushHelper';
 import PushPermissionHelp from './PushPermissionHelp.vue';
@@ -140,7 +141,17 @@ const activate = async () => {
         value.status === 'subscribed' ? 'ready' : value.reason || value.status,
     };
 };
+const handleStorageChange = event => {
+  if (
+    awaitingPermission.value &&
+    pendingTest?.accountId &&
+    event.storageArea === window.localStorage &&
+    restoreInstalledPushTest(installedAccount.value)?.id !== pendingTest.id
+  )
+    dialog.value?.close();
+};
 onMounted(() => {
+  window.addEventListener('storage', handleStorageChange);
   pendingTest = restorePendingPushTest(installedAccount.value);
   if (!pendingTest) return;
   awaitingPermission.value = true;
@@ -149,6 +160,7 @@ onMounted(() => {
 });
 defineExpose({ test });
 onUnmounted(() => {
+  window.removeEventListener('storage', handleStorageChange);
   mounted = false;
   // The installed app can lose its entire window on the way back from Settings.
   if (!pendingTest?.accountId) forget();
