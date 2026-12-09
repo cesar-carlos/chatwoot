@@ -62,6 +62,15 @@ RSpec.describe 'Notification delivery API', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
+    it 'rejects a VoIP subscription when Enterprise is disabled' do
+      allow(ChatwootApp).to receive(:enterprise?).and_return(false)
+      post '/api/v1/notification_subscriptions', params: {
+        notification_subscription: { subscription_type: 'apns_voip', subscription_attributes: { device_id: 'phone', push_token: 'token' } }
+      }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(user.notification_subscriptions).to be_empty
+    end
+
     it 'preserves FCM registration' do
       post '/api/v1/notification_subscriptions', params: {
         notification_subscription: { subscription_type: 'fcm', subscription_attributes: { device_id: 'phone', push_token: 'fcm-token' } }
@@ -76,6 +85,35 @@ RSpec.describe 'Notification delivery API', type: :request do
       allow(VapidService).to receive(:public_key).and_return('test')
       allow(WebPush).to receive(:payload_send).and_return(true)
       Redis::Alfred.delete("browser-push-test:#{user.id}")
+    end
+
+    it 'still sends the PWA test after VoIP token rotation and native logout' do
+      device_id = 'voip:phone'
+      fcm = create(:notification_subscription, :fcm, user: user, identifier: device_id,
+                                                     subscription_attributes: { device_id: device_id, push_token: 'fcm-token' })
+      other_phone = create(:notification_subscription, :fcm, user: user, identifier: 'phone')
+      register(attributes.merge(push_token: 'new-token'))
+      ids = %w[old-token new-token].map do |token|
+        post '/api/v1/notification_subscriptions', headers: headers, as: :json, params: {
+          notification_subscription: { subscription_type: 'apns_voip', subscription_attributes: { device_id: device_id, push_token: token } }
+        }
+        response.parsed_body.fetch('id')
+      end
+      expect(ids.uniq.size).to eq(1)
+
+      delete '/api/v1/notification_subscriptions', params: { push_token: 'old-token' }, headers: headers, as: :json
+      expect(NotificationSubscription.exists?(ids.first)).to be(true)
+
+      2.times do
+        delete '/api/v1/notification_subscriptions', params: { push_token: 'new-token' }, headers: headers, as: :json
+        expect(response).to have_http_status(:ok)
+      end
+      expect(NotificationSubscription.where(id: [fcm.id, ids.first])).to be_empty
+      expect(NotificationSubscription.exists?(other_phone.id)).to be(true)
+
+      post '/api/v1/notification_subscriptions/test', params: { endpoint: endpoint }, headers: headers, as: :json
+      expect(response.parsed_body).to include('accepted' => true)
+      expect(WebPush).to have_received(:payload_send).with(hash_including(endpoint: endpoint)).once
     end
 
     it 'sends only the authenticated user subscription and limits tests to three per 60 seconds' do

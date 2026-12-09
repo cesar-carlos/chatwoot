@@ -11,7 +11,8 @@ class Api::V1::NotificationSubscriptionsController < Api::BaseController
   end
 
   def destroy
-    notification_subscription = current_user.notification_subscriptions
+    # FORK: a native token must never select a browser registration.
+    notification_subscription = current_user.notification_subscriptions.fcm
                                             .where(["subscription_attributes->>'push_token' = ?", params[:push_token]]).first
     notification_subscription.destroy! if notification_subscription.present?
     head :ok

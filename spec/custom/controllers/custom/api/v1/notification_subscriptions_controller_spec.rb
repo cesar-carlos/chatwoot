@@ -50,14 +50,15 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
     expect { subscription.reload }.not_to raise_error
   end
 
-  it 'preserves FCM removal by push token' do
+  it 'removes an FCM device whose identifier starts with voip: without touching a different phone' do
+    other_phone = create(:notification_subscription, :fcm, user: agent, identifier: 'phone')
     subscription = create(
       :notification_subscription,
       :fcm,
       user: agent,
-      identifier: 'fcm-device',
+      identifier: 'voip:phone',
       subscription_attributes: {
-        device_id: 'fcm-device',
+        device_id: 'voip:phone',
         push_token: 'fcm-token'
       }
     )
@@ -69,6 +70,7 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
 
     expect(response).to have_http_status(:ok)
     expect { subscription.reload }.to raise_error(ActiveRecord::RecordNotFound)
+    expect(NotificationSubscription.exists?(other_phone.id)).to be(true)
   end
 
   it 'rejects a deletion without a supported identifier' do

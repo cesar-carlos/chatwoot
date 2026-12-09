@@ -5,7 +5,8 @@ module Custom::Api::V1::NotificationSubscriptionsController
     end
 
     input = notification_subscription_params
-    unless %w[browser_push fcm].include?(input[:subscription_type])
+    supported_types = ChatwootApp.enterprise? ? NotificationSubscription.subscription_types.keys : %w[browser_push fcm]
+    unless supported_types.include?(input[:subscription_type])
       return render json: { error: 'Invalid subscription type' }, status: :unprocessable_entity
     end
 
@@ -39,8 +40,9 @@ module Custom::Api::V1::NotificationSubscriptionsController
     valid_identifier = identifiers.count(&:present?) == 1 && identifiers.compact_blank.first.is_a?(String)
     return render json: { error: 'Provide exactly one of endpoint or push_token' }, status: :unprocessable_entity unless valid_identifier
 
-    notification_subscription = browser_push_subscription || fcm_subscription
-    notification_subscription&.destroy!
+    return super if params[:push_token].present?
+
+    browser_push_subscription&.destroy!
     head :ok
   end
 
@@ -52,13 +54,5 @@ module Custom::Api::V1::NotificationSubscriptionsController
     current_user.notification_subscriptions.browser_push.find_by(
       identifier: params[:endpoint]
     )
-  end
-
-  def fcm_subscription
-    return if params[:push_token].blank?
-
-    current_user.notification_subscriptions.fcm
-                .where(["subscription_attributes->>'push_token' = ?", params[:push_token]])
-                .first
   end
 end
