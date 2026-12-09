@@ -76,5 +76,19 @@
     "LOAD_ERROR": "Could not load labels. Please try again.",
     "SAVE_ERROR": "Could not save labels. Please try again.",
     "RETRY": "Retry loading labels"
+  },
+  "IMPORT_LABEL": {
+    "TITLE": "Label for imported contacts (optional)",
+    "HELP": "Added to created and matched contacts without removing existing labels.",
+    "CLEAR": "Clear",
+    "NEW": "New label",
+    "RETRY": "Reload labels",
+    "NAME": "Label name",
+    "CREATE": "Create label",
+    "PERSISTENCE": "The label is created immediately and remains available if you cancel the import.",
+    "LOAD_ERROR": "Could not load labels. Try again.",
+    "CREATE_ERROR": "Could not create the label. Check its name and your permissions.",
+    "UNAVAILABLE": "The selected label is no longer available. Choose another label.",
+    "DELETED": "(deleted)"
   }
 }

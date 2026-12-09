@@ -31,3 +31,6 @@ else
   json.import_errors_count data_import.import_errors.non_skip_logs.count
   json.skip_logs_count data_import.import_errors.skip_logs.count
 end
+
+# FORK: Expose classification without exposing provider metadata or credentials.
+json.contact_label Custom::DataImports::ContactLabel.describe(data_import)

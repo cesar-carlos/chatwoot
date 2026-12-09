@@ -171,7 +171,8 @@ class DataImports::Importer
     connection_failed = true
     raise
   rescue StandardError => e
-    raise if @source.client_error?(e)
+    # FORK: A deleted import label is a fatal configuration error, not a rejected contact.
+    raise if @source.client_error?(e) || e.is_a?(Custom::DataImports::ContactLabel::Unavailable)
 
     fail_item(item, e)
   ensure
@@ -252,7 +253,8 @@ class DataImports::Importer
     connection_failed = true
     raise
   rescue StandardError => e
-    raise if @source.client_error?(e)
+    # FORK: A deleted import label is a fatal configuration error, not a rejected contact.
+    raise if @source.client_error?(e) || e.is_a?(Custom::DataImports::ContactLabel::Unavailable)
 
     fail_item(item, e)
     raise if required_for_conversation

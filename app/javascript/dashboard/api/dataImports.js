@@ -33,6 +33,9 @@ class DataImportsAPI extends ApiClient {
     form.append('import_types[]', 'contacts');
     form.append('name', payload.name);
     form.append('import_file', payload.file);
+    // FORK: Preserve optional classification in multipart uploads.
+    if (payload.contact_label_id)
+      form.append('contact_label_id', payload.contact_label_id);
     return axios.post(this.url, form, { onUploadProgress });
   }
 

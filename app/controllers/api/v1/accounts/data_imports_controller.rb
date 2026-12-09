@@ -3,6 +3,8 @@ require 'csv'
 class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseController
   before_action :set_data_import, only: [:show, :start, :retry_import, :abandon, :error_logs, :skip_logs, :rejected_rows]
   before_action :check_authorization
+  # FORK: Do not enqueue an import whose classification was deleted.
+  before_action :validate_contact_label_for_resume, only: [:start, :retry_import]
 
   def index
     @data_imports = policy_scope(Current.account.data_imports).includes(:initiated_by, :failed_records_attachment, import_file_attachment: :blob)
@@ -17,6 +19,8 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
   end
 
   def validate_source
+    # FORK: Validate account-scoped contact classification before remote credentials.
+    Custom::DataImports::ContactLabel.validate!(Current.account, params[:contact_label_id], import_types)
     totals = DataImports::Source.validate_source(params[:source_provider], permitted_params.to_h.symbolize_keys, import_types)
     render json: { valid: true, totals: totals }
   rescue ArgumentError => e
@@ -119,7 +123,10 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
   def permitted_params
     raise ArgumentError, 'Import types must be an array.' if params.key?(:import_types) && !params[:import_types].is_a?(Array)
 
-    params.permit(:name, :source_provider, :access_token, :domain, :import_file, import_types: [])
+    # FORK: Reject malformed label IDs instead of silently dropping them in strong params.
+    Custom::DataImports::ContactLabel.validate!(Current.account, params[:contact_label_id],
+                                                params[:import_types] || DataImports::Source.import_types(params[:source_provider]))
+    params.permit(:contact_label_id, :name, :source_provider, :access_token, :domain, :import_file, import_types: [])
   end
 
   def creation_service
@@ -208,3 +215,6 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
     end
   end
 end
+
+# FORK: Keep resume classification validation in the Custom overlay.
+Api::V1::Accounts::DataImportsController.prepend_mod_with('Api::V1::Accounts::DataImportsController')

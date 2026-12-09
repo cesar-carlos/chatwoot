@@ -1,9 +1,21 @@
 module Custom::DataImports::Csv::ContactWriter
+  def initialize(account, fields, data_import: nil)
+    @data_import = data_import
+    super(account, fields)
+  end
+
   def perform
-    Custom::DataImports::PhoneImportLock.synchronize(@account.id, @fields['phone_number']) { super }
+    Custom::DataImports::ContactLabel.new(@data_import).with_label do |label|
+      @import_label = label
+      Custom::DataImports::PhoneImportLock.synchronize(@account.id, @fields['phone_number']) { super }
+    end
   end
 
   private
+
+  def apply_labels(contact, labels)
+    Custom::DataImports::SilentLabels.apply(contact, (labels + [@import_label&.title]).compact.uniq)
+  end
 
   def matched_contact
     contacts = %w[identifier email phone_number].flat_map do |field|

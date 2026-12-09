@@ -13,6 +13,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
 import DataImportsAPI from 'dashboard/api/dataImports';
 import CsvPreview from './CsvPreview.vue';
+// FORK: Reuse account labels to classify imported contacts.
+import ImportContactLabel from 'customDashboard/components/ImportContactLabel.vue';
 import { IMPORT_SOURCES, importSourceConfigFor } from './importSources';
 import { formatDate } from './importStatus';
 
@@ -56,6 +58,9 @@ const selectedImportTypes = ref(
 const validationState = ref('idle');
 const validationMessage = ref('');
 const isCreating = ref(false);
+// FORK: Optional contact classification is shared by all sources.
+const contactLabelId = ref(null);
+const labelBusy = ref(false);
 let validationRequestId = 0;
 
 const closeDrawer = () => emit('close');
@@ -91,7 +96,8 @@ const canCreate = computed(
     (isFile.value ? Boolean(file.value) : validationState.value === 'valid') &&
     selectedImportTypes.value.length > 0 &&
     !props.hasActiveImport &&
-    !isCreating.value
+    !isCreating.value &&
+    !labelBusy.value
 );
 
 const validationPayload = () => ({
@@ -99,6 +105,10 @@ const validationPayload = () => ({
   access_token: accessToken.value.trim(),
   ...(sourceConfig.value.requiresDomain ? { domain: domain.value.trim() } : {}),
   import_types: selectedImportTypes.value,
+  // FORK: Omit classification when no contact import was selected.
+  ...(selectedImportTypes.value.includes('contacts') && contactLabelId.value
+    ? { contact_label_id: contactLabelId.value }
+    : {}),
 });
 
 const hasRequiredCredentials = () =>
@@ -199,6 +209,16 @@ const removeFile = () => {
   fileInputRef.value.value = '';
 };
 
+// FORK: Changing classification also invalidates an in-flight source validation.
+watch(contactLabelId, () => {
+  invalidateValidation();
+  if (
+    !isFile.value &&
+    hasRequiredCredentials() &&
+    selectedImportTypes.value.length
+  )
+    validateSource();
+});
 watch(accessToken, invalidateValidation);
 watch(domain, invalidateValidation);
 
@@ -215,6 +235,11 @@ watch(sourceProvider, () => {
 });
 
 watch(selectedImportTypes, () => {
+  // FORK: Do not retain a hidden classification or loading gate.
+  if (!selectedImportTypes.value.includes('contacts')) {
+    contactLabelId.value = null;
+    labelBusy.value = false;
+  }
   invalidateValidation();
   if (hasRequiredCredentials() && selectedImportTypes.value.length) {
     validateSource();
@@ -224,6 +249,9 @@ watch(selectedImportTypes, () => {
 watch(
   () => props.show,
   show => {
+    // FORK: A new dialog must not inherit a previous import classification.
+    contactLabelId.value = null;
+    labelBusy.value = false;
     if (show) {
       sourceProvider.value =
         props.initialSource || (props.integrationEnabled ? 'intercom' : 'csv');
@@ -301,6 +329,13 @@ watch(
         :placeholder="$t('DATA_IMPORTS.DRAWER.NAME_PLACEHOLDER')"
       />
 
+      <!-- FORK: Classification uses the existing label catalogue and creation API. -->
+      <ImportContactLabel
+        v-if="show && selectedImportTypes.includes('contacts')"
+        v-model="contactLabelId"
+        :inert="isCreating"
+        @busy="labelBusy = $event"
+      />
       <Input
         v-if="sourceConfig.requiresDomain"
         v-model="domain"

@@ -76,5 +76,19 @@
     "LOAD_ERROR": "Não foi possível carregar as etiquetas. Tente novamente.",
     "SAVE_ERROR": "Não foi possível salvar as etiquetas. Tente novamente.",
     "RETRY": "Tentar carregar as etiquetas novamente"
+  },
+  "IMPORT_LABEL": {
+    "TITLE": "Etiqueta dos contatos importados (opcional)",
+    "HELP": "Adicionada aos contatos criados e encontrados, sem remover etiquetas existentes.",
+    "CLEAR": "Limpar",
+    "NEW": "Nova etiqueta",
+    "RETRY": "Recarregar etiquetas",
+    "NAME": "Nome da etiqueta",
+    "CREATE": "Criar etiqueta",
+    "PERSISTENCE": "A etiqueta é criada imediatamente e permanece disponível se você cancelar a importação.",
+    "LOAD_ERROR": "Não foi possível carregar as etiquetas. Tente novamente.",
+    "CREATE_ERROR": "Não foi possível criar a etiqueta. Verifique o nome e suas permissões.",
+    "UNAVAILABLE": "A etiqueta selecionada não está mais disponível. Escolha outra.",
+    "DELETED": "(excluída)"
   }
 }

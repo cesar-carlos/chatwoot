@@ -254,6 +254,20 @@ onBeforeUnmount(() => {
 
     <template #body>
       <div v-if="dataImport" class="flex flex-col gap-4">
+        <!-- FORK: Show the import classification even after its catalogue entry is deleted. -->
+        <p
+          v-if="dataImport.contact_label"
+          class="text-body-main text-n-slate-11"
+        >
+          {{ $t('IMPORT_LABEL.TITLE') }}:
+          {{
+            dataImport.contact_label.title ||
+            dataImport.contact_label.original_title
+          }}
+          {{
+            dataImport.contact_label.deleted ? $t('IMPORT_LABEL.DELETED') : ''
+          }}
+        </p>
         <ImportSummaryTiles :data-import="dataImport" />
         <div
           v-if="dataImport.source_provider === 'csv'"

@@ -2,7 +2,19 @@ module Custom::DataImports::Importer
   private
 
   def import_contact_item(item, contact_payload, source_id, already_handled)
-    Custom::DataImports::PhoneImportLock.synchronize(@account.id, normalized_phone(contact_payload)) { super }
+    Custom::DataImports::ContactLabel.new(@data_import).with_label do |label|
+      @import_label = label
+      Custom::DataImports::PhoneImportLock.synchronize(@account.id, normalized_phone(contact_payload)) { super }
+    end
+  end
+
+  def update_existing_contact(contact, contact_payload)
+    super.tap { Custom::DataImports::SilentLabels.apply(contact, [@import_label.title]) if @import_label }
+  end
+
+  def reuse_mapped_contact(item, mapping, mapped_contact, already_handled:)
+    Custom::DataImports::SilentLabels.apply(mapped_contact, [@import_label.title]) if @import_label
+    super
   end
 
   def find_existing_contact(contact_payload)

@@ -1,3 +1,6 @@
+vi.mock('customDashboard/components/ImportContactLabel.vue', () => ({
+  default: { name: 'ImportContactLabel', template: '<div />' },
+}));
 import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
@@ -49,6 +52,7 @@ const mountDialog = (props = {}) =>
       stubs: {
         Dialog: DialogStub,
         Checkbox: true,
+        ImportContactLabel: true,
       },
       mocks: {
         $t: key => key,
@@ -66,6 +70,25 @@ describe('NewImportDialog', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('includes the selected label in the submitted import', async () => {
+    const wrapper = mountDialog({ initialSource: 'csv' });
+    wrapper
+      .findComponent({ name: 'ImportContactLabel' })
+      .vm.$emit('update:modelValue', 7);
+    const input = wrapper.get('input[type="file"]');
+    Object.defineProperty(input.element, 'files', {
+      value: [new File(['name\nJane'], 'contacts.csv')],
+    });
+    await input.trigger('change');
+    DataImportsAPI.createFile.mockResolvedValue({ data: { id: 44 } });
+    await wrapper.get('[data-test="confirm"]').trigger('click');
+    await flushPromises();
+    expect(DataImportsAPI.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ contact_label_id: 7 }),
+      expect.any(Function)
+    );
   });
 
   it('validates and creates a Freshdesk import with its domain', async () => {
@@ -102,6 +125,22 @@ describe('NewImportDialog', () => {
       name: 'DATA_IMPORTS.DEFAULT_IMPORT_NAMES.FRESHDESK',
     });
     expect(wrapper.emitted('created')).toEqual([[42]]);
+  });
+
+  it('revalidates credentials after changing the selected label', async () => {
+    const wrapper = mountDialog({ initialSource: 'intercom' });
+    const input = wrapper.get('input[type="password"]');
+    await input.setValue('fake-token');
+    await input.trigger('blur');
+    await flushPromises();
+    DataImportsAPI.validateSource.mockClear();
+    wrapper
+      .findComponent({ name: 'ImportContactLabel' })
+      .vm.$emit('update:modelValue', 7);
+    await flushPromises();
+    expect(DataImportsAPI.validateSource).toHaveBeenCalledWith(
+      expect.objectContaining({ contact_label_id: 7 })
+    );
   });
 
   it('uploads only contacts with file progress and no integration credentials', async () => {
@@ -162,6 +201,7 @@ describe('import submission dismissal', () => {
         stubs: {
           TeleportWithDirection: { template: '<div><slot /></div>' },
           CsvPreview: true,
+          ImportContactLabel: true,
         },
         mocks: { $t: key => key },
       },

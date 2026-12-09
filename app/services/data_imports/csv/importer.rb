@@ -86,12 +86,16 @@ class DataImports::Csv::Importer
 
       begin
         DataImportItem.transaction(requires_new: true) do
-          contact, outcome = DataImports::Csv::ContactWriter.new(@data_import.account, item.metadata.fetch('fields')).perform
+          # FORK: Apply the import label inside the same item transaction.
+          contact, outcome = DataImports::Csv::ContactWriter.new(@data_import.account, item.metadata.fetch('fields'),
+                                                                 data_import: @data_import).perform
           item.update!(status: :imported, chatwoot_record_type: 'Contact', chatwoot_record_id: contact.id,
                        attempt_count: item.attempt_count + 1, last_error_code: nil, last_error_message: nil,
                        metadata: item.metadata.merge('outcome' => outcome))
         end
       rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, CustomExceptions::DataImport::InvalidCsvError => e
+        raise if e.is_a?(Custom::DataImports::ContactLabel::Unavailable) # FORK: Stop when import configuration is deleted.
+
         reject_item(item.reload, e)
       end
       record_progress(item)

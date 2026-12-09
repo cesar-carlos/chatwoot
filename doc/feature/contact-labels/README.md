@@ -46,3 +46,7 @@ Validação local: **117 exemplos RSpec** e **48 testes Vitest** aprovados, alé
 Testes simulados locais cobrem instâncias desatualizadas, adição/remoção, contrato incremental e legado, validação, autenticação/isolamento, falhas de interface, repetição e fila de edições. PostgreSQL/Redis usados são exclusivos de teste; nenhuma chamada a WhatsApp ou produção é necessária.
 
 Não requer migração, alteração de configuração nem novo serviço. Publicação depende de autorização separada; rollback é restaurar a versão anterior da aplicação, sem restauração do banco.
+
+## Etiquetas de importação
+
+A tela Dados permite selecionar ou criar uma etiqueta para o lote de contatos dos três provedores. A associação preserva etiquetas existentes e não emite callbacks de contatos. Consulte [importação de contatos](../data-imports/README.md#etiqueta-opcional-do-lote) para regras, permissões, retomadas e falhas.

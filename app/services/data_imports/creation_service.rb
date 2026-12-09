@@ -80,3 +80,6 @@ class DataImports::CreationService
     @account.data_imports.active_imports.exists?
   end
 end
+
+# FORK: Preserve the selected contact classification for all import sources.
+DataImports::CreationService.prepend_mod_with('DataImports::CreationService')
