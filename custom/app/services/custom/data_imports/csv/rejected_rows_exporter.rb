@@ -5,13 +5,19 @@ module Custom::DataImports::Csv::RejectedRowsExporter
 
     headers = Custom::DataImports::Data7::Reader::HEADERS
     Tempfile.create(['data7-rejected', '.csv']) do |file|
-      file.write(DataImports::Csv::RejectedRowsFormat.generate_headers(headers + %w[row_number errors]))
+      file.write(DataImports::Csv::RejectedRowsFormat.generate_headers(headers + %w[row_number line_start line_end errors]))
       @data_import.items.failed.find_each do |item|
-        fields = item.metadata.fetch('original_fields')
-        values = headers.map { |header| fields[header] } + [item.metadata['row_number'].to_s, item.last_error_message]
-        file.write(DataImports::Csv::RejectedRowsFormat.generate_line(values))
+        file.write(DataImports::Csv::RejectedRowsFormat.generate_line(rejected_values(item, headers)))
       end
       upload_file(file)
     end
+  end
+
+  private
+
+  def rejected_values(item, headers)
+    fields = item.metadata.fetch('original_fields')
+    headers.map { |header| fields[header] } +
+      %w[row_number line_start line_end].map { |key| item.metadata[key].to_s } + [item.last_error_message]
   end
 end

@@ -63,3 +63,6 @@ class Internal::ExpireDataOperationFilesJob < ApplicationJob
     end
   end
 end
+
+# FORK: Scrub Data7 source fields together with the shared import retention policy.
+Internal::ExpireDataOperationFilesJob.prepend_mod_with('Internal::ExpireDataOperationFilesJob')

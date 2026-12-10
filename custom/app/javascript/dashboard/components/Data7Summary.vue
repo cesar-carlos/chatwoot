@@ -4,6 +4,7 @@ const props = defineProps({ dataImport: { type: Object, required: true } });
 const counters = computed(() => ({
   'DATA7.GROUPS': props.dataImport.stats?.data7?.groups || 0,
   'DATA7.DUPLICATES': props.dataImport.stats?.contacts?.skipped || 0,
+  'DATA7.UNPROCESSED': props.dataImport.stats?.data7_unprocessed || 0,
   'DATA7.UNCHANGED': props.dataImport.stats?.contacts?.unchanged || 0,
   ...Object.fromEntries(
     Object.entries(props.dataImport.stats?.data7?.warnings || {}).map(

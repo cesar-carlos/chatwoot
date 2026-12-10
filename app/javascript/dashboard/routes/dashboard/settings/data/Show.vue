@@ -20,6 +20,7 @@ import ImportDetailHeader from './components/ImportDetailHeader.vue';
 import ImportSummaryTiles from './components/ImportSummaryTiles.vue';
 // FORK: Specialized file grouping diagnostics.
 import Data7Summary from 'customDashboard/components/Data7Summary.vue';
+import Data7Results from 'customDashboard/components/Data7Results.vue';
 import ImportProgress from './components/ImportProgress.vue';
 import ImportErrorsSection from './components/ImportErrorsSection.vue';
 import ImportSkipLogsSection from './components/ImportSkipLogsSection.vue';
@@ -327,6 +328,15 @@ onBeforeUnmount(() => {
             @click="downloadRejectedRows"
           />
         </div>
+
+        <!-- FORK: Account-scoped row outcomes, reasons and correction report. -->
+        <Data7Results
+          v-if="
+            dataImport.file_format === 'data7' &&
+            !dataImport.artifacts_expired_at
+          "
+          :data-import="dataImport"
+        />
 
         <ImportErrorsSection
           v-if="

@@ -363,6 +363,7 @@ Rails.application.routes.draw do
               post :abandon
               get :error_logs
               get :skip_logs
+              get :row_results # FORK: Paginated Data7 row outcomes and safe CSV export.
               get :rejected_rows
             end
           end

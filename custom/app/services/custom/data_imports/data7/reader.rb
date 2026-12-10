@@ -25,29 +25,44 @@ class Custom::DataImports::Data7::Reader
   private
 
   def read_file(file)
-    content = file.read.force_encoding(Encoding::UTF_8)
-    fail_format('Invalid UTF-8 encoding.') unless content.valid_encoding?
-    csv = parser(content.delete_prefix("\uFEFF").gsub("\r\n", "\n"))
-    @headers = Array(csv.shift).map { |header| self.class.normalize_header(header) }
-    first = csv.shift
-    validate_headers(first)
-    csv = Custom::DataImports::Data7::BufferedRows.new(csv)
-    @recovery = Custom::DataImports::Data7::RowRecovery.new(@headers)
+    csv = prepare_file(file)
     number = 0
-    row = first
-    while row
+    while (result = read_record(csv, number + 1))
       number += 1
       fail_format('The file exceeds the row limit.') if number > DataImports::Csv::UploadValidator::MAX_ROWS
-      begin
-        row, warnings = recover_row(row, csv, number)
-      rescue CustomExceptions::DataImport::InvalidCsvError => e
-        yield({}, number, [], e.message)
-        row = csv.shift
-        next
-      end
-      yield fields(row, number), number, warnings
-      row = csv.shift
+      yield(*result)
+      break if result.last['unprocessed']
     end
+    fail_format('The file must contain at least one record.') if number.zero?
+  end
+
+  def prepare_file(file)
+    content = file.read.force_encoding(Encoding::UTF_8)
+    fail_format('Invalid UTF-8 encoding.') unless content.valid_encoding?
+    content = content.delete_prefix("\uFEFF").gsub("\r\n", "\n")
+    @total_lines = content.lines.count
+    csv = Custom::DataImports::Data7::BufferedRows.new(parser(content), @total_lines)
+    @headers = Array(csv.shift).map { |header| self.class.normalize_header(header) }
+    validate_headers
+    @recovery = Custom::DataImports::Data7::RowRecovery.new(@headers)
+    csv
+  end
+
+  def read_record(csv, number)
+    row = csv.shift
+    return unless row
+
+    location = csv.location.dup
+    row, warnings = recover_row(row, csv, number)
+    location['line_end'] = csv.location['line_end'] if warnings.include?('email_line_break_recovered')
+    [fields(row, number), number, warnings, nil, location]
+  rescue CustomExceptions::DataImport::InvalidCsvError => e
+    [{}, number, [], e.message, location]
+  rescue CSV::MalformedCSVError
+    location ||= csv.location.dup
+    location['line_end'] = @total_lines
+    location['unprocessed'] = true
+    [{}, number, [], 'CSV boundaries are ambiguous. Correct this source range and reimport it.', location]
   end
 
   def recover_row(row, csv, number)
@@ -62,15 +77,13 @@ class Custom::DataImports::Data7::Reader
     columns = Array(CSV.parse_line(content.lines.first.to_s, col_sep: delimiter)).map { |header| self.class.normalize_header(header) }
     return Custom::DataImports::Data7::SalesRows.new(content, delimiter) if columns == Custom::DataImports::Data7::RowRecovery::EXPORT_HEADERS
 
-    CSV.new(content, headers: false, col_sep: delimiter, skip_blanks: true,
-                     max_field_size: DataImports::Csv::UploadValidator::MAX_FIELD_SIZE)
+    CSV.new(content, headers: false, col_sep: delimiter, skip_blanks: false)
   end
 
-  def validate_headers(first)
+  def validate_headers
     missing = HEADERS - @headers
     fail_format("Missing required columns: #{missing.join(', ')}.") if missing.any?
     fail_format('Repeated required columns.') if HEADERS.any? { |header| @headers.count(header) > 1 }
-    fail_format('The file must contain at least one record.') unless first
   end
 
   def validate_row(row, number)

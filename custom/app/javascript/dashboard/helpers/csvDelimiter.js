@@ -1,6 +1,11 @@
 import Papa from 'papaparse';
 
 const SEPARATORS = [',', ';', '\t', '|'];
+export function data7Header(value) {
+  const header = String(value).trim();
+  return header === 'Email' ? 'EMail' : header;
+}
+
 export function csvDelimiter(content, data7 = false) {
   const known = data7
     ? ['NomeCliente', 'Celular', 'Pais', 'EMail']
@@ -12,7 +17,7 @@ export function csvDelimiter(content, data7 = false) {
       skipEmptyLines: true,
     });
     const headers = (data[0] || []).map(value =>
-      data7 ? String(value).trim() : value
+      data7 ? data7Header(value) : value
     );
     const score = errors.length
       ? 0

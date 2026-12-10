@@ -95,7 +95,7 @@
   },
   "DATA7": {
     "DEFAULT_NAME": "Importação Data7 - {date}",
-    "HELP": "Colunas obrigatórias: NomeCliente, Celular, Pais, EMail. Nome e celular são obrigatórios em cada linha. Demais colunas são ignoradas.",
+    "HELP": "Colunas obrigatórias: NomeCliente, Celular, Pais, EMail (Email). Nome e celular são obrigatórios em cada linha. Demais colunas são ignoradas.",
     "GROUPS": "Telefones únicos",
     "DUPLICATES": "Repetidos agrupados",
     "UNCHANGED": "Contatos existentes preservados",
@@ -110,7 +110,39 @@
       "email_line_break_recovered": "Quebras de linha em e-mail recuperadas",
       "ignored_suffix_columns": "Colunas extras de produtos ignoradas"
     },
-    "PREVIEW_SERVER_VALIDATION": "A prévia não consegue alinhar estas linhas com segurança. Durante a importação, o servidor validará o arquivo e recuperará apenas os padrões reconhecidos."
+    "PREVIEW_SERVER_VALIDATION": "Algumas linhas precisam de validação no servidor. As linhas válidas serão importadas; linhas rejeitadas e trechos ambíguos aparecerão no relatório.",
+    "RESULTS": {
+      "TITLE": "Resultados por linha de origem",
+      "HELP": "As linhas válidas são importadas individualmente. Trechos ambíguos não são processados. Corrija as linhas rejeitadas usando o arquivo original e importe novamente. Um trecho pode conter uma quantidade desconhecida de registros.",
+      "FILTER": "Exibir",
+      "REFRESH": "Atualizar",
+      "DOWNLOAD": "Baixar resultados",
+      "ERROR": "Não foi possível carregar os resultados. Tente novamente.",
+      "LOADING": "Carregando resultados…",
+      "LINE": "Linha(s) de origem",
+      "CONTACT": "Contato",
+      "RESULT": "Resultado",
+      "REASON": "Motivo / avisos",
+      "GROUP": "Agrupado com o registro {row}",
+      "EMPTY": "Nenhum resultado para este filtro.",
+      "PREVIOUS": "Anterior",
+      "NEXT": "Próxima",
+      "PAGE": "Página {page} · {total} resultados",
+      "STATUS": {
+        "all": "Todos",
+        "imported": "Importados",
+        "failed": "Rejeitados",
+        "skipped": "Agrupados",
+        "pending": "Pendentes",
+        "processing": "Processando",
+        "warnings": "Com avisos",
+        "unprocessed": "Trecho não processado",
+        "created": "Criado",
+        "updated": "Atualizado",
+        "unchanged": "Cadastro existente preservado"
+      }
+    },
+    "UNPROCESSED": "Trechos não processados"
   },
   "LABEL_MAINTENANCE": {
     "TITLE": "Gerenciar etiquetas dos contatos",

@@ -1,5 +1,26 @@
 module Custom::DataImports::Csv::Importer
+  def finish!
+    return super unless @data_import.source_metadata['file_format'] == 'data7'
+
+    @run_state.with_lock do
+      next if @data_import.items.pending.exists?
+
+      Custom::DataImports::Data7::GroupResults.new(@data_import).perform
+    end
+    super
+  end
+
   private
+
+  def process_item(item)
+    return super unless @data_import.source_metadata['file_format'] == 'data7' && item.metadata['duplicate_of']
+
+    @run_state.with_lock do
+      item.reload
+      item.update!(status: :skipped, last_error_code: nil, last_error_message: nil) if item.pending?
+      true
+    end
+  end
 
   def write_contact(item)
     return super unless @data_import.source_metadata['file_format'] == 'data7'
@@ -15,11 +36,16 @@ module Custom::DataImports::Csv::Importer
     result = super
     return result unless @data_import.source_metadata['file_format'] == 'data7'
 
-    outcomes = @data_import.items.imported.where("metadata ->> 'outcome' = ?", 'unchanged').count
+    result['contacts']['unchanged'] = @data_import.items.imported.where("metadata ->> 'outcome' = ?", 'unchanged').count
+    result['errors']['count'] = result.dig('contacts', 'failed') + @data_import.import_errors.non_skip_logs.where(data_import_item_id: nil).count
+    result['data7_unprocessed'] = @data_import.items.where("metadata ->> 'unprocessed' = 'true'").count
+    result['data7'] = { 'groups' => @data_import.source_metadata['data7_groups'], 'warnings' => warning_counts }
+    result
+  end
+
+  def warning_counts
     warnings = Hash.new(0)
     @data_import.items.find_each { |item| Array(item.metadata['warnings']).each { |warning| warnings[warning] += 1 } }
-    result['contacts']['unchanged'] = outcomes
-    result['data7'] = { 'groups' => @data_import.source_metadata['data7_groups'], 'warnings' => warnings }
-    result
+    warnings
   end
 end

@@ -123,3 +123,8 @@ As melhorias de interface, múltiplas etiquetas, detecção dos quatro separador
 A versão integrada foi validada com **427 exemplos RSpec** (397 de provedores, classificações, Data7, separadores e manutenção; 30 do contrato legado da API de importação) e **100 testes Vitest em 16 arquivos**, todos aprovados. RuboCop nos 14 arquivos Ruby alterados, ESLint direcionado e `git diff --check` sem erros. Inventário revisado: **901 marcadores FORK**. Avisos existentes de depreciação do Rack, Browserslist, mocks Vue e source map de dependência não impediram os testes.
 
 Testes executados somente em WSL, com PostgreSQL/Redis locais descartáveis e APIs externas simuladas. Nenhum arquivo real de clientes, credencial ou backup foi incluído nos commits. A publicação não executa deploy, migrações, reinícios ou envio de campanhas em produção. Esta consolidação não adiciona migrações.
+
+
+### Data7: aceite por linha e relatório de resultados
+
+Data7 importa linhas válidas mesmo quando outras apresentam conteúdo ou largura inválidos. Cabeçalhos/codificação/limites globais ainda bloqueiam o arquivo. Trechos com fronteiras ambíguas ficam não processados, sem associar dados por suposição. A tela de detalhes oferece resultados paginados, filtros e CSV; rejeitados continuam disponíveis no formato de correção/reimportação. Veja [regras, totais, API e retenção Data7](data7.md). CSV genérico, Intercom e Freshdesk mantêm suas regras anteriores.

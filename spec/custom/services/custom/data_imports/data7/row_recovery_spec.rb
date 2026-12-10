@@ -22,7 +22,7 @@ RSpec.describe Custom::DataImports::Data7::RowRecovery do
       broken = values.dup.insert(20, Array.new(extra, 'next@example.com'))
       row = read_rows([broken]).first
       expect(row.first).to eq('NomeCliente' => 'Example', 'Celular' => '66998765432', 'Pais' => 'BR', 'EMail' => 'first@example.com')
-      expect(row.last).to eq(['email_columns_recovered'])
+      expect(row[2]).to eq(['email_columns_recovered'])
     end
   end
 
@@ -31,32 +31,35 @@ RSpec.describe Custom::DataImports::Data7::RowRecovery do
     next_contact[13] = 'Next'
     rows = read_rows([values.first(20) + [''], ['next@example.com'] + values.drop(20), next_contact])
     expect(rows.map { |row| row.first['NomeCliente'] }).to eq(%w[Example Next])
-    expect(rows.map(&:last)).to eq([['email_line_break_recovered'], []])
+    expect(rows.map { |row| row[2] }).to eq([['email_line_break_recovered'], []])
   end
 
   it 'ignores extra suffix fields without importing them' do
     row = read_rows([values.dup.insert(28, 'Ignored product')]).first
     expect(row.first.keys).to eq(%w[NomeCliente Celular Pais EMail])
     expect(row.first['Pais']).to eq('BR')
-    expect(row.last).to eq(['ignored_suffix_columns'])
+    expect(row[2]).to eq(['ignored_suffix_columns'])
   end
 
   it 'rejects an extra column before the name instead of shifting identity' do
-    expect { read_rows([values.dup.insert(13, 'Wrong person')]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([values.dup.insert(13, 'Wrong person')]).first[3]).to be_present
   end
 
   it 'rejects a following contact instead of treating it as continuation' do
-    expect { read_rows([values.first(20) + [''], values]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    rows = read_rows([values.first(20) + [''], values])
+    expect(rows.first[3]).to be_present
+    expect(rows.last.first['NomeCliente']).to eq('Example')
+    expect(rows.last[4]).to include('line_start' => 3, 'line_end' => 3)
   end
 
   it 'does not enable recovery for an unrecognized or reordered layout' do
     changed = headers.dup
     changed[0] = 'UnknownColumn'
-    expect { read_rows([values.dup.insert(20, 'next@example.com')], changed) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([values.dup.insert(20, 'next@example.com')], changed).first[3]).to be_present
   end
 
   it 'rejects a non-email inserted into the email region' do
-    expect { read_rows([values.dup.insert(20, 'not an email')]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([values.dup.insert(20, 'not an email')]).first[3]).to be_present
   end
 
   it 'ignores literal quotes in product descriptions, but rejects them in contact fields' do
@@ -65,11 +68,11 @@ RSpec.describe Custom::DataImports::Data7::RowRecovery do
     expect(read_rows([quoted_product]).first.first['NomeCliente']).to eq('Example')
     quoted_name = values.dup
     quoted_name[13] = 'Name"ambiguous'
-    expect { read_rows([quoted_name]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([quoted_name]).first[3]).to be_present
   end
 
   it 'rejects a short ordinary row instead of silently padding missing columns' do
-    expect { read_rows([values.first(19)]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([values.first(19)]).first[3]).to be_present
   end
 
   it 'preserves correctly escaped quotes in contact names' do
@@ -81,6 +84,6 @@ RSpec.describe Custom::DataImports::Data7::RowRecovery do
   it 'rejects a quoted product spanning another complete contact record before staging' do
     swallowed = values.dup
     swallowed[27] = "\"Product\n#{values.join(';')}\nEnd\""
-    expect { read_rows([swallowed]) }.to raise_error(CustomExceptions::DataImport::InvalidCsvError)
+    expect(read_rows([swallowed]).first[3]).to be_present
   end
 end

@@ -95,7 +95,7 @@
   },
   "DATA7": {
     "DEFAULT_NAME": "Data7 import - {date}",
-    "HELP": "Required columns: NomeCliente, Celular, Pais, EMail. Name and phone are required for each row. Other columns are ignored.",
+    "HELP": "Required columns: NomeCliente, Celular, Pais, EMail (Email). Name and phone are required for each row. Other columns are ignored.",
     "GROUPS": "Unique phones",
     "DUPLICATES": "Grouped duplicates",
     "UNCHANGED": "Existing contacts preserved",
@@ -110,7 +110,39 @@
       "email_line_break_recovered": "Email line breaks recovered",
       "ignored_suffix_columns": "Extra product columns ignored"
     },
-    "PREVIEW_SERVER_VALIDATION": "The preview cannot safely align these rows. The server will validate the file and recover only recognized patterns during import."
+    "PREVIEW_SERVER_VALIDATION": "Some rows need server validation. Valid rows will be imported; rejected rows and ambiguous ranges will appear in the report.",
+    "RESULTS": {
+      "TITLE": "Results by source row",
+      "HELP": "Valid rows are imported independently. Ambiguous ranges are not processed. Correct rejected rows using the source file and reimport them. Ranges may contain an unknown number of records.",
+      "FILTER": "Show",
+      "REFRESH": "Refresh",
+      "DOWNLOAD": "Download results",
+      "ERROR": "Could not load results. Try again.",
+      "LOADING": "Loading results…",
+      "LINE": "Source line(s)",
+      "CONTACT": "Contact",
+      "RESULT": "Result",
+      "REASON": "Reason / warnings",
+      "GROUP": "Grouped with record {row}",
+      "EMPTY": "No results for this filter.",
+      "PREVIOUS": "Previous",
+      "NEXT": "Next",
+      "PAGE": "Page {page} · {total} results",
+      "STATUS": {
+        "all": "All",
+        "imported": "Imported",
+        "failed": "Rejected",
+        "skipped": "Grouped",
+        "pending": "Pending",
+        "processing": "Processing",
+        "warnings": "With warnings",
+        "unprocessed": "Unprocessed range",
+        "created": "Created",
+        "updated": "Updated",
+        "unchanged": "Existing contact preserved"
+      }
+    },
+    "UNPROCESSED": "Unprocessed ranges"
   },
   "LABEL_MAINTENANCE": {
     "TITLE": "Manage contact labels",

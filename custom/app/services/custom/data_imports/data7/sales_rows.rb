@@ -1,10 +1,12 @@
 require 'csv'
 
 class Custom::DataImports::Data7::SalesRows
+  attr_reader :line_number, :line_start
+
   def initialize(content, delimiter)
     @lines = content.each_line
     @line_number = 0
-    @options = { col_sep: delimiter, max_field_size: DataImports::Csv::UploadValidator::MAX_FIELD_SIZE }
+    @options = { col_sep: delimiter }
   end
 
   def shift
@@ -13,6 +15,7 @@ class Custom::DataImports::Data7::SalesRows
       @line_number += 1
       next if line.blank?
 
+      @line_start = @line_number
       return parse(line)
     end
     nil

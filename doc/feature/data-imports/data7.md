@@ -2,84 +2,138 @@
 
 ## Uso
 
-Em **Configurações → Dados → Nova importação**, selecione **Data7**, envie o CSV e, opcionalmente, selecione ou crie uma ou mais etiquetas pelo seletor existente. A criação de etiqueta é imediata; cancelar o formulário não a exclui. Baixe o modelo sintético pelo formulário ou em `public/downloads/import-data7-sample.csv`.
+Em **Configurações → Dados → Nova importação**, selecione **Data7**, envie o CSV e selecione ou crie as etiquetas desejadas. O modelo sintético está no formulário e em `public/downloads/import-data7-sample.csv`.
 
-A importação acontece em segundo plano. Consulte os detalhes para acompanhar linhas processadas, contatos criados/atualizados, grupos únicos, repetições, contatos sem alteração cadastral, avisos e erros. Nenhuma campanha, automação de contatos ou webhook de contato é acionado.
+A importação é executada em segundo plano. As linhas válidas são aceitas individualmente; as inválidas ficam no relatório para correção. Etiquetas são acrescentadas aos contatos criados e aos existentes encontrados, preservando as anteriores. Criar uma etiqueta é imediato; cancelar a importação não a exclui. Nenhuma campanha, automação de contatos ou webhook de contato é disparado.
 
-## Formato e validação
+## Formato e validação por registro
 
-- UTF-8, com ou sem BOM; separador vírgula, ponto e vírgula, tabulação ou linha vertical (`|`), detectado automaticamente pelo cabeçalho.
-- Colunas obrigatórias: **NomeCliente**, **Celular**, **Pais**, **EMail**, em qualquer ordem. Os nomes diferenciam maiúsculas/minúsculas; espaços externos são removidos. Cabeçalhos obrigatórios repetidos são inválidos.
-- Todas as outras colunas são ignoradas, inclusive uma coluna vazia final. A prévia mostra somente os quatro campos utilizados.
-- **NomeCliente e Celular precisam estar preenchidos em cada linha.** A validação ocorre antes do agrupamento: outra linha com o mesmo telefone não recupera uma linha sem nome ou celular.
-- `Pais` vazio ou desconhecido usa BR com aviso. Use códigos de país reconhecidos pelo Phonelib; siglas de estados não devem ser usadas como país. `MT`, por exemplo, representa Malta.
-- `EMail` pode estar vazio. E-mail inválido é descartado com aviso; os demais campos válidos continuam sendo importados.
-- Limites existentes: 50 MiB por arquivo, 250.000 registros e 1 MiB por campo.
-- O CSV genérico mantém validação estrita de aspas e quantidade de campos. O layout de vendas conhecido do modelo Data7 permite somente as recuperações verificadas descritas abaixo. Fora desses padrões, todas as linhas devem ter a mesma quantidade de campos do cabeçalho, inclusive as colunas ignoradas. Delimitadores e quebras de linha dentro de um valor precisam estar entre aspas; aspas internas devem ser duplicadas.
+- UTF-8, com ou sem BOM. Vírgula, ponto e vírgula, tabulação e linha vertical (`|`) são detectados pelo cabeçalho.
+- Cabeçalhos obrigatórios: **NomeCliente**, **Celular**, **Pais**, **EMail**. **Email** é um alias de EMail. Espaços externos são removidos; as outras grafias continuam exatas. A ordem é livre. Cabeçalhos obrigatórios repetidos, inclusive Email e EMail juntos, são recusados.
+- Somente esses quatro campos cadastram dados. Outras colunas são ignoradas, mas sua estrutura deve permitir localizar os campos com segurança. Não são importados vendas, produtos, conversas ou atributos extras.
+- **NomeCliente e Celular são obrigatórios em cada registro**. Uma repetição válida não recupera uma linha sem nome ou telefone.
+- Pais vazio/desconhecido usa BR com aviso. Use códigos de país; MT representa Malta, não Mato Grosso.
+- E-mail vazio é aceito. E-mail inválido ou múltiplo na mesma célula é descartado com aviso, sem rejeitar o contato. E-mail ocupado por outro telefone também é descartado. Nenhum contato é unido por e-mail.
+- Limites: 50 MiB por arquivo, 250.000 entradas identificáveis e 1 MiB por campo. Campo excedente rejeita a linha quando seus limites são conhecidos.
+- Valores com delimitador ou quebra de linha devem estar entre aspas; aspas internas devem ser duplicadas. Nomes corretamente escapados e campos multilinha válidos são preservados fora do layout de vendas restrito.
 
-A estrutura completa é validada antes de preparar itens ou escrever contatos. Ausência de coluna, codificação inválida, largura inconsistente ou CSV malformado sem recuperação comprovada interrompe o arquivo com mensagem de arquivo fora do padrão. Conteúdo inválido de uma linha gera rejeição individual e permite concluir as demais.
+### Falhas de arquivo, de linha e de trecho
+
+| Caso | Resultado |
+|---|---|
+| Cabeçalho ausente, repetido ou inválido; separador indetectável; codificação inválida; limite de arquivo/registros excedido | Arquivo recusado antes de preparar itens ou gravar contatos |
+| Nome ausente, telefone inválido, largura incompatível, campo excedente ou marcador de reimportação inválido | Linha rejeitada; linhas seguintes com fronteiras seguras continuam |
+| E-mail inválido, país padrão ou valores conflitantes em duplicados | Aviso; contato ainda pode ser importado |
+| Aspas/sintaxe que tornam as fronteiras ambíguas | Preserva registros válidos anteriores; registra o intervalo físico até o fim como **trecho não processado**, sem adivinhar contatos |
+
+A preparação primeiro valida os requisitos globais e armazena resultados por registro. Só depois começa a escrita transacional dos contatos. Erros de linha não derrubam o lote. Não se procura uma linha aparentemente válida dentro de um trecho ambíguo, pois ela pode pertencer a um campo multilinha.
+
+`row_number` identifica a entrada lógica; `line_start` e `line_end` incluem a linha do cabeçalho na contagem física. Um trecho não processado é **uma entrada de diagnóstico**, não um contato nem uma contagem estimada de registros. Arquivos antigos podem não ter localização física; a UI usa o número lógico como alternativa.
 
 ## Telefones, identidade e agrupamento
 
-O Data7 remove pontuação usual, exige DDD para números brasileiros e normaliza para E.164. Sem DDI, usa o país informado (BR como padrão); o prefixo internacional explícito `+` tem precedência. Não inventa DDD nem concatena múltiplos números de uma célula.
+O Data7 remove pontuação usual, exige DDD para telefones brasileiros e normaliza para E.164. O país informado orienta números sem DDI; BR é o padrão. Prefixo explícito `+` tem precedência. Não inventa DDD nem concatena múltiplos números.
 
-Reutiliza `Whatsapp::PhoneNormalizers::BrazilPhoneNormalizer`: acrescenta o nono dígito somente nas faixas móveis antigas suportadas. Telefones fixos permanecem intactos. Linhas válidas com o mesmo telefone normalizado formam um grupo, inclusive quando estão em lotes distintos de preparação.
+Reutiliza `Whatsapp::PhoneNormalizers::BrazilPhoneNormalizer`, acrescentando o nono dígito somente nas faixas móveis antigas suportadas. Fixos permanecem intactos. Linhas válidas com o mesmo telefone normalizado são agrupadas, inclusive entre lotes de preparação.
 
-O grupo conserva o primeiro nome e o primeiro e-mail válido pela ordem do arquivo. Valores posteriores conflitantes são ignorados com aviso. Linhas repetidas são contabilizadas como ignoradas; não criam contatos adicionais.
+O grupo conserva os primeiros valores válidos; completa campos vazios e registra conflitos posteriores como avisos. Cada repetição aponta para `duplicate_of`, o registro principal. Repetições só são consideradas agrupadas com sucesso quando o principal foi importado. Se ele falhar, também recebem rejeição com referência ao principal e aparecem na exportação de erros. Retomadas mantêm esse agrupamento, sem escrever duplicados como contatos independentes.
 
-A busca de contatos ocorre **somente pelo telefone e suas variantes, na mesma conta**. Nome e e-mail não são chaves de união Data7. Caso as variantes correspondam a contatos existentes diferentes, o grupo é rejeitado, sem mesclagem automática.
+A busca usa **telefone e variantes na mesma conta**. Nome e e-mail não são chaves de união. Se as variantes correspondem a contatos existentes diferentes, o grupo é rejeitado sem mesclagem automática.
 
-Em contatos encontrados, preenche apenas campos vazios e preserva nome, telefone, e-mail, país e localização existentes. E-mail já utilizado por outro contato da conta é descartado com aviso. Etiquetas existentes são preservadas e a etiqueta do lote é acrescentada silenciosamente. “Sem alteração” descreve os campos cadastrais, mesmo quando a etiqueta do lote foi acrescentada.
+Em contatos encontrados, apenas campos vazios são preenchidos. Nome, telefone, e-mail, país e localização existentes são preservados. “Cadastro existente preservado” descreve os campos cadastrais, mesmo quando uma etiqueta foi acrescentada.
 
-Reutiliza `PhoneImportLock` e a transação do escritor CSV para serializar variantes brasileiras concorrentes, inclusive entre Data7 e CSV/Intercom/Freshdesk. Não limpa duplicados antigos nem modifica o comportamento de correspondência dos outros provedores.
+`PhoneImportLock` e a transação existente serializam variantes brasileiras concorrentes, inclusive entre Data7 e outros importadores. Não há limpeza de duplicados antigos nem alteração das regras do CSV genérico, Intercom ou Freshdesk.
 
-## Contratos e organização
+## Relatório e correção pelo usuário
 
-- Transporte multipart existente: `source_provider=csv`, `file_format=data7`, `import_types[]=contacts`, `import_file`, nome opcional e `contact_label_id` opcional.
-- `file_format` só aceita `data7` junto da fonte CSV. Formatos desconhecidos ou valores de tipo inválido retornam erro; fonte remota não aceita esse formato.
-- `source_metadata.file_format` preserva a especialização em retomadas. A resposta JSON expõe `file_format`, sem criar um novo provider remoto ou enum.
-- Preparação, normalização, leitura e escritor especializado: `custom/app/services/custom/data_imports/data7/`.
-- Overlays Custom em preparação CSV, importador e exportador de rejeições; pontos de extensão upstream pequenos e marcados `FORK:`.
-- UI reutiliza formulário, upload, prévia, API e seletor de etiquetas. `Data7Summary.vue` exibe os diagnósticos específicos. Traduções en/pt_BR.
-- `stats.contacts`: total de linhas, imported, created, updated, unchanged, failed, skipped e processed. `stats.data7`: groups e warnings por motivo. O resultado final reconcilia `total = imported + failed + skipped`.
-- CSV de erros conserva os quatro campos originais, número do registro e erro. Reutiliza a proteção de fórmulas da exportação existente e pode ser corrigido/reimportado selecionando Data7. A etiqueta deve ser selecionada novamente.
-- Não importa atributos personalizados, valores de vendas/produtos, conversas ou dados das colunas extras.
+Nos detalhes da importação, **Resultados por linha de origem** oferece:
+
+- Paginação de 50 entradas, filtros Todos, Importados, Rejeitados, Agrupados, Pendentes, Com avisos e Trechos não processados.
+- Intervalo físico, nome/telefone mapeados com segurança, resultado, referência ao principal, motivo e avisos.
+- Atualização manual e atualização pelo progresso existente; respostas antigas são ignoradas e requisições canceladas ao sair.
+- **Baixar resultados**: CSV do filtro atual, com todas as páginas, para auditoria. Não é o arquivo recomendado para reimportar.
+- **Baixar rejeitados**: formato existente de reimportação Data7, acrescido de registro/linhas/motivo. Corrija os dados, selecione Data7 e as etiquetas novamente.
+
+Quando a estrutura é ambígua, os quatro campos ficam vazios na exportação de rejeitados. Consulte o intervalo no arquivo original para reconstruir os registros; o sistema não associa valores por suposição. Relatórios CSV preservam a proteção contra fórmulas de planilhas.
+
+Linhas inválidas e trechos não processados levam a `completed_with_errors`. Avisos isolados permitem `completed`. Falhas operacionais de execução permanecem `failed`, com retomada pelo mecanismo existente. Retomar não corrige o conteúdo de um arquivo imutável: para corrigir dados, envie uma nova importação.
+
+### Totais
+
+- `stats.contacts`: total, imported, created, updated, unchanged, failed, skipped e processed.
+- Ao concluir: `total = imported + failed + skipped`; created/updated/unchanged detalham imported.
+- Uma entrada de trecho não processado participa de total/failed/processed uma única vez. **Não representa a quantidade desconhecida de contatos daquele trecho**.
+- `stats.data7_unprocessed`: quantidade de intervalos não processados.
+- `stats.data7.groups`: telefones únicos válidos na preparação, inclusive grupos posteriormente rejeitados por conflitos no banco.
+- `stats.data7.warnings`: contagens por motivo. Um registro pode ter mais de um aviso.
+- Erros por item são contados uma vez, mesmo que exista um log associado. Falhas globais sem item são contabilizadas separadamente.
+
+## Recuperação restrita do layout de vendas
+
+`RowRecovery` reconhece a sequência completa dos 41 cabeçalhos do modelo, incluindo a coluna vazia final. Email é normalizado para EMail antes desse reconhecimento. Outros layouts não recebem reparação por posições presumidas.
+
+- Um ou dois e-mails extras são consolidados somente se todos forem completos e os campos de controle confirmarem o alinhamento; conserva o primeiro.
+- Uma quebra após e-mail só é reunida quando há os fragmentos esperados de 21 e 22 campos e os controles confirmam a associação. Se a seguinte não é uma continuação comprovada, ela volta à leitura; não é descartada nem usada para completar outro contato.
+- Um campo excedente no sufixo de produtos pode ser ignorado quando o prefixo até Pais está validado, sem deslocar nome/celular/e-mail.
+- Colunas numéricas de controle, marcadores S/F/C, município, UF e Pais=BR verificam alinhamento; não são importadas nem usadas como identidade. CodCliente não é chave de vínculo.
+- Nesse layout, a leitura é física. Aspas literais podem ser toleradas somente no sufixo ignorado. Multilinha ambíguo ou aspas no prefixo produzem trecho não processado; não podem absorver outro cliente.
+
+Avisos de recuperação: `email_columns_recovered`, `email_line_break_recovered`, `ignored_suffix_columns`. A prévia nunca expõe colunas extras ou valores posicionais de linhas desalinhadas. Cabeçalhos errados têm aviso de formato; linhas suspeitas têm aviso de validação no servidor.
+
+## API, organização e permissões
+
+Criação multipart existente: `source_provider=csv`, `file_format=data7`, `import_types[]=contacts`, `import_file`, nome opcional e `contact_label_ids[]`. O campo singular `contact_label_id` continua compatível; não envie ambos. O formato é preservado em `source_metadata` e retomadas. Data7 não cria provider ou enum novo.
+
+Novo endpoint: `GET /api/v1/accounts/:account_id/data_imports/:id/row_results`.
+
+- JSON: `rows`, `total`, `page`, `per_page=50`. `page` inteiro positivo em string; `result` aceita somente os filtros documentados acima (`all`, `imported`, `failed`, `skipped`, `pending`, `warnings`, `unprocessed`). Parâmetros inválidos retornam 422.
+- `.csv` exporta o filtro inteiro. Colunas: row_number, line_start, line_end, status, outcome, contact_id, duplicate_of, name, phone, email, warnings, error.
+- Mesma autorização `DataImportPolicy#show?`, associação de conta e permissões de importação existentes, incluindo papel personalizado `contact_manage`. IDs externos à conta não são encontrados; outros formatos retornam 404.
+- Após expiração dos artefatos, retorna 410 e a interface não oferece o relatório. A limpeza existente de 30 dias também remove `original_fields` e `row_error` Data7, além de fields e mensagens. Mantém contagens, localização e resultado sem os dados de origem.
+
+Backend em `custom/app/services/custom/data_imports/data7/`; overlays Custom de importador, exportador, controlador e limpeza. Frontend em `custom/app/javascript/dashboard/{api,composables,components}`. Pontos upstream mínimos marcados FORK. Reutiliza tabelas, jobs, bloqueios, políticas e componentes existentes; não adiciona migração ou dependência.
 
 ## Verificação local
 
-Testes em `spec/custom/services/custom/data_imports/data7/`, `spec/custom/requests/api/v1/accounts/data7_imports_spec.rb` e suíte compartilhada `phone_import_lock_spec.rb`. A regressão inclui os importadores existentes, API e contratos Enterprise. Testes Vue cobrem a seleção Data7, envio com etiqueta, prévia de quatro colunas e erros de cabeçalho.
-
-Cobertura: campos obrigatórios, estruturas inválidas sem escrita parcial, agrupamento através de lotes, equivalência do nono dígito, fixos, número internacional, avisos, conflitos de identidade, preservação cadastral, reimportação, etiqueta, recuperação de erros e concorrência entre provedores. Todos os serviços externos são simulados; somente PostgreSQL e Redis locais descartáveis são usados.
-
-Validação da recuperação concluída: **348 exemplos RSpec de regressão aprovados**, mais **1 teste local do arquivo real**, executando duas importações completas. Interface: **49 testes Vitest aprovados**. Os oito arquivos Ruby da recuperação passaram no RuboCop; `git diff --check` sem falhas. Na revisão final, o inventário foi regenerado com 849 marcadores `FORK:`, incluindo o estado de validação da prévia Data7. As advertências existentes de sourcemap de dependência e depreciação de Rack não impediram os testes.
-
-Comandos de regressão, em ambiente de teste isolado:
+Testes sintéticos cobrem cabeçalhos/alias/quatro separadores, conteúdo inválido, largura divergente, aspas ambíguas, multiline válido, limites, lookahead, nono dígito, agrupamento, principal rejeitado, retomada, etiquetas, exportação segura, paginação, isolamento, permissões, expiração e falhas de UI. O CSV genérico mantém sua regressão e contrato anterior.
 
 ```bash
 eval "$(rbenv init -)"
-bundle exec rspec spec/custom/services/custom/data_imports \
+bundle exec rspec spec/custom/services/custom/data_imports/data7 \
   spec/custom/requests/api/v1/accounts/data7_imports_spec.rb \
-  spec/services/data_imports spec/requests/api/v1/accounts/data_imports_spec.rb \
-  spec/enterprise/services/data_imports/importer_spec.rb
-pnpm exec vitest run app/javascript/dashboard/routes/dashboard/settings/data/specs
+  spec/custom/requests/api/v1/accounts/data7_results_spec.rb \
+  spec/custom/jobs/internal/expire_data_operation_files_job_spec.rb \
+  spec/services/data_imports/csv spec/custom/services/custom/data_imports/csv
+pnpm exec vitest run custom/app/javascript/dashboard/components/specs/Data7Results.spec.js \
+  app/javascript/dashboard/routes/dashboard/settings/data/specs/CsvPreview.spec.js
 ```
 
-Os dois containers locais descartáveis de PostgreSQL/Redis e o armazenamento/logs de teste foram removidos após a validação. Nenhum serviço de produção foi acessado.
+O arquivo real é usado apenas em teste local isolado. Dados de clientes não entram nos fixtures, commits ou documentação. Os resultados da validação completa estão abaixo.
 
-### Recuperação segura do layout de vendas Data7
+### Validação por linha em 10/12/2026 — cliente teste.csv
 
-`RowRecovery` reconhece a sequência completa dos 41 cabeçalhos do modelo, incluindo a coluna vazia final. Outros layouts continuam aceitando os quatro cabeçalhos em qualquer ordem quando o CSV é válido, mas não recebem reparação por posições presumidas.
+Execução local completa, com PostgreSQL/Redis descartáveis e serviços externos simulados. O teste usa transações por contato, como o importador, e dois bancos separados para a suíte sintética e o arquivo real.
 
-- Um ou dois e-mails extras separados por `;` são consolidados somente se todos os fragmentos forem e-mails completos e os campos de controle confirmarem o alinhamento. Conserva o primeiro e-mail.
-- Uma linha quebrada após e-mail só é reunida com a seguinte quando existem exatamente os fragmentos de 21 e 22 campos esperados, ambos com e-mail completo, e a composição passa pelas mesmas verificações. A linha seguinte que inicia outro contato não é consumida como contato recuperado; a estrutura ambígua aborta a preparação.
-- Um campo excedente no sufixo de produtos é ignorado somente quando o prefixo até `Pais` continua validado, sem mover posições de nome, celular ou e-mail.
-- O perfil recuperável valida colunas numéricas de controle, marcadores `S/F/C`, município, UF brasileira e `Pais=BR`. Essas colunas são usadas apenas para verificar alinhamento; não são cadastradas nem usadas como identidade. Nenhum vínculo é feito por `CodCliente`.
-- Terminações CRLF/LF são normalizadas. O layout conhecido é lido por linha física. Aspas CSV corretamente escapadas são preservadas, inclusive nos nomes. Se a leitura estrita da linha falhar, a tolerância às aspas literais só é permitida nas colunas ignoradas de produtos; aspas ambíguas no prefixo do contato são rejeitadas. Campos entre aspas atravessando linhas físicas são rejeitados nesse layout, impedindo que uma descrição absorva registros de outros clientes. A única reunião de linhas permitida é a continuação de e-mail explicitamente validada. Fora desse layout, o parser permanece estrito.
-- O leitor conserva a largura real de cada registro, sem preencher silenciosamente campos ausentes. Nenhum contato é gravado antes da validação completa do arquivo.
+- **404 exemplos RSpec** de regressão aprovados: importadores compartilhados, Data7, nono dígito/concorrência, etiquetas, API, políticas Enterprise, retomada e retenção.
+- **70 testes Vitest** aprovados: formulário, prévia, navegação, detalhes, ciclo KeepAlive, filtros, paginação, exportação e falhas simuladas.
+- **1 teste adicional do arquivo real**, com duas importações completas, aprovado. O hash do arquivo foi comparado antes/depois; nenhuma alteração foi feita no original.
+- RuboCop: 18 arquivos Ruby sem infrações; ESLint direcionado e `git diff --check` aprovados. Inventário: 904 marcadores FORK, três pontos novos, nenhum removido.
+- Advertências existentes de sourcemap de dependência, Browserslist e depreciação Rack não impediram os testes.
 
-Os avisos `email_columns_recovered`, `email_line_break_recovered` e `ignored_suffix_columns` ficam nos itens e no resumo, com traduções en/pt_BR. A numeração dos itens e erros de conteúdo representa registros lógicos: duas linhas reunidas correspondem a um registro. Erros de sintaxe CSV no layout de vendas informam a linha física real, contando cabeçalho e linhas vazias. Arquivos ambíguos ou padrões diferentes são rejeitados, em vez de tentar adivinhar a associação.
+| Resultado | Primeira importação | Reimportação |
+|---|---:|---:|
+| Registros examinados | 18.321 | 18.321 |
+| Contatos criados | 14.856 | 0 |
+| Contatos existentes preservados | 0 | 14.856 |
+| Repetições agrupadas | 3.403 | 3.403 |
+| Linhas rejeitadas | 62 | 62 |
+| Trechos não processados | 0 | 0 |
 
-### Arquivo fornecido: D:\modelo.csv
+As rejeições são 58 telefones inválidos e quatro linhas com largura inconsistente. Avisos por execução: 77 e-mails inválidos descartados, 687 e-mails já usados por outro telefone, 3.384 conflitos de nome entre repetições e 67 conflitos de e-mail. Avisos podem se sobrepor; não são rejeições adicionais.
+
+O teste confere nome/telefone de cada item importado contra o contato vinculado, contagem do relatório e dos rejeitados, aplicação da primeira etiqueta e de uma segunda etiqueta em todos os contatos na reimportação. Os IDs dos contatos permanecem iguais e não há novos cadastros na segunda execução. Os dados do arquivo não são usados como fixtures publicados.
+
+### Validação histórica em 09/12/2026: D:\modelo.csv
 
 Verificação local em 09/12/2026, sem alterar o arquivo:
 
@@ -97,18 +151,6 @@ Os testes locais verificam a importação completa, o vínculo de cada item impo
 
 ## Publicação e rollback
 
-Não requer migração de banco, dependência nova ou credencial externa. A publicação do código na main do fork é separada do deploy; nenhuma implantação ou migração em produção faz parte desta entrega. A versão anterior não reconhece `file_format=data7`: antes de rollback, encerre/cancele os jobs Data7 e não permita que o worker anterior processe esses arquivos como CSV comum. Contatos já importados e etiquetas permanecem no banco; não restaurar backup sobre dados novos nem excluir contatos automaticamente.
+Esta entrega não executa deploy, migrações, campanhas ou alterações na produção. Publicação na main e implantação são ações separadas. Não há migração de banco nem credenciais novas.
 
-## Revisão final da recuperação
-
-- Corrigida a possibilidade de um campo de produto entre aspas absorver linhas subsequentes. `SalesRows` analisa cada linha física e encerra a leitura explicitamente no EOF; campos multilinha desse layout são rejeitados antes da preparação dos itens.
-- Nomes com aspas corretamente escapadas em CSV são aceitos. A tolerância de aspas malformadas continua limitada ao sufixo ignorado.
-- A prévia não exibe valores posicionais quando as larguras divergem: mostra um aviso de validação pelo servidor. Cabeçalhos obrigatórios duplicados também são recusados na prévia. Não há implementação duplicada da recuperação no navegador.
-- Testes sintéticos cobrem absorção de outro contato por produto multilinha, escapes válidos, EOF, linhas vazias, diagnóstico da linha física e prévia desalinhada.
-- A revisão compara todos os quatro campos e avisos dos 8.180 registros do arquivo real com a extração anteriormente validada, usando hashes apenas para comparação local. Nenhum dado de cliente é publicado. As contagens esperadas permanecem 618 grupos de telefone e 5.784 rejeições de conteúdo.
-
-Validação desta revisão: **353 exemplos RSpec** na suíte principal e **35 exemplos** na verificação final direcionada (inclui o teste adicional de linha física e a comparação do modelo), todos aprovados. Esses totais possuem testes em comum e não devem ser somados. **51 testes Vitest** aprovados. RuboCop/ESLint direcionados e `git diff --check` sem falhas; inventário FORK atualizado. O arquivo original não foi modificado, e a comparação integral preservou os quatro campos e avisos dos 8.180 registros. Banco, Redis, armazenamento e logs locais de teste removidos ao concluir. Sem publicação ou acesso à produção.
-
-### Seleção de etiquetas na interface
-
-Data7 usa o [seletor compartilhado da importação](README.md#etiquetas-opcionais-do-lote): permite escolher várias etiquetas existentes ou criar uma nova em modal. Todas são adicionadas aos contatos criados e aos cadastros existentes encontrados nas linhas válidas, preservando as etiquetas anteriores. A seleção não é lida das colunas extras do Data7, que continuam ignoradas. Cancelar a importação não exclui uma etiqueta já criada.
+Antes de voltar à versão anterior, finalize ou interrompa os jobs Data7 em andamento. O novo código produz metadados de rejeição por linha e intervalo que workers antigos não interpretam corretamente. Contatos e etiquetas já gravados devem ser preservados; não restaurar backup sobre dados novos nem excluir contatos automaticamente. O rollback não recria dados de origem já removidos pela retenção.

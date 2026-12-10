@@ -23,7 +23,7 @@ class Custom::DataImports::Data7::RowRecovery
     if values.size == 21 && values.last.to_s.strip.empty? && email?(values[19])
       continuation = csv.shift
       result = recover_continuation(values, continuation)
-      csv.unshift(continuation) if result.last.empty? && continuation && csv.respond_to?(:unshift)
+      csv.unshift(continuation) if result.last.empty? && continuation
       return result
     end
 

@@ -23,9 +23,13 @@ class Custom::DataImports::Data7::Preparation
   def read_rows
     rows = []
     groups = {}
-    Custom::DataImports::Data7::Reader.new(@data_import.import_file).each do |original, number, warnings, row_error|
-      row = { fields: {}, original_fields: original, row_number: number, warnings: [] }
-      row_error ? row[:row_error] = row_error : normalize_row(row, groups)
+    Custom::DataImports::Data7::Reader.new(@data_import.import_file).each do |original, number, warnings, row_error, location|
+      row = { fields: {}, original_fields: original, row_number: number, warnings: [] }.merge(location || {})
+      if row_error
+        row[:row_error] = row_error
+      else
+        normalize_row(row, groups)
+      end
       row[:warnings].concat(Array(warnings))
       rows << row
     end

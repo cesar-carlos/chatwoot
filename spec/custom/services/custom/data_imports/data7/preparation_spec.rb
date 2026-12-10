@@ -70,10 +70,14 @@ Last;11987654321;BR;
     expect(data_import.items.failed.first.metadata['row_number']).to eq(2)
     expect(data_import.failed_records).to be_attached
   end
-  it 'rejects malformed files before staging earlier valid rows' do
-    prepare("NomeCliente;Celular;Pais;EMail\nExample;66998765432;BR;\n\"unterminated")
-    expect(data_import).to be_failed
-    expect(data_import.items).to be_empty
+
+  it 'imports earlier valid rows and reports the ambiguous suffix without guessing its records' do
+    prepare("NomeCliente;Celular;Pais;EMail\nExample;66998765432;BR;\n\"unterminated\nOther;11987654321;BR;")
+    finish
+    expect(data_import).to be_completed_with_errors
+    expect(account.contacts.pluck(:name)).to eq(['Example'])
+    expect(data_import.stats['data7_unprocessed']).to eq(1)
+    expect(data_import.items.failed.first.metadata).to include('line_start' => 3, 'line_end' => 4, 'unprocessed' => true)
   end
 
   it 'groups ninth-digit variants, requires name and phone per row, and ignores extra columns' do
@@ -149,5 +153,75 @@ Last;11987654321;BR;
     prepare("NomeCliente;Celular;Pais;EMail\n\xFF".b)
     expect(data_import).to be_failed
     expect(data_import.items).to be_empty
+  end
+
+  it 'accepts Email, reports an invalid email as a warning, and keeps valid multiline names' do
+    prepare("NomeCliente\tCelular\tPais\tEmail\n\"First\nLast\"\t6698765432\tBR\tbad;email\n")
+    finish
+    expect(data_import).to be_completed
+    expect(account.contacts.first.name).to eq("First\nLast")
+    expect(account.contacts.first.email).to be_blank
+    expect(data_import.stats.dig('data7', 'warnings', 'email_discarded')).to eq(1)
+    expect(data_import.items.first.metadata).to include('line_start' => 2, 'line_end' => 3)
+  end
+
+  it 'does not count failed item logs twice and rejects duplicates of a failed principal' do
+    create(:contact, account: account, phone_number: '+556698765432')
+    create(:contact, account: account, phone_number: '+5566998765432')
+    prepare("NomeCliente;Celular;Pais;EMail\nFirst;66998765432;BR;\nSecond;6698765432;BR;\n")
+    finish
+    expect(data_import.stats.dig('contacts', 'failed')).to eq(2)
+    expect(data_import.stats.dig('contacts', 'skipped')).to eq(0)
+    expect(data_import.stats.dig('errors', 'count')).to eq(2)
+    expect(data_import.items.last.last_error_message).to include('Principal record 1 failed')
+    expect(data_import.items.last.chatwoot_record_id).to be_nil
+    expect(CSV.parse(data_import.failed_records.download, headers: true).size).to eq(2)
+  end
+
+  it 'does not duplicate contacts, errors or group links when finishing twice' do
+    prepare("NomeCliente;Celular;Pais;EMail\nFirst;66998765432;BR;\nSecond;6698765432;BR;\nInvalid;;BR;\n")
+    finish
+    stats = data_import.stats.deep_dup
+    errors = data_import.import_errors.count
+    finish
+    expect(data_import.stats).to eq(stats)
+    expect(data_import.import_errors.count).to eq(errors)
+    expect(account.contacts.count).to eq(1)
+    expect(data_import.items.skipped.first.chatwoot_record_id).to eq(account.contacts.first.id)
+  end
+
+  it 'rejects duplicate aliases globally even when earlier rows look valid' do
+    prepare("NomeCliente;Celular;Pais;Email;EMail\nFirst;66998765432;BR;;\n")
+    expect(data_import).to be_failed
+    expect(data_import.items).to be_empty
+  end
+
+  it 'enforces the file row limit before staging any records' do
+    stub_const('DataImports::Csv::UploadValidator::MAX_ROWS', 1)
+    prepare("NomeCliente;Celular;Pais;EMail\nFirst;66998765432;BR;\nSecond;11987654321;BR;\n")
+    expect(data_import).to be_failed
+    expect(data_import.items).to be_empty
+  end
+
+  it 'rejects an oversized field without losing the following valid record' do
+    stub_const('DataImports::Csv::UploadValidator::MAX_FIELD_SIZE', 32)
+    prepare("NomeCliente;Celular;Pais;EMail\n#{'A' * 33};66998765432;BR;\nValid;11987654321;BR;\n")
+    finish
+    expect(account.contacts.pluck(:name)).to eq(['Valid'])
+    expect(data_import.items.failed.first.metadata['line_start']).to eq(2)
+  end
+
+  it 'keeps failed duplicates grouped when a crashed import is resumed' do
+    create(:contact, account: account, phone_number: '+556698765432')
+    extra = create(:contact, account: account, phone_number: '+5566998765432')
+    prepare("NomeCliente;Celular;Pais;EMail\nFirst;66998765432;BR;\nSecond;6698765432;BR;\n")
+    finish
+    extra.destroy!
+    data_import.update!(status: :failed)
+    expect(DataImports::RestartService.new(account: account, data_import: data_import).perform).to eq(:enqueue)
+    DataImports::Csv::Importer.new(data_import: data_import).start!
+    finish
+    expect(data_import.stats['contacts']).to include('imported' => 1, 'skipped' => 1, 'failed' => 0)
+    expect(account.contacts.count).to eq(1)
   end
 end
