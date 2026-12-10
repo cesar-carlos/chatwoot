@@ -38,6 +38,12 @@ module Custom::Notification
 
   private
 
+  def process_notification_delivery
+    Notification::PushNotificationJob.perform_later(id) if user_subscribed_to_notification?('push')
+    Notification::EmailNotificationJob.perform_later(self) if user_subscribed_to_notification?('email')
+    Notification::RemoveDuplicateNotificationJob.perform_later(id)
+  end
+
   def recipient_locale
     locale = user.ui_settings['locale'].presence || account.locale
     I18n.available_locales.map(&:to_s).include?(locale.to_s) ? locale : account.locale

@@ -73,3 +73,6 @@ class Notification::FcmService
     StringIO.new(@credentials)
   end
 end
+
+# FORK: reject malformed Firebase configuration before token refresh.
+Notification::FcmService.prepend_mod_with('Notification::FcmService')

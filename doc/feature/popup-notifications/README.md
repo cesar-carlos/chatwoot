@@ -118,3 +118,16 @@ As preferências de Pop-up e de Push são independentes. A entrega visual també
 *Última atualização: 01/out/2026*
 
 O seletor mostra **Verificando** durante a consulta do dispositivo. Preferências só podem ser alteradas após carregamento bem-sucedido da conta; erros oferecem **Tentar novamente**. O teste neste dispositivo confirma aceitação pelo provedor, nunca exibição pelo aparelho. Consulte também [PWA](../pwa/README.md).
+
+## Correções locais de Firebase e jobs excluídos — 10/dez/2026
+
+Implementação em `codex/notification-data7-fixes`, sem publicação ou deploy.
+
+- `Custom::Notification::FirebaseCredentials` valida JSON de conta de serviço e campos obrigatórios. Alterações de `FIREBASE_CREDENTIALS` no cadastro administrativo recebem erro traduzido quando inválidas. A limpeza do valor continua permitida; configurações legadas inválidas não impedem edições de outros parâmetros.
+- O adaptador FCM valida antes do cache de tokens. JSON inválido gera `InvalidConfiguration`, sem chamada ao Google nem estado de falha transitória. A entrega registra erro seguro, preserva a inscrição e continua os demais dispositivos; não envia pelo relay como alternativa silenciosa. Falhas reais de rede continuam com o timeout/cooldown existente.
+- Novos jobs de push e remoção de duplicadas recebem o ID da notificação. O worker busca o registro e encerra normalmente se já tiver sido removido. Jobs legados com GlobalID válido continuam aceitos; GlobalIDs já excluídos seguem o descarte existente de `ApplicationJob`. Não há limpeza ou reexecução automática das filas antigas.
+- Mensagens de validação e logs não incluem credenciais nem a exceção original do parser JSON. A validação estrutural não comprova permissões, validade criptográfica ou autorização no Firebase.
+
+A configuração Firebase inválida observada em produção ainda precisa ser substituída por uma conta de serviço válida, em operação autorizada separadamente. O código não inventa credenciais nem corrige o conteúdo remoto automaticamente. Nenhuma migração é necessária. O rollback do código deve drenar os jobs novos por ID antes de retornar à versão que espera objetos.
+
+Validação local desta correção: 194 exemplos RSpec (notificações, configuração, jobs, contratos OSS/Enterprise e importação Data7) e 29 testes de interface aprovados; lint direcionado aprovado. APIs externas simuladas. A validação não envia notificações reais nem acessa produção.

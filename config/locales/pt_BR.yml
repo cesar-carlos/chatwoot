@@ -1258,3 +1258,6 @@ pt_BR:
   # FORK: Data7 structural validation.
   data_imports_data7:
     invalid_format: "O arquivo Data7 está fora do padrão. %{reason}"
+
+  firebase_credentials:
+    invalid: "Informe o JSON completo e válido da conta de serviço do Firebase."

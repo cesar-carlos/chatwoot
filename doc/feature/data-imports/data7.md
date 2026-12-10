@@ -154,3 +154,9 @@ Os testes locais verificam a importação completa, o vínculo de cada item impo
 Esta entrega não executa deploy, migrações, campanhas ou alterações na produção. Publicação na main e implantação são ações separadas. Não há migração de banco nem credenciais novas.
 
 Antes de voltar à versão anterior, finalize ou interrompa os jobs Data7 em andamento. O novo código produz metadados de rejeição por linha e intervalo que workers antigos não interpretam corretamente. Contatos e etiquetas já gravados devem ser preservados; não restaurar backup sobre dados novos nem excluir contatos automaticamente. O rollback não recria dados de origem já removidos pela retenção.
+
+## Validação da integração com notificações — 10/dez/2026
+
+A integração das branches de validação por linha e correções de notificações preserva o alias `Email`/`EMail`, os quatro separadores, a recuperação segura e o relatório por registro. Os testes anteriores de recusa integral por largura foram adequados ao contrato atual: rejeitar a linha inválida e importar as válidas. O teste de recuperação com alias verifica o campo de avisos no novo resultado do leitor, que também inclui localização física.
+
+Validação conjunta em ambiente local isolado: **546 exemplos RSpec e 70 testes Vitest aprovados**, RuboCop em 36 arquivos sem infrações, ESLint direcionado e `git diff --check` aprovados. Inventário revisado: seis novos pontos de extensão, nenhum marcador removido. Nenhuma migração, deploy, envio de campanha ou alteração de produção foi executada nesta integração.
