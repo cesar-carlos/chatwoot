@@ -171,6 +171,7 @@
       "invalid_selection": "The contact selection is no longer available. Prepare a new review.",
       "contact_update_failed": "Could not update contact #{id}."
     },
-    "SEARCH_TERM": "Search: {value}"
+    "SEARCH_TERM": "Search: {value}",
+    "HISTORY_EMPTY": "No recent label operations."
   }
 }

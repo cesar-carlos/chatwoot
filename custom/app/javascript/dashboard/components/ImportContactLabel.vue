@@ -66,7 +66,7 @@ onMounted(load);
     <div
       v-if="selected.length"
       class="flex min-w-0 flex-wrap items-center gap-2"
-      :inert="busy"
+      :inert="busy ? '' : undefined"
     >
       <Label
         v-for="label in selected"
@@ -88,7 +88,10 @@ onMounted(load);
         </template>
       </Label>
     </div>
-    <div class="flex flex-wrap items-center gap-2" :inert="busy">
+    <div
+      class="flex flex-wrap items-center gap-2"
+      :inert="busy ? '' : undefined"
+    >
       <AddLabel
         :label-menu-items="menuItems"
         close-on-select

@@ -21,7 +21,7 @@ Funções personalizadas substituem as permissões do atendente padrão, conform
 
 1. Abra Contatos e, opcionalmente, selecione contatos entre páginas ou aplique busca/filtros.
 2. Abra **Gerenciar etiquetas dos contatos**.
-3. Escolha adicionar, remover ou substituir. Selecione a etiqueta de origem/destino; quem gerencia o catálogo pode criar um destino pelo seletor existente.
+3. Escolha adicionar, remover ou substituir. Selecione uma etiqueta de origem e/ou destino, conforme a operação. A lista fecha após a escolha; a etiqueta aparece como badge removível. Quem gerencia o catálogo pode clicar em **Nova etiqueta**, preencher o nome no modal separado e confirmar. Cancelar esse modal preserva a seleção anterior.
 4. Escolha selecionados, todos os resultados da visualização atual ou toda a listagem da conta. “Todos” não significa apenas a página carregada.
 5. Clique em **Revisar contatos**. Confira operação, etiquetas, alcance, total revisado e quantidade prevista de alterações.
 6. Confirme. A tela distingue entrada na fila de conclusão efetiva e mostra alterados, sem alteração, ignorados, falhas e pendentes.
@@ -82,7 +82,7 @@ O serviço silencioso de associações é compartilhado com importações. O con
 
 ## Acompanhamento, falhas e retomada
 
-A interface consulta a operação a cada dois segundos enquanto estiver em `preparing`, `queued` ou `processing`. Uma falha nessa consulta interrompe o acompanhamento automático e apresenta aviso; use **Atualizar** para recuperar. Isso não cancela o job no servidor. Falhas ao consultar o histórico são independentes e não interrompem o acompanhamento da operação.
+A interface consulta a operação a cada dois segundos enquanto estiver em `preparing`, `queued` ou `processing`. Uma falha nessa consulta interrompe o acompanhamento automático e apresenta aviso; use **Atualizar** para recuperar. Isso não cancela o job no servidor. Falhas ao consultar o histórico são independentes e não interrompem o acompanhamento da operação. O histórico exibe carregamento, resultado vazio ou erro; mudanças nos campos da revisão não descartam sua consulta em andamento nem apagam seu erro. Respostas de consultas anteriores não substituem o último resultado solicitado.
 
 | Situação | Comportamento e próximo passo |
 | --- | --- |
@@ -133,6 +133,19 @@ Foram corrigidas três condições de concorrência e recuperação:
 
 Validação desta revisão: 230 exemplos RSpec aprovados; 88 testes Vitest na regressão, seguidos por 13 testes direcionados após a correção adicional de seleção (incluindo uma nova regressão). ESLint, RuboCop dos arquivos Ruby alterados e `git diff --check` aprovados. Foram usados exclusivamente PostgreSQL/Redis locais descartáveis e respostas simuladas. Durante essa revisão não houve acesso, migração ou alteração em produção, nem push ou deploy. O push autorizado ocorreu posteriormente, conforme a seção Situação da entrega.
 
+### Revisão local da interface em 10/12/2026
+
+Esta revisão está na branch local `codex/contact-label-maintenance-review`, em worktree isolada; ainda não publicada nem implantada. Não alterou banco, serviços ou dados de produção.
+
+- Reutiliza o seletor compartilhado revisado na importação: badges com remoção individual, fechamento da lista após a escolha, foco devolvido ao botão e Escape que fecha primeiro a lista. Enter na busca não envia a revisão; os botões mantêm sua ativação por teclado.
+- **Nova etiqueta** abre o componente Dialog existente. Falhas permanecem visíveis no modal, com possibilidade de corrigir/repetir. Criar exige `administrator` ou `label_manage`; a etiqueta de origem só permite selecionar itens existentes.
+- Cada operação mantém uma etiqueta por papel (origem/destino). Não muda o contrato da API nem transforma substituição em múltiplos pares.
+- O diálogo reserva espaço para a barra de rolagem, adapta botões/contadores em telas estreitas e mantém Fechar fora da área rolável. A margem herdada do formulário do Dialog foi removida para evitar a faixa branca abaixo do modal de criação.
+- Seletores ficam temporariamente inertes enquanto a solicitação de revisão está em andamento; erro libera os controles. Seleções/contexto externos ainda invalidam revisões antigas, conforme o contrato existente.
+- Corrigido o descarte indevido do histórico quando o formulário mudava durante seu carregamento. O estado de carregamento acompanha a requisição mais recente, independentemente da revisão.
+
+Validação local: 50 exemplos RSpec e 45 testes Vitest aprovados, incluindo regressão do seletor na importação, permissões, escopos, concorrência, processamento em lote, falhas e expiração. Conferência visual com APIs fictícias em desktop e em 390 × 844, verificando seleção, fechamento automático e criação em modal separado. ESLint direcionado e `git diff --check` aprovados; inventário de marcadores revisado. Nenhuma chamada a produção ou envio de campanha.
+
 ## Referências de implementação e testes
 
 - [Seleção e validação](../../../custom/app/services/custom/contacts/label_selection.rb), [preparação](../../../custom/app/services/custom/contacts/label_operation_preparation.rb) e [execução](../../../custom/app/services/custom/contacts/label_operation_execution.rb).
@@ -141,4 +154,4 @@ Validação desta revisão: 230 exemplos RSpec aprovados; 88 testes Vitest na re
 - [Migração aditiva](../../../db/migrate/20261209160000_create_contact_label_operations.rb).
 - [Regressões de processamento](../../../spec/custom/services/custom/contacts/label_operation_execution_spec.rb), [concorrência](../../../spec/custom/services/custom/contacts/silent_label_change_concurrency_spec.rb) e [contrato da API](../../../spec/custom/requests/api/v1/accounts/contact_label_operations_spec.rb).
 
-Para repetir testes, siga as [regras de ambiente local](../../../.cursor/rules/chatwoot-dev-commands.mdc), inicialize o rbenv antes de Ruby/Bundler e use banco e Redis exclusivos de teste. Os números acima registram execuções anteriores: esta atualização apenas documental valida referências e consistência, sem executar novamente a suíte ou a migração.
+Para repetir testes, siga as [regras de ambiente local](../../../.cursor/rules/chatwoot-dev-commands.mdc), inicialize o rbenv antes de Ruby/Bundler e use banco e Redis exclusivos de teste. Os resultados acima registram as execuções de cada revisão; não equivalem a uma validação em produção.

@@ -160,4 +160,65 @@ describe('contact label maintenance dialog', () => {
     expect(API.create.mock.calls[1][1].selection.ids).toEqual([13]);
     wrapper.unmount();
   });
+  it('locks label editing while preparing and restores it after failure', async () => {
+    let reject;
+    API.create.mockReturnValueOnce(
+      new Promise((_done, fail) => {
+        reject = fail;
+      })
+    );
+    const wrapper = await setup();
+    await wrapper
+      .get('[data-label="LABEL_MAINTENANCE.DESTINATION"]')
+      .setValue('7');
+    await button(wrapper, 'Review contacts').trigger('click');
+    const labels = wrapper.get('[aria-busy]');
+    expect(labels.attributes('inert')).toBeDefined();
+    reject(new Error('offline'));
+    await flushPromises();
+    expect(labels.attributes('inert')).toBeUndefined();
+    expect(wrapper.get('[role="alert"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('distinguishes empty history from pending or failed requests', async () => {
+    let reject;
+    API.list.mockReturnValueOnce(
+      new Promise((_done, fail) => {
+        reject = fail;
+      })
+    );
+    const wrapper = await setup();
+    expect(wrapper.text()).not.toContain('No recent label operations.');
+    expect(button(wrapper, 'Refresh').attributes('disabled')).toBeDefined();
+    reject(new Error('offline'));
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('No recent label operations.');
+    await button(wrapper, 'Refresh').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('No recent label operations.');
+    wrapper.unmount();
+  });
+
+  it('does not offer confirmation for an expired review or another requester', async () => {
+    API.show.mockResolvedValueOnce({
+      data: { ...ready, expires_at: '2000-01-01T00:00:00Z' },
+    });
+    API.list.mockResolvedValueOnce({ data: [ready] });
+    const wrapper = await setup();
+    await wrapper
+      .findAll('button')
+      .find(item => item.text().includes(' · '))
+      .trigger('click');
+    await flushPromises();
+    expect(
+      button(wrapper, 'Confirm changes').attributes('disabled')
+    ).toBeDefined();
+    API.show.mockResolvedValueOnce({ data: { ...ready, user_id: 42 } });
+    await button(wrapper, 'Refresh').trigger('click');
+    await flushPromises();
+    expect(button(wrapper, 'Confirm changes')).toBeUndefined();
+    expect(API.confirm).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
 });

@@ -171,6 +171,7 @@
       "invalid_selection": "A seleção de contatos não está mais disponível. Prepare uma nova revisão.",
       "contact_update_failed": "Não foi possível atualizar o contato #{id}."
     },
-    "SEARCH_TERM": "Busca: {value}"
+    "SEARCH_TERM": "Busca: {value}",
+    "HISTORY_EMPTY": "Nenhuma operação recente de etiquetas."
   }
 }

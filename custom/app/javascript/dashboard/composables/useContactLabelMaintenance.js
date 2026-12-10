@@ -9,6 +9,7 @@ export function useContactLabelMaintenance(accountId, onFinished) {
   const { t } = useI18n();
   const operation = ref(null);
   const history = ref([]);
+  const historyLoading = ref(false);
   const busy = ref(false);
   const requestError = ref('');
   const historyError = ref('');
@@ -23,7 +24,6 @@ export function useContactLabelMaintenance(accountId, onFinished) {
     generation += 1;
     clearTimeout(timer);
     operation.value = null;
-    historyError.value = '';
     busy.value = false;
     requestError.value = '';
   };
@@ -75,18 +75,19 @@ export function useContactLabelMaintenance(accountId, onFinished) {
     request(() => API.confirm(accountId, operation.value.id));
   const resume = () => request(() => API.resume(accountId, operation.value.id));
   const loadHistory = async () => {
-    const version = generation;
+    historyLoading.value = true;
     historyRequest += 1;
     const requestId = historyRequest;
     historyError.value = '';
-    const isCurrent = () =>
-      active && version === generation && requestId === historyRequest;
+    const isCurrent = () => active && requestId === historyRequest;
     try {
       const { data } = await API.list(accountId);
       if (isCurrent()) history.value = data;
     } catch {
       if (isCurrent())
         historyError.value = t('LABEL_MAINTENANCE.REQUEST_ERROR');
+    } finally {
+      if (isCurrent()) historyLoading.value = false;
     }
   };
   onBeforeUnmount(() => {
@@ -96,6 +97,7 @@ export function useContactLabelMaintenance(accountId, onFinished) {
   return {
     operation,
     history,
+    historyLoading,
     busy,
     error,
     invalidate,

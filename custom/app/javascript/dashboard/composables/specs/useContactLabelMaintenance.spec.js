@@ -149,4 +149,45 @@ describe('contact label maintenance requests', () => {
     await first;
     expect(manager.history.value).toEqual([{ id: 10 }]);
   });
+  it('keeps the history response when form changes invalidate only the review', async () => {
+    let resolve;
+    API.list.mockReturnValueOnce(
+      new Promise(done => {
+        resolve = done;
+      })
+    );
+    const pending = manager.loadHistory();
+    expect(manager.historyLoading.value).toBe(true);
+    manager.invalidate();
+    expect(manager.historyLoading.value).toBe(true);
+    resolve({ data: [{ id: 12 }] });
+    await pending;
+    expect(manager.history.value).toEqual([{ id: 12 }]);
+    expect(manager.historyLoading.value).toBe(false);
+  });
+
+  it('keeps the latest history request loading when an earlier request finishes', async () => {
+    let firstResolve;
+    let lastReject;
+    API.list.mockReturnValueOnce(
+      new Promise(done => {
+        firstResolve = done;
+      })
+    );
+    API.list.mockReturnValueOnce(
+      new Promise((_done, reject) => {
+        lastReject = reject;
+      })
+    );
+    const first = manager.loadHistory();
+    const last = manager.loadHistory();
+    firstResolve({ data: [] });
+    await first;
+    expect(manager.historyLoading.value).toBe(true);
+    lastReject(new Error('offline'));
+    await last;
+    expect(manager.historyLoading.value).toBe(false);
+    manager.invalidate();
+    expect(manager.error.value).toBe('LABEL_MAINTENANCE.REQUEST_ERROR');
+  });
 });

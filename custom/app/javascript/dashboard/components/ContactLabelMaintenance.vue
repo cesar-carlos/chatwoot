@@ -27,7 +27,7 @@ const destinationBusy = ref(false);
 const manager = useContactLabelMaintenance(props.accountId, () =>
   emit('finished')
 );
-const { operation, history, busy, error } = manager;
+const { operation, history, historyLoading, busy, error } = manager;
 const isOwner = computed(
   () => operation.value?.user_id === currentUser.value.id
 );
@@ -94,7 +94,8 @@ onMounted(async () => {
 <template>
   <Dialog
     ref="dialog"
-    width="xl"
+    width="2xl"
+    content-class="overflow-x-hidden [scrollbar-gutter:stable] dark:[color-scheme:dark] pe-3"
     overflow-y-auto
     :title="t('LABEL_MAINTENANCE.TITLE')"
     :show-confirm-button="false"
@@ -102,7 +103,7 @@ onMounted(async () => {
     @close="emit('close')"
     @confirm="editable && prepare()"
   >
-    <div class="flex flex-col gap-5">
+    <div class="flex min-w-0 flex-col gap-5 py-1 break-words">
       <p class="text-sm text-n-slate-11">{{ t('LABEL_MAINTENANCE.HELP') }}</p>
       <template v-if="editable">
         <fieldset class="flex flex-wrap gap-2">
@@ -114,26 +115,33 @@ onMounted(async () => {
             :key="item"
             type="button"
             :variant="action === item ? 'solid' : 'faded'"
+            :aria-pressed="action === item"
             :label="t(`LABEL_MAINTENANCE.ACTIONS.${item}`)"
             :disabled="busy"
             @click="action = item"
           />
         </fieldset>
-        <ImportContactLabel
-          v-if="action !== 'add'"
-          v-model="source"
-          title-key="LABEL_MAINTENANCE.SOURCE"
-          help-key=""
-          :allow-create="false"
-          @busy="sourceBusy = $event"
-        />
-        <ImportContactLabel
-          v-if="action !== 'remove'"
-          v-model="destination"
-          title-key="LABEL_MAINTENANCE.DESTINATION"
-          help-key=""
-          @busy="destinationBusy = $event"
-        />
+        <div
+          class="flex min-w-0 flex-col gap-5"
+          :inert="busy ? '' : undefined"
+          :aria-busy="busy"
+        >
+          <ImportContactLabel
+            v-if="action !== 'add'"
+            v-model="source"
+            title-key="LABEL_MAINTENANCE.SOURCE"
+            help-key=""
+            :allow-create="false"
+            @busy="sourceBusy = $event"
+          />
+          <ImportContactLabel
+            v-if="action !== 'remove'"
+            v-model="destination"
+            title-key="LABEL_MAINTENANCE.DESTINATION"
+            help-key=""
+            @busy="destinationBusy = $event"
+          />
+        </div>
         <fieldset
           class="flex flex-col gap-2 text-sm text-n-slate-12"
           :disabled="busy"
@@ -149,6 +157,7 @@ onMounted(async () => {
             <input
               v-model="scope"
               type="radio"
+              name="contact-label-scope"
               :value="item"
               :disabled="
                 (item === 'selected' && !selectedIds.length) ||
@@ -203,7 +212,9 @@ onMounted(async () => {
             })
           }}
         </p>
-        <div class="grid grid-cols-2 gap-2 text-sm text-n-slate-11">
+        <div
+          class="grid grid-cols-1 gap-2 text-sm text-n-slate-11 sm:grid-cols-2"
+        >
           <div
             v-for="item in [
               'changed',
@@ -283,7 +294,7 @@ onMounted(async () => {
         v-if="editable"
         class="flex flex-col gap-2 border-t border-n-weak pt-4"
       >
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="font-medium text-n-slate-12">
             {{ t('LABEL_MAINTENANCE.HISTORY') }}
           </h4>
@@ -292,12 +303,22 @@ onMounted(async () => {
             variant="ghost"
             size="sm"
             :label="t('LABEL_MAINTENANCE.REFRESH')"
+            :disabled="historyLoading"
+            :is-loading="historyLoading"
             @click="manager.loadHistory"
           />
         </div>
+        <p
+          v-if="!historyLoading && !error && !history.length"
+          class="text-sm text-n-slate-11"
+          role="status"
+        >
+          {{ t('LABEL_MAINTENANCE.HISTORY_EMPTY') }}
+        </p>
         <Button
           v-for="item in history"
           :key="item.id"
+          class="h-auto min-w-0 justify-start whitespace-normal break-words text-start"
           type="button"
           variant="faded"
           color="slate"
@@ -312,6 +333,7 @@ onMounted(async () => {
         type="button"
         variant="faded"
         color="slate"
+        class="shrink-0"
         :label="t('LABEL_MAINTENANCE.CLOSE')"
         @click="dialog.close()"
       />
