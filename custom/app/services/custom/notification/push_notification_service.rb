@@ -67,6 +67,13 @@ module Custom::Notification::PushNotificationService
     end
   end
 
+  def send_fcm_push(subscription)
+    super
+  rescue Custom::Notification::FirebaseCredentials::InvalidConfiguration => e
+    # Keep the subscription and continue other devices; never log the credential or fall back to a relay.
+    Rails.logger.error("FCM configuration invalid #{push_log_context(subscription, e)}")
+  end
+
   def remove_subscription_if_error(subscription, response)
     if JSON.parse(response[:body])['results']&.first&.keys&.include?('error')
       subscription.destroy!

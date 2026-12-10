@@ -3,6 +3,11 @@ require 'csv'
 class Custom::DataImports::Data7::Reader
   HEADERS = %w[NomeCliente Celular Pais EMail].freeze
 
+  def self.normalize_header(header)
+    value = header.to_s.strip
+    value == 'Email' ? 'EMail' : value
+  end
+
   def initialize(attachment)
     @attachment = attachment
   end
@@ -23,7 +28,7 @@ class Custom::DataImports::Data7::Reader
     content = file.read.force_encoding(Encoding::UTF_8)
     fail_format('Invalid UTF-8 encoding.') unless content.valid_encoding?
     csv = parser(content.delete_prefix("\uFEFF").gsub("\r\n", "\n"))
-    @headers = Array(csv.shift).map { |header| header.to_s.strip }
+    @headers = Array(csv.shift).map { |header| self.class.normalize_header(header) }
     first = csv.shift
     validate_headers(first)
     @recovery = Custom::DataImports::Data7::RowRecovery.new(@headers)
@@ -45,8 +50,8 @@ class Custom::DataImports::Data7::Reader
   end
 
   def parser(content)
-    delimiter = Custom::DataImports::Csv::Delimiter.detect(StringIO.new(content), headers: HEADERS, strip: true)
-    columns = Array(CSV.parse_line(content.lines.first.to_s, col_sep: delimiter)).map { |header| header.to_s.strip }
+    delimiter = Custom::DataImports::Csv::Delimiter.detect(StringIO.new(content), headers: HEADERS + ['Email'], strip: true)
+    columns = Array(CSV.parse_line(content.lines.first.to_s, col_sep: delimiter)).map { |header| self.class.normalize_header(header) }
     return Custom::DataImports::Data7::SalesRows.new(content, delimiter) if columns == Custom::DataImports::Data7::RowRecovery::EXPORT_HEADERS
 
     CSV.new(content, headers: false, col_sep: delimiter, skip_blanks: true,

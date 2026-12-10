@@ -15,3 +15,6 @@ class Notification::RemoveDuplicateNotificationJob < ApplicationJob
     duplicate_notifications.offset(1).each(&:destroy)
   end
 end
+
+# FORK: resolve IDs at execution so deleted notifications are harmless.
+Notification::RemoveDuplicateNotificationJob.prepend_mod_with('Notification::RemoveDuplicateNotificationJob')

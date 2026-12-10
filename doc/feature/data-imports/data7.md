@@ -9,7 +9,7 @@ A importação acontece em segundo plano. Consulte os detalhes para acompanhar l
 ## Formato e validação
 
 - UTF-8, com ou sem BOM; separador vírgula, ponto e vírgula, tabulação ou linha vertical (`|`), detectado automaticamente pelo cabeçalho.
-- Colunas obrigatórias: **NomeCliente**, **Celular**, **Pais**, **EMail**, em qualquer ordem. Os nomes diferenciam maiúsculas/minúsculas; espaços externos são removidos. Cabeçalhos obrigatórios repetidos são inválidos.
+- Colunas obrigatórias: **NomeCliente**, **Celular**, **Pais**, **EMail** (também aceita **Email**), em qualquer ordem. A grafia `Email` é normalizada para `EMail` antes de validar, recuperar linhas e mapear campos. As demais grafias continuam exatas; espaços externos são removidos. Cabeçalhos obrigatórios repetidos são inválidos, inclusive `Email` e `EMail` presentes juntos, mesmo com valores iguais ou vazios.
 - Todas as outras colunas são ignoradas, inclusive uma coluna vazia final. A prévia mostra somente os quatro campos utilizados.
 - **NomeCliente e Celular precisam estar preenchidos em cada linha.** A validação ocorre antes do agrupamento: outra linha com o mesmo telefone não recupera uma linha sem nome ou celular.
 - `Pais` vazio ou desconhecido usa BR com aviso. Use códigos de país reconhecidos pelo Phonelib; siglas de estados não devem ser usadas como país. `MT`, por exemplo, representa Malta.
@@ -112,3 +112,11 @@ Validação desta revisão: **353 exemplos RSpec** na suíte principal e **35 ex
 ### Seleção de etiquetas na interface
 
 Data7 usa o [seletor compartilhado da importação](README.md#etiquetas-opcionais-do-lote): permite escolher várias etiquetas existentes ou criar uma nova em modal. Todas são adicionadas aos contatos criados e aos cadastros existentes encontrados nas linhas válidas, preservando as etiquetas anteriores. A seleção não é lida das colunas extras do Data7, que continuam ignoradas. Cancelar a importação não exclui uma etiqueta já criada.
+
+## Alias de e-mail e validação local — 10/dez/2026
+
+A prévia e o backend aceitam `Email` e `EMail` com os quatro separadores. O mapeamento interno e os CSVs de rejeitados continuam usando `EMail`. A equivalência não autoriza cabeçalhos duplicados nem amplia as heurísticas de reparo de linhas.
+
+A leitura local de `cliente teste.csv` aceitou o novo cabeçalho, mas identificou outro problema de formato: 18.321 registros, dos quais 51 têm mais colunas que o cabeçalho de cinco campos (quatro úteis e um vazio final). A primeira rejeição ocorre no registro 1089, linha física 1090, com seis campos. O arquivo foi apenas lido e nenhum contato foi criado; esses desalinhamentos continuam rejeitados para evitar associação incorreta. O conteúdo real não faz parte do repositório.
+
+Validação conjunta com as correções de notificações: 194 exemplos RSpec e 29 testes Vitest aprovados; RuboCop e ESLint direcionados. Testes com dados fictícios cobrem ambos os nomes, quatro separadores, cabeçalhos simultâneos, recuperação existente, etiqueta e ausência de importação parcial. Sem migração, publicação ou deploy.

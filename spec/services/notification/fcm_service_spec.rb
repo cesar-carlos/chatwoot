@@ -2,7 +2,7 @@ require 'rails_helper'
 
 describe Notification::FcmService do
   let(:project_id) { 'test_project_id' }
-  let(:credentials) { '{ "type": "service_account", "project_id": "test_project_id" }' }
+  let(:credentials) { { type: 'service_account', project_id: project_id, private_key: 'mock-key', client_email: 'test@example.invalid', token_uri: 'https://oauth2.googleapis.com/token' }.to_json }
   let(:fcm_service) { described_class.new(project_id, credentials) }
   let(:fcm_double) { instance_double(FCM) }
   let(:token_info) { { token: 'test_token', expires_at: 1.hour.from_now } }

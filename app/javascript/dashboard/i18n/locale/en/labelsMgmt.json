@@ -95,7 +95,7 @@
   },
   "DATA7": {
     "DEFAULT_NAME": "Data7 import - {date}",
-    "HELP": "Required columns: NomeCliente, Celular, Pais, EMail. Name and phone are required for each row. Other columns are ignored.",
+    "HELP": "Required columns: NomeCliente, Celular, Pais, EMail (or Email). Name and phone are required for each row. Other columns are ignored.",
     "GROUPS": "Unique phones",
     "DUPLICATES": "Grouped duplicates",
     "UNCHANGED": "Existing contacts preserved",

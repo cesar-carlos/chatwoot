@@ -84,4 +84,26 @@ RSpec.describe Notification::PushNotificationService do
       expect(payload).to include(ttl: 1.day.to_i, urgency: 'high')
     end
   end
+
+  context 'with invalid Firebase configuration' do
+    it 'continues to browser subscriptions and does not fall back to the relay' do
+      notification = create(:notification)
+      mobile = create(:notification_subscription, :fcm, user: notification.user, identifier: 'mobile-test')
+      browser = create(:notification_subscription, :browser_push, user: notification.user)
+      service = described_class.new(notification: notification)
+      allow(service).to receive_messages(user_subscribed_to_notification?: true, notification_subscriptions: [mobile, browser],
+                                         firebase_credentials_present?: true)
+      allow(service).to receive(:send_browser_push)
+      allow(GlobalConfigService).to receive(:load).with('FIREBASE_PROJECT_ID', nil).and_return('test')
+      allow(GlobalConfigService).to receive(:load).with('FIREBASE_CREDENTIALS', nil).and_return('malformed-secret')
+      allow(ChatwootHub).to receive(:send_push)
+      allow(Rails.logger).to receive(:error)
+      service.perform
+      expect(service).to have_received(:send_browser_push).with(browser)
+      expect(ChatwootHub).not_to have_received(:send_push)
+      expect(mobile.reload).to be_persisted
+      expect(Rails.logger).to have_received(:error).with(include('FCM configuration invalid'))
+      expect(Rails.logger).not_to have_received(:error).with(include('malformed-secret'))
+    end
+  end
 end

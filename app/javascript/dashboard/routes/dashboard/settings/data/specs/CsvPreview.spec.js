@@ -144,3 +144,41 @@ describe('automatic separator preview', () => {
     wrapper.unmount();
   });
 });
+
+describe('Data7 email header aliases', () => {
+  [',', ';', '\t', '|'].forEach(separator => {
+    it(`previews Email with ${JSON.stringify(separator)}`, async () => {
+      const content = [
+        ['NomeCliente', 'Celular', 'Pais', 'Email'],
+        ['Example', '66998765432', 'BR', 'one@example.com'],
+      ]
+        .map(row => row.join(separator))
+        .join('\n');
+      const wrapper = mount(CsvPreview, {
+        props: { file: csv(content), data7: true },
+        global: { mocks: { $t: key => key } },
+      });
+      await vi.waitFor(() =>
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+      );
+      expect(wrapper.text()).toContain('one@example.com');
+      wrapper.unmount();
+    });
+  });
+  it('rejects two aliases without exposing either email', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: {
+        data7: true,
+        file: csv(
+          'NomeCliente;Celular;Pais;Email;EMail\nExample;66998765432;BR;one@example.com;two@example.com'
+        ),
+      },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('DATA_IMPORTS.CSV.PREVIEW_ERROR')
+    );
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    wrapper.unmount();
+  });
+});

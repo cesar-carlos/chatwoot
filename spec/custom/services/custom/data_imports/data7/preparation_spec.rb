@@ -44,6 +44,32 @@ RSpec.describe Custom::DataImports::Data7::Preparation do
       expect(account.contacts.first).to have_attributes(name: 'Example', phone_number: '+5566998765432', email: 'example@example.com')
       expect(account.contacts.first.label_list).to include('data7')
     end
+
+    it "accepts Email with #{separator.inspect}" do
+      content = CSV.generate(col_sep: separator) do |csv|
+        csv << %w[Ignored Email Pais Celular NomeCliente]
+        csv << ['discard', 'example@example.com', 'BR', '6698765432', 'Example']
+      end
+      prepare(content)
+      finish
+      expect(data_import).to be_completed
+      expect(account.contacts.first).to have_attributes(name: 'Example', email: 'example@example.com', phone_number: '+5566998765432')
+      expect(account.contacts.first.label_list).to include('data7')
+    end
+  end
+
+  it 'rejects extra columns after accepting Email without staging partial contacts' do
+    prepare("NomeCliente;Celular;Pais;Email;\nValid;66998765432;BR;one@example.com;\nInvalid;66998765432;BR;one@example.com;two@example.com;\n")
+    expect(data_import).to be_failed
+    expect(data_import.items).to be_empty
+    expect(account.contacts).to be_empty
+  end
+
+  it 'rejects both email spellings before staging or changing contacts' do
+    prepare("NomeCliente;Celular;Pais;Email;EMail\nExample;66998765432;BR;one@example.com;two@example.com\n")
+    expect(data_import).to be_failed
+    expect(data_import.items).to be_empty
+    expect(account.contacts).to be_empty
   end
 
   it 'accepts reordered columns and BOM while suppressing contact callbacks' do

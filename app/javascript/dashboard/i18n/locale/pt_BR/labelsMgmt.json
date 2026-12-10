@@ -95,7 +95,7 @@
   },
   "DATA7": {
     "DEFAULT_NAME": "Importação Data7 - {date}",
-    "HELP": "Colunas obrigatórias: NomeCliente, Celular, Pais, EMail. Nome e celular são obrigatórios em cada linha. Demais colunas são ignoradas.",
+    "HELP": "Colunas obrigatórias: NomeCliente, Celular, Pais, EMail (ou Email). Nome e celular são obrigatórios em cada linha. Demais colunas são ignoradas.",
     "GROUPS": "Telefones únicos",
     "DUPLICATES": "Repetidos agrupados",
     "UNCHANGED": "Contatos existentes preservados",

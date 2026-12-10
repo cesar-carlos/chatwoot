@@ -1292,3 +1292,6 @@ en:
   # FORK: Data7 structural validation.
   data_imports_data7:
     invalid_format: "Data7 file does not match the required format. %{reason}"
+
+  firebase_credentials:
+    invalid: "Provide the complete, valid Firebase service account JSON."

@@ -164,7 +164,7 @@ has been assigned to you"
     it 'calls remove duplicate notification job' do
       allow(Notification::RemoveDuplicateNotificationJob).to receive(:perform_later)
       notification = create(:notification, notification_type: 'conversation_mention')
-      expect(Notification::RemoveDuplicateNotificationJob).to have_received(:perform_later).with(notification)
+      expect(Notification::RemoveDuplicateNotificationJob).to have_received(:perform_later).with(notification.id)
     end
   end
 

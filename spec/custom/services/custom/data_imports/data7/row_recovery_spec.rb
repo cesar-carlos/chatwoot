@@ -26,6 +26,13 @@ RSpec.describe Custom::DataImports::Data7::RowRecovery do
     end
   end
 
+  it 'preserves safe recovery with the Email header alias' do
+    names = headers.map { |header| header == 'EMail' ? 'Email' : header }
+    row = read_rows([values.dup.insert(20, 'next@example.com')], names).first
+    expect(row.first).to include('NomeCliente' => 'Example', 'Celular' => '66998765432', 'EMail' => 'first@example.com')
+    expect(row.last).to eq(['email_columns_recovered'])
+  end
+
   it 'joins only a verified email continuation and preserves the following contact' do
     next_contact = values.dup
     next_contact[13] = 'Next'

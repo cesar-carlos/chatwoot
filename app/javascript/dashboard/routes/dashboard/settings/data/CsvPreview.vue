@@ -2,7 +2,10 @@
 import { ref, watch } from 'vue';
 import Papa from 'papaparse';
 // FORK: Match server detection for both file sources.
-import { csvDelimiter } from 'customDashboard/helpers/csvDelimiter';
+import {
+  csvDelimiter,
+  data7Header,
+} from 'customDashboard/helpers/csvDelimiter';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
@@ -60,7 +63,7 @@ watch(
           if (props.data7) {
             const required = ['NomeCliente', 'Celular', 'Pais', 'EMail'];
             const positions = required.map(name =>
-              headers.value.findIndex(header => String(header).trim() === name)
+              headers.value.findIndex(header => data7Header(header) === name)
             );
             needsServerValidation.value = rows.value.some(
               row => row.length !== headers.value.length
@@ -69,7 +72,7 @@ watch(
               positions.includes(-1) ||
               required.some(
                 name =>
-                  headers.value.filter(header => String(header).trim() === name)
+                  headers.value.filter(header => data7Header(header) === name)
                     .length > 1
               ) ||
               errors.length > 0;
