@@ -20,7 +20,12 @@ class Custom::DataImports::Data7::RowRecovery
   def recover(values, csv)
     return [values, []] unless @supported
 
-    return recover_continuation(values, csv.shift) if values.size == 21 && values.last.to_s.strip.empty? && email?(values[19])
+    if values.size == 21 && values.last.to_s.strip.empty? && email?(values[19])
+      continuation = csv.shift
+      result = recover_continuation(values, continuation)
+      csv.unshift(continuation) if result.last.empty? && continuation && csv.respond_to?(:unshift)
+      return result
+    end
 
     recover_extra_fields(values)
   end

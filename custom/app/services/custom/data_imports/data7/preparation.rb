@@ -6,7 +6,7 @@ class Custom::DataImports::Data7::Preparation
 
   def perform
     rows, groups = read_rows
-    # Nothing can be imported until the entire immutable file has passed structural validation.
+    # Stage row outcomes only after file-level validation completes.
     rows.each_slice(1000) do |batch|
       return false unless @run_state.with_lock do
         # rubocop:disable Rails/SkipsModelValidations
@@ -23,9 +23,9 @@ class Custom::DataImports::Data7::Preparation
   def read_rows
     rows = []
     groups = {}
-    Custom::DataImports::Data7::Reader.new(@data_import.import_file).each do |original, number, warnings|
+    Custom::DataImports::Data7::Reader.new(@data_import.import_file).each do |original, number, warnings, row_error|
       row = { fields: {}, original_fields: original, row_number: number, warnings: [] }
-      normalize_row(row, groups)
+      row_error ? row[:row_error] = row_error : normalize_row(row, groups)
       row[:warnings].concat(Array(warnings))
       rows << row
     end

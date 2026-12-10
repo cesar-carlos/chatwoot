@@ -57,6 +57,19 @@ RSpec.describe Custom::DataImports::Data7::Preparation do
     expect(Rails.configuration.dispatcher).not_to have_received(:dispatch).with(Events::Types::CONTACT_UPDATED, anything, anything)
   end
 
+  it 'rejects only rows with inconsistent widths and imports subsequent contacts' do
+    prepare("NomeCliente;Celular;Pais;EMail
+First;66998765432;BR;
+Broken;extra;values;here;unexpected
+Last;11987654321;BR;
+")
+    finish
+    expect(data_import).to be_completed_with_errors
+    expect(account.contacts.pluck(:name)).to contain_exactly('First', 'Last')
+    expect(data_import.stats['contacts']).to include('total' => 3, 'created' => 2, 'failed' => 1)
+    expect(data_import.items.failed.first.metadata['row_number']).to eq(2)
+    expect(data_import.failed_records).to be_attached
+  end
   it 'rejects malformed files before staging earlier valid rows' do
     prepare("NomeCliente;Celular;Pais;EMail\nExample;66998765432;BR;\n\"unterminated")
     expect(data_import).to be_failed
