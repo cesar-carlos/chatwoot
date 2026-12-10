@@ -8,7 +8,7 @@ A importação acontece em segundo plano. Consulte os detalhes para acompanhar l
 
 ## Formato e validação
 
-- UTF-8, com ou sem BOM; separador vírgula ou ponto e vírgula.
+- UTF-8, com ou sem BOM; separador vírgula, ponto e vírgula, tabulação ou linha vertical (`|`), detectado automaticamente pelo cabeçalho.
 - Colunas obrigatórias: **NomeCliente**, **Celular**, **Pais**, **EMail**, em qualquer ordem. Os nomes diferenciam maiúsculas/minúsculas; espaços externos são removidos. Cabeçalhos obrigatórios repetidos são inválidos.
 - Todas as outras colunas são ignoradas, inclusive uma coluna vazia final. A prévia mostra somente os quatro campos utilizados.
 - **NomeCliente e Celular precisam estar preenchidos em cada linha.** A validação ocorre antes do agrupamento: outra linha com o mesmo telefone não recupera uma linha sem nome ou celular.

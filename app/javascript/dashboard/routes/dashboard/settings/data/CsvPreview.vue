@@ -1,6 +1,8 @@
 <script setup>
 import { ref, watch } from 'vue';
 import Papa from 'papaparse';
+// FORK: Match server detection for both file sources.
+import { csvDelimiter } from 'customDashboard/helpers/csvDelimiter';
 import Banner from 'dashboard/components-next/banner/Banner.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
@@ -21,8 +23,10 @@ watch(
   () => props.file,
   (file, _, onCleanup) => {
     let cancelled = false;
+    const reader = new FileReader();
     onCleanup(() => {
       cancelled = true;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
     });
     headers.value = [];
     rows.value = [];
@@ -30,55 +34,72 @@ watch(
     needsServerValidation.value = false;
     isLoading.value = true;
 
-    // Decode without byte chunks to preserve UTF-8 characters at chunk boundaries.
-    Papa.parse(file, {
-      // FORK: Data7 delimiters are inferred; the server remains authoritative.
-      delimiter: props.data7 ? '' : ',',
-      skipEmptyLines: true,
-      preview: PREVIEW_ROWS + 1,
-      worker: true,
-      complete: ({ data, errors }) => {
-        if (cancelled) return;
-
-        headers.value = data[0] || [];
-        rows.value = data.slice(1, PREVIEW_ROWS + 1);
-        // FORK: Never preview ignored business columns from Data7.
-        if (props.data7) {
-          const required = ['NomeCliente', 'Celular', 'Pais', 'EMail'];
-          const positions = required.map(name =>
-            headers.value.findIndex(header => String(header).trim() === name)
-          );
-          needsServerValidation.value = rows.value.some(
-            row => row.length !== headers.value.length
-          );
-          hasError.value =
-            positions.includes(-1) ||
-            required.some(
-              name =>
-                headers.value.filter(header => String(header).trim() === name)
-                  .length > 1
-            ) ||
-            errors.length > 0;
-          headers.value = required;
-          rows.value = rows.value.map(row =>
-            positions.map(position => row[position] || '')
-          );
-
-          isLoading.value = false;
-          return;
-        }
-        hasError.value =
-          errors.length > 0 ||
-          rows.value.some(row => row.length > headers.value.length);
-        isLoading.value = false;
-      },
-      error: () => {
-        if (cancelled) return;
-
+    // FORK: Detect from named headers, not punctuation inside customer values.
+    reader.onload = () => {
+      if (cancelled) return;
+      let delimiter;
+      const content = reader.result.replace(/^\uFEFF/, '');
+      try {
+        delimiter = csvDelimiter(content, props.data7);
+      } catch {
         hasError.value = true;
         isLoading.value = false;
-      },
-    });
+        return;
+      }
+      Papa.parse(content, {
+        delimiter,
+        skipEmptyLines: true,
+        preview: PREVIEW_ROWS + 1,
+        worker: true,
+        complete: ({ data, errors }) => {
+          if (cancelled) return;
+
+          headers.value = data[0] || [];
+          rows.value = data.slice(1, PREVIEW_ROWS + 1);
+          // FORK: Never preview ignored business columns from Data7.
+          if (props.data7) {
+            const required = ['NomeCliente', 'Celular', 'Pais', 'EMail'];
+            const positions = required.map(name =>
+              headers.value.findIndex(header => String(header).trim() === name)
+            );
+            needsServerValidation.value = rows.value.some(
+              row => row.length !== headers.value.length
+            );
+            hasError.value =
+              positions.includes(-1) ||
+              required.some(
+                name =>
+                  headers.value.filter(header => String(header).trim() === name)
+                    .length > 1
+              ) ||
+              errors.length > 0;
+            headers.value = required;
+            rows.value = rows.value.map(row =>
+              positions.map(position => row[position] || '')
+            );
+
+            isLoading.value = false;
+            return;
+          }
+          hasError.value =
+            errors.length > 0 ||
+            rows.value.some(row => row.length > headers.value.length);
+          isLoading.value = false;
+        },
+        error: () => {
+          if (cancelled) return;
+
+          hasError.value = true;
+          isLoading.value = false;
+        },
+      });
+    };
+    reader.onerror = () => {
+      if (cancelled) return;
+      hasError.value = true;
+      isLoading.value = false;
+    };
+    reader.readAsText(file);
   },
   { immediate: true }
 );

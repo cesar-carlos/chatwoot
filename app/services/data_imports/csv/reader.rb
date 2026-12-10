@@ -14,7 +14,9 @@ class DataImports::Csv::Reader
     @attachment.open do |source|
       Tempfile.create(['contacts-utf8', '.csv']) do |file|
         transcode(source, file)
-        csv = CSV.new(file, headers: true, skip_blanks: true, max_field_size: DataImports::Csv::UploadValidator::MAX_FIELD_SIZE)
+        # FORK: Share header-based delimiter detection with Data7.
+        separator = Custom::DataImports::Csv::Delimiter.detect(file)
+        csv = CSV.new(file, headers: true, col_sep: separator, skip_blanks: true, max_field_size: DataImports::Csv::UploadValidator::MAX_FIELD_SIZE)
         row = csv.shift
         read_headers(csv.headers)
         raise CustomExceptions::DataImport::InvalidCsvError, 'The CSV must contain at least one contact row.' unless row

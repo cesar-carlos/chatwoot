@@ -624,7 +624,7 @@
       "ROW_ERRORS": "Erros nas linhas",
       "SOURCE": "Arquivo CSV",
       "FILE": "Arquivo CSV de contatos",
-      "HELP": "Use os nomes de coluna do modelo e as etiquetas existentes. Até 250.000 linhas e 1 MiB por campo.",
+      "HELP": "Use os nomes de coluna do modelo e as etiquetas existentes. Até 250.000 linhas e 1 MiB por campo. Vírgula, ponto e vírgula, tabulação e linha vertical são detectados automaticamente.",
       "SILENT_UPDATES": "Os contatos correspondentes serão atualizados. A importação não aciona automações de contatos nem webhooks.",
       "INVALID_FILE": "Selecione um arquivo CSV com dados e tamanho de até 50 MiB.",
       "SAMPLE": "Baixar modelo CSV",

@@ -104,3 +104,14 @@ Validação desta revisão (10/12/2026): 270 exemplos Rails na regressão ampla 
 - Os três casos foram reproduzidos por testes que falharam antes da correção. A revisão não altera o contrato da API nem exige migração.
 
 Validação da revisão: 71 testes Vitest aprovados em 13 arquivos, ESLint e `git diff --check` sem erros; inventário com 898 marcadores FORK. Os testes Rails da entrega anterior permanecem como evidência do backend, que não foi alterado nesta revisão. Sem acesso à produção.
+## Separadores CSV e Data7
+
+Ambas as fontes detectam automaticamente vírgula (`,`), ponto e vírgula (`;`), tabulação e linha vertical (`|`). O arquivo continua com extensão `.csv`; a seleção de um separador no formulário não é necessária. Os cabeçalhos e as regras de identidade de cada fonte continuam iguais.
+
+A detecção compara os nomes reconhecidos no primeiro registro lógico não vazio, respeitando aspas. O conteúdo dos contatos não decide o separador. Cabeçalhos ambíguos são rejeitados antes de importar; use o mesmo separador em todo o arquivo. CSV de uma coluna reconhecida continua aceito. Separadores, aspas duplas e quebras de linha dentro de valores precisam estar escapados conforme CSV (aspas duplas duplicadas dentro de campos entre aspas).
+
+A prévia usa os mesmos quatro candidatos e critério de cabeçalho; arquivos ambíguos exibem o aviso existente sem mostrar uma associação duvidosa. A validação definitiva permanece no servidor. UTF-8 com BOM é aceito; a recuperação restrita de linhas Data7 permanece limitada ao layout de exportação documentado.
+
+Implementação: `Custom::DataImports::Csv::Delimiter`, compartilhado pelos leitores CSV/Data7, e helper `csvDelimiter` na prévia. Sem migrações ou alterações em produção. A mudança está em worktree própria e preserva a implementação de múltiplas etiquetas ainda não publicada.
+
+Validação local (10/12/2026): 83 exemplos RSpec aprovados, incluindo leitura dos dois formatos, importação completa Data7 por separador, limites, BOM, aspas, campos multilinha e regressão de recuperação de linhas; 14 testes Vitest de prévia aprovados. ESLint, RuboCop, `git diff --check` e inventário FORK (895 marcadores) conferidos. PostgreSQL/Redis de teste isolados; nenhuma chamada ou alteração em produção.

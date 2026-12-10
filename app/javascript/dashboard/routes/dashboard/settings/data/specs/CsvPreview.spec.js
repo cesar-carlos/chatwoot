@@ -93,3 +93,54 @@ describe('Data7 preview', () => {
     wrapper.unmount();
   });
 });
+
+// FORK: Preview and server accept the same four delimiters.
+describe('automatic separator preview', () => {
+  [',', ';', '\t', '|'].forEach(separator => {
+    [false, true].forEach(data7 => {
+      it(`previews ${data7 ? 'Data7' : 'CSV'} using ${JSON.stringify(separator)}`, async () => {
+        const columns = data7
+          ? ['NomeCliente', 'Celular', 'Pais', 'EMail', 'Ignored']
+          : ['name', 'phone_number', 'country', 'email', 'extra'];
+        const encode = values =>
+          values
+            .map(value => `"${value.replaceAll('"', '""')}"`)
+            .join(separator);
+        const text =
+          '\uFEFF' +
+          encode(columns) +
+          '\r\n' +
+          encode([
+            'Jane, |;\t Doe',
+            '+5566998765432',
+            'BR',
+            'jane@example.com',
+            'SECRET',
+          ]) +
+          '\r\n';
+        const wrapper = mount(CsvPreview, {
+          props: { file: csv(text), data7 },
+          global: { mocks: { $t: key => key } },
+        });
+        await vi.waitFor(() =>
+          expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+        );
+        expect(wrapper.findAll('tbody td')[0].text()).toBe('Jane, |;\t Doe');
+        expect(wrapper.findAll('tbody td')[3].text()).toBe('jane@example.com');
+        if (data7) expect(wrapper.text()).not.toContain('SECRET');
+        wrapper.unmount();
+      });
+    });
+  });
+  it('does not display an ambiguous mapping', async () => {
+    const wrapper = mount(CsvPreview, {
+      props: { file: csv('name,email;phone_number\nJane,a;b\n') },
+      global: { mocks: { $t: key => key } },
+    });
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('DATA_IMPORTS.CSV.PREVIEW_ERROR')
+    );
+    expect(wrapper.findAll('tbody tr')).toHaveLength(0);
+    wrapper.unmount();
+  });
+});

@@ -45,13 +45,7 @@ class Custom::DataImports::Data7::Reader
   end
 
   def parser(content)
-    # Prefer a separator that actually exposes the required named columns.
-    delimiter = [';', ','].max_by do |separator|
-      columns = CSV.parse_line(content.lines.first.to_s, col_sep: separator)&.map { |header| header.to_s.strip }
-      (HEADERS & Array(columns)).length
-    rescue CSV::MalformedCSVError
-      0
-    end
+    delimiter = Custom::DataImports::Csv::Delimiter.detect(StringIO.new(content), headers: HEADERS, strip: true)
     columns = Array(CSV.parse_line(content.lines.first.to_s, col_sep: delimiter)).map { |header| header.to_s.strip }
     return Custom::DataImports::Data7::SalesRows.new(content, delimiter) if columns == Custom::DataImports::Data7::RowRecovery::EXPORT_HEADERS
 

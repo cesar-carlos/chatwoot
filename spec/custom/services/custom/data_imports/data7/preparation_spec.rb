@@ -32,6 +32,20 @@ RSpec.describe Custom::DataImports::Data7::Preparation do
     end
   end
 
+  [',', ';', "\t", '|'].each do |separator|
+    it "imports and labels Data7 contacts with #{separator.inspect}" do
+      content = CSV.generate(col_sep: separator) do |csv|
+        csv << %w[NomeCliente Celular Pais EMail]
+        csv << ['Example', '66998765432', 'BR', 'example@example.com']
+      end
+      prepare(content)
+      finish
+      expect(data_import).to be_completed
+      expect(account.contacts.first).to have_attributes(name: 'Example', phone_number: '+5566998765432', email: 'example@example.com')
+      expect(account.contacts.first.label_list).to include('data7')
+    end
+  end
+
   it 'accepts reordered columns and BOM while suppressing contact callbacks' do
     data_import
     allow(Rails.configuration.dispatcher).to receive(:dispatch)
