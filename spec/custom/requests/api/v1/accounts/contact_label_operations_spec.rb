@@ -81,4 +81,22 @@ RSpec.describe 'Contact label operations API', type: :request do
       expect(ContactLabelOperation.count).to eq(0)
     end
   end
+
+  it 'reports only eligible contacts in a removal review and its final counts' do
+    tagged = create(:contact, :with_email, contact_type: :lead, account: account)
+    create(:contact, :with_email, contact_type: :lead, account: account)
+    tagged.add_labels([label.title])
+    post url, params: { operation: 'remove', source_label_id: label.id, selection: { mode: 'all' } },
+              headers: agent.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:accepted)
+    record = ContactLabelOperation.last
+    Custom::Contacts::PrepareLabelOperationJob.perform_now(record.id)
+    get "#{url}/#{record.id}", headers: agent.create_new_auth_token
+    expect(response.parsed_body).to include('total' => 1, 'expected_changes' => 1, 'counts' => { 'pending' => 1 })
+    post "#{url}/#{record.id}/confirm", headers: agent.create_new_auth_token
+    Custom::Contacts::ExecuteLabelOperationJob.perform_now(record.id)
+    get "#{url}/#{record.id}", headers: agent.create_new_auth_token
+    expect(response.parsed_body).to include('status' => 'completed', 'total' => 1, 'counts' => { 'changed' => 1 })
+    expect(tagged.reload.label_list).to be_empty
+  end
 end

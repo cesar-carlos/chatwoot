@@ -20,7 +20,9 @@ class Custom::Contacts::LabelOperationPreparation
   def snapshot_contacts
     selection = Custom::Contacts::LabelSelection.new(account: @record.account, user: @record.user, options: @record.selection)
     # One INSERT SELECT freezes the set; no pagination drift while contacts change.
-    ids = selection.validate!.contacts.reorder(nil).reselect('contacts.id').distinct.to_sql
+    contacts = selection.validate!.contacts
+    contacts = contacts.tagged_with(@record.label_snapshot.dig('source', 'title')) if %w[remove replace].include?(@record.operation)
+    ids = contacts.reorder(nil).reselect('contacts.id').distinct.to_sql
     ContactLabelOperationItem.connection.execute(<<~SQL.squish)
       INSERT INTO contact_label_operation_items (contact_label_operation_id, contact_id, status)
       SELECT #{@record.id.to_i}, selected.id, 'pending' FROM (#{ids}) selected

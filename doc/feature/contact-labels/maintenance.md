@@ -41,7 +41,9 @@ A criação no seletor é imediata: cancelar a revisão não exclui a etiqueta c
 
 A seleção respeita a precedência real da tela: busca, ativos, etiqueta lateral, segmento/filtros ou listagem completa. Reutiliza `Contacts::FilterService` e a seleção existente de exportação; busca/ativos conservam a semântica dos endpoints atuais. A listagem completa segue `resolved_contacts`, inclusive o comportamento de `crm_v2` para visitantes ocultos.
 
-Os IDs são persistidos em uma única instrução `INSERT SELECT` na preparação. Nenhuma mudança de etiquetas ocorre nessa fase. A revisão expira **30 minutos após ficar pronta**. Novos contatos encontrados depois não entram no lote. Alterações nas etiquetas entre revisão e execução podem mudar a quantidade efetivamente alterada; a quantidade prevista não é promessa de resultado fixo. Um contato excluído após preparação é contabilizado como ignorado.
+Para **remover ou substituir**, a preparação cruza o alcance escolhido com os contatos que possuem a etiqueta de origem, diretamente na consulta SQL. Somente esses contatos entram no lote e no total revisado; contatos sem a etiqueta não geram itens nem são percorridos pelo worker. A operação de adicionar mantém o comportamento existente. A otimização se aplica a novas revisões; operações já preparadas conservam seu conjunto de IDs. Por exemplo, em uma seleção de 10.000 contatos com apenas 200 portadores da etiqueta, a revisão e o processamento incluem somente os 200.
+
+Os IDs são persistidos em uma única instrução `INSERT SELECT` na preparação. Nenhuma mudança de etiquetas ocorre nessa fase. A revisão expira **30 minutos após ficar pronta**. Novos contatos encontrados depois não entram no lote. Contatos que só recebem a etiqueta de origem depois da preparação também ficam de fora; é necessária uma nova revisão para incluí-los. Se um contato do lote perder a origem antes da execução, permanece contabilizado como sem alteração. Alterações nas etiquetas entre revisão e execução podem mudar a quantidade efetivamente alterada; a quantidade prevista não é promessa de resultado fixo. Um contato excluído após preparação é contabilizado como ignorado.
 
 IDs explícitos de outra conta, escopos contraditórios, filtros inválidos, etiquetas inexistentes e tipos incorretos são rejeitados. Falhas não fazem a seleção recair em “todos”. Mudar o formulário ou o contexto durante a preparação invalida a resposta anterior na interface. Trocar de conta/fechar desmonta o diálogo e interrompe o acompanhamento local.
 
@@ -157,3 +159,9 @@ A publicação conjunta foi validada novamente com **427 exemplos RSpec e 100 te
 - [Regressões de processamento](../../../spec/custom/services/custom/contacts/label_operation_execution_spec.rb), [concorrência](../../../spec/custom/services/custom/contacts/silent_label_change_concurrency_spec.rb) e [contrato da API](../../../spec/custom/requests/api/v1/accounts/contact_label_operations_spec.rb).
 
 Para repetir testes, siga as [regras de ambiente local](../../../.cursor/rules/chatwoot-dev-commands.mdc), inicialize o rbenv antes de Ruby/Bundler e use banco e Redis exclusivos de teste. Os resultados acima registram as execuções de cada revisão; não equivalem a uma validação em produção.
+
+## Otimização da seleção — 10/12/2026
+
+O filtro de origem é aplicado em SQL antes de criar os itens de remoção/substituição, reutilizando a seleção e o mecanismo de etiquetas existentes. Sem novas migrações, dependências, mudanças de permissões ou marcadores upstream.
+
+Validação local: **65 exemplos RSpec aprovados**, cobrindo os serviços de etiquetas, a API de manutenção e a política Enterprise de contatos. Inclui elegibilidade, escopos, isolamento entre contas, etiquetas de conversas, lote vazio, edição concorrente e totais da revisão/resultado. RuboCop direcionado e `git diff --check` aprovados. A validação descrita é local; a implantação em produção exige autorização e procedimento separados.

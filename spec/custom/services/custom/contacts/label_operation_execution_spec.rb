@@ -240,4 +240,57 @@ RSpec.describe Custom::Contacts::LabelOperationExecution do
     expect(record.reload.status).to eq('ready')
     expect(record.error_code).to be_nil
   end
+
+  %w[remove replace].each do |operation|
+    it "snapshots only contacts with the source label for #{operation}" do
+      source
+      contact.add_labels(%w[old keep])
+      unrelated = create(:contact, :with_email, contact_type: :lead, account: account)
+      create(:conversation, account: account, contact: unrelated).add_labels(['old'])
+      foreign = create(:contact, :with_email, contact_type: :lead)
+      foreign.add_labels(['old'])
+      record = prepare(operation: operation)
+      expect(record.items.pluck(:contact_id)).to eq([contact.id])
+      expect(record.expected_changes).to eq(1)
+      unrelated.add_labels(['old'])
+      execute(record)
+      expect(record.items.pluck(:status)).to eq(['changed'])
+      expect(contact.reload.label_list).to match_array(operation == 'remove' ? ['keep'] : %w[keep new])
+      expect(unrelated.reload.label_list).to eq(['old'])
+      expect(foreign.reload.label_list).to eq(['old'])
+    end
+  end
+
+  %w[selected search filtered label active].each do |mode|
+    it "intersects source-label eligibility with the #{mode} scope" do
+      source
+      create(:label, account: account, title: 'segment')
+      contact.add_labels(%w[old segment])
+      outside = create(:contact, :with_email, contact_type: :lead, account: account, name: 'Outside')
+      outside.add_labels(['old'])
+      untagged = create(:contact, :with_email, contact_type: :lead, account: account)
+      selections = {
+        'selected' => { mode: mode, ids: [contact.id, untagged.id] },
+        'search' => { mode: mode, q: contact.name },
+        'filtered' => { mode: mode, payload: [{ attribute_key: 'name', filter_operator: 'equal_to',
+                                                values: [contact.name], query_operator: nil }] },
+        'label' => { mode: mode, label: 'segment' },
+        'active' => { mode: mode }
+      }
+      allow(OnlineStatusTracker).to receive(:get_available_contact_ids).with(account.id).and_return([contact.id, untagged.id])
+      record = prepare(operation: 'remove', selection: selections.fetch(mode))
+      expect(record.items.pluck(:contact_id)).to eq([contact.id])
+      expect(record.expected_changes).to eq(1)
+    end
+  end
+
+  it 'completes an empty removal without processing unlabelled contacts' do
+    record = prepare(operation: 'remove')
+    expect(record.items).to be_empty
+    expect(record.expected_changes).to eq(0)
+    expect(Custom::Contacts::SilentLabelChange).not_to receive(:new)
+    execute(record)
+    expect(record.status).to eq('completed')
+    expect(contact.reload.label_list).to be_empty
+  end
 end
