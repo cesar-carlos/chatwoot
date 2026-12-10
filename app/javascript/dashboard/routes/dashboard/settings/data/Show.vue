@@ -258,17 +258,14 @@ onBeforeUnmount(() => {
       <div v-if="dataImport" class="flex flex-col gap-4">
         <!-- FORK: Show the import classification even after its catalogue entry is deleted. -->
         <p
-          v-if="dataImport.contact_label"
+          v-for="label in dataImport.contact_labels ||
+          [dataImport.contact_label].filter(Boolean)"
+          :key="label.id"
           class="text-body-main text-n-slate-11"
         >
           {{ $t('IMPORT_LABEL.TITLE') }}:
-          {{
-            dataImport.contact_label.title ||
-            dataImport.contact_label.original_title
-          }}
-          {{
-            dataImport.contact_label.deleted ? $t('IMPORT_LABEL.DELETED') : ''
-          }}
+          {{ label.title || label.original_title }}
+          {{ label.deleted ? $t('IMPORT_LABEL.DELETED') : '' }}
         </p>
         <ImportSummaryTiles :data-import="dataImport" />
         <Data7Summary

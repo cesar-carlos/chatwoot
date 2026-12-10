@@ -79,7 +79,7 @@ describe('NewImportDialog', () => {
     });
     wrapper
       .findComponent({ name: 'ImportContactLabel' })
-      .vm.$emit('update:modelValue', 7);
+      .vm.$emit('update:modelValue', [7, 8]);
     const input = wrapper.get('input[type="file"]');
     Object.defineProperty(input.element, 'files', {
       value: [
@@ -96,7 +96,7 @@ describe('NewImportDialog', () => {
       expect.objectContaining({
         source_provider: 'csv',
         file_format: 'data7',
-        contact_label_id: 7,
+        contact_label_ids: [7, 8],
         import_types: ['contacts'],
       }),
       expect.any(Function)
@@ -109,7 +109,7 @@ describe('NewImportDialog', () => {
     const wrapper = mountDialog({ initialSource: 'csv' });
     wrapper
       .findComponent({ name: 'ImportContactLabel' })
-      .vm.$emit('update:modelValue', 7);
+      .vm.$emit('update:modelValue', [7, 8]);
     const input = wrapper.get('input[type="file"]');
     Object.defineProperty(input.element, 'files', {
       value: [new File(['name\nJane'], 'contacts.csv')],
@@ -119,7 +119,7 @@ describe('NewImportDialog', () => {
     await wrapper.get('[data-test="confirm"]').trigger('click');
     await flushPromises();
     expect(DataImportsAPI.createFile).toHaveBeenCalledWith(
-      expect.objectContaining({ contact_label_id: 7 }),
+      expect.objectContaining({ contact_label_ids: [7, 8] }),
       expect.any(Function)
     );
   });
@@ -169,10 +169,10 @@ describe('NewImportDialog', () => {
     DataImportsAPI.validateSource.mockClear();
     wrapper
       .findComponent({ name: 'ImportContactLabel' })
-      .vm.$emit('update:modelValue', 7);
+      .vm.$emit('update:modelValue', [7, 8]);
     await flushPromises();
     expect(DataImportsAPI.validateSource).toHaveBeenCalledWith(
-      expect.objectContaining({ contact_label_id: 7 })
+      expect.objectContaining({ contact_label_ids: [7, 8] })
     );
   });
 

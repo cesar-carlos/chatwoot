@@ -79,8 +79,8 @@
     "RETRY": "Retry loading labels"
   },
   "IMPORT_LABEL": {
-    "TITLE": "Label for imported contacts (optional)",
-    "HELP": "Added to created and matched contacts without removing existing labels.",
+    "TITLE": "Labels for imported contacts (optional)",
+    "HELP": "Added to new and matched contacts, preserving existing labels.",
     "CLEAR": "Clear",
     "NEW": "New label",
     "RETRY": "Reload labels",
@@ -90,7 +90,8 @@
     "LOAD_ERROR": "Could not load labels. Try again.",
     "CREATE_ERROR": "Could not create the label. Check its name and your permissions.",
     "UNAVAILABLE": "The selected label is no longer available. Choose another label.",
-    "DELETED": "(deleted)"
+    "DELETED": "(deleted)",
+    "REMOVE": "Remove {name}"
   },
   "DATA7": {
     "DEFAULT_NAME": "Data7 import - {date}",

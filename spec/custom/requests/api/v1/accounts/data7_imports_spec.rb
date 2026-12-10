@@ -18,6 +18,15 @@ RSpec.describe 'Data7 import API', type: :request do
     expect(account.data_imports.last.source_metadata).to include('file_format' => 'data7', 'contact_label' => include('id' => label.id))
   end
 
+  it 'retains all selected labels for Data7 multipart imports' do
+    other = create(:label, account: account)
+    selections = params.except(:contact_label_id).merge(contact_label_ids: [label.id, other.id])
+    post api_v1_account_data_imports_url(account_id: account.id), params: selections, headers: admin.create_new_auth_token
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body['contact_labels'].pluck('id')).to eq([label.id, other.id])
+    expect(account.data_imports.last.source_metadata['contact_labels'].pluck('id')).to eq([label.id, other.id])
+  end
+
   [[], {}, 'unknown'].each do |format|
     it "rejects malformed format #{format.inspect}" do
       post api_v1_account_data_imports_url(account_id: account.id), params: params.except(:import_file).merge(file_format: format),

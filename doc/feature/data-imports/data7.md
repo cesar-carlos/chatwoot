@@ -108,3 +108,7 @@ Não requer migração de banco, dependência nova ou credencial externa. A publ
 - A revisão compara todos os quatro campos e avisos dos 8.180 registros do arquivo real com a extração anteriormente validada, usando hashes apenas para comparação local. Nenhum dado de cliente é publicado. As contagens esperadas permanecem 618 grupos de telefone e 5.784 rejeições de conteúdo.
 
 Validação desta revisão: **353 exemplos RSpec** na suíte principal e **35 exemplos** na verificação final direcionada (inclui o teste adicional de linha física e a comparação do modelo), todos aprovados. Esses totais possuem testes em comum e não devem ser somados. **51 testes Vitest** aprovados. RuboCop/ESLint direcionados e `git diff --check` sem falhas; inventário FORK atualizado. O arquivo original não foi modificado, e a comparação integral preservou os quatro campos e avisos dos 8.180 registros. Banco, Redis, armazenamento e logs locais de teste removidos ao concluir. Sem publicação ou acesso à produção.
+
+### Seleção de etiquetas na interface
+
+Data7 usa o [seletor compartilhado da importação](README.md#etiquetas-opcionais-do-lote): permite escolher várias etiquetas existentes ou criar uma nova em modal. Todas são adicionadas aos contatos criados e aos cadastros existentes encontrados nas linhas válidas, preservando as etiquetas anteriores. A seleção não é lida das colunas extras do Data7, que continuam ignoradas. Cancelar a importação não exclui uma etiqueta já criada.

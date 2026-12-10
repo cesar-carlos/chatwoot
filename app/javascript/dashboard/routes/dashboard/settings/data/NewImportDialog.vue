@@ -62,7 +62,7 @@ const validationState = ref('idle');
 const validationMessage = ref('');
 const isCreating = ref(false);
 // FORK: Optional contact classification is shared by all sources.
-const contactLabelId = ref(null);
+const contactLabelIds = ref([]);
 const labelBusy = ref(false);
 let validationRequestId = 0;
 
@@ -112,8 +112,9 @@ const validationPayload = () => ({
   ...(sourceConfig.value.requiresDomain ? { domain: domain.value.trim() } : {}),
   import_types: selectedImportTypes.value,
   // FORK: Omit classification when no contact import was selected.
-  ...(selectedImportTypes.value.includes('contacts') && contactLabelId.value
-    ? { contact_label_id: contactLabelId.value }
+  ...(selectedImportTypes.value.includes('contacts') &&
+  contactLabelIds.value.length
+    ? { contact_label_ids: contactLabelIds.value }
     : {}),
 });
 
@@ -216,7 +217,7 @@ const removeFile = () => {
 };
 
 // FORK: Changing classification also invalidates an in-flight source validation.
-watch(contactLabelId, () => {
+watch(contactLabelIds, () => {
   invalidateValidation();
   if (
     !isFile.value &&
@@ -243,7 +244,7 @@ watch(sourceProvider, () => {
 watch(selectedImportTypes, () => {
   // FORK: Do not retain a hidden classification or loading gate.
   if (!selectedImportTypes.value.includes('contacts')) {
-    contactLabelId.value = null;
+    contactLabelIds.value = [];
     labelBusy.value = false;
   }
   invalidateValidation();
@@ -256,7 +257,7 @@ watch(
   () => props.show,
   show => {
     // FORK: A new dialog must not inherit a previous import classification.
-    contactLabelId.value = null;
+    contactLabelIds.value = [];
     labelBusy.value = false;
     if (show) {
       sourceProvider.value =
@@ -288,11 +289,13 @@ watch(
     :disable-close="isCreating"
     :is-loading="isCreating || validationState === 'validating'"
     width="2xl"
+    content-class="[scrollbar-width:thin] dark:[color-scheme:dark]"
     overflow-y-auto
     @confirm="createImport"
     @close="closeDrawer"
   >
-    <div class="flex flex-col gap-5">
+    <!-- FORK: Reserve space between scrolling content and the scrollbar. -->
+    <div class="flex min-w-0 flex-col gap-5 py-1 ps-1 pe-4">
       <fieldset :disabled="isCreating">
         <legend class="mb-2 text-heading-3 text-n-slate-12">
           {{ $t('DATA_IMPORTS.DRAWER.SOURCE') }}
@@ -342,7 +345,8 @@ watch(
       <!-- FORK: Classification uses the existing label catalogue and creation API. -->
       <ImportContactLabel
         v-if="show && selectedImportTypes.includes('contacts')"
-        v-model="contactLabelId"
+        v-model="contactLabelIds"
+        multiple
         :inert="isCreating"
         @busy="labelBusy = $event"
       />
@@ -368,7 +372,7 @@ watch(
       />
 
       <div v-if="isFile" class="flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <label for="contact-csv-file" class="text-heading-3 text-n-slate-12">
             {{ $t('DATA_IMPORTS.CSV.FILE') }}
           </label>

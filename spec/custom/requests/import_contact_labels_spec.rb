@@ -20,6 +20,34 @@ RSpec.describe 'Import contact classification', type: :request do
       expect(response.parsed_body.dig('contact_label', 'id')).to eq(label.id)
       expect(account.data_imports.last.source_metadata.dig('contact_label', 'title')).to eq(label.title)
     end
+
+    it "persists multiple labels for #{provider}" do
+      other = create(:label, account: account)
+      params = { source_provider: provider, access_token: 'fake-token', domain: 'acme.freshdesk.com',
+                 import_types: ['contacts'], contact_label_ids: [label.id, other.id] }
+      params[:import_file] = Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/contacts.csv'), 'text/csv') if provider == 'csv'
+      post api_v1_account_data_imports_url(account_id: account.id), params: params, headers: admin.create_new_auth_token
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body['contact_labels'].pluck('id')).to eq([label.id, other.id])
+    end
+  end
+
+  [nil, '1', { id: 1 }, [true]].each do |selection|
+    it "rejects malformed multiple labels #{selection.inspect} before creating an import" do
+      post api_v1_account_data_imports_url(account_id: account.id),
+           params: { source_provider: 'intercom', access_token: 'fake', contact_label_ids: selection },
+           headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(account.data_imports.count).to eq(0)
+    end
+  end
+
+  it 'rejects a foreign label in a multi-selection' do
+    post api_v1_account_data_imports_url(account_id: account.id),
+         params: { source_provider: 'intercom', access_token: 'fake', contact_label_ids: [label.id, create(:label).id] },
+         headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(account.data_imports.count).to eq(0)
   end
 
   it 'rejects another account label without creating an import' do

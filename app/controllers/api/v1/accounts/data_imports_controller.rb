@@ -20,7 +20,7 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
 
   def validate_source
     # FORK: Validate account-scoped contact classification before remote credentials.
-    Custom::DataImports::ContactLabel.validate!(Current.account, params[:contact_label_id], import_types)
+    Custom::DataImports::ContactLabel.validate_params!(Current.account, params, import_types)
     totals = DataImports::Source.validate_source(params[:source_provider], permitted_params.to_h.symbolize_keys, import_types)
     render json: { valid: true, totals: totals }
   rescue ArgumentError => e
@@ -124,12 +124,13 @@ class Api::V1::Accounts::DataImportsController < Api::V1::Accounts::BaseControll
     raise ArgumentError, 'Import types must be an array.' if params.key?(:import_types) && !params[:import_types].is_a?(Array)
 
     # FORK: Reject malformed label IDs instead of silently dropping them in strong params.
-    Custom::DataImports::ContactLabel.validate!(Current.account, params[:contact_label_id],
-                                                params[:import_types] || DataImports::Source.import_types(params[:source_provider]))
+    Custom::DataImports::ContactLabel.validate_params!(Current.account, params,
+                                                       params[:import_types] || DataImports::Source.import_types(params[:source_provider]))
     # FORK: Do not silently drop malformed multipart format values.
     raise ArgumentError, 'Unsupported import file format.' if params.key?(:file_format) && params[:file_format] != 'data7'
 
-    params.permit(:file_format, :contact_label_id, :name, :source_provider, :access_token, :domain, :import_file, import_types: [])
+    params.permit(:file_format, :contact_label_id, :name, :source_provider, :access_token, :domain, :import_file, import_types: [],
+                                                                                                                  contact_label_ids: [])
   end
 
   def creation_service

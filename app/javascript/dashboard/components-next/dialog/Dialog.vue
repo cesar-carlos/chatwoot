@@ -48,6 +48,8 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // FORK: Allow import forms to style their scroll area without affecting other dialogs.
+  contentClass: { type: String, default: '' },
   overflowYAuto: {
     type: Boolean,
     default: false,
@@ -170,7 +172,10 @@ defineExpose({ open, close });
           </div>
           <div
             class="flex min-h-0 flex-1 flex-col"
-            :class="overflowYAuto ? 'overflow-y-auto' : 'overflow-hidden'"
+            :class="[
+              overflowYAuto ? 'overflow-y-auto' : 'overflow-hidden',
+              contentClass,
+            ]"
           >
             <slot v-if="isOpen" />
           </div>

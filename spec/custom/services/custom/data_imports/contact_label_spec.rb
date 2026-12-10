@@ -9,6 +9,16 @@ RSpec.describe Custom::DataImports::ContactLabel do
                          source_metadata: { contact_label: { id: label.id, title: label.title } })
   end
 
+  it 'validates multiple IDs, deduplicates selections and rejects malformed collections' do
+    expect(described_class.validate_params!(account, { contact_label_ids: [label.id, label.id.to_s] }, ['contacts'])).to eq([label])
+    [nil, '1', {}, [nil], [true], [[1]], (1..101).to_a].each do |ids|
+      expect { described_class.validate_params!(account, { contact_label_ids: ids }, ['contacts']) }.to raise_error(ArgumentError)
+    end
+    expect do
+      described_class.validate_params!(account, { contact_label_ids: [label.id], contact_label_id: label.id }, ['contacts'])
+    end.to raise_error(ArgumentError)
+  end
+
   it 'rejects labels from another account' do
     expect { described_class.validate!(account, create(:label).id, ['contacts']) }.to raise_error(ArgumentError)
   end
@@ -76,6 +86,19 @@ RSpec.describe Custom::DataImports::ContactLabel do
         existing.add_labels(['existing'])
         expect(import_contact.id).to eq(existing.id)
         expect(existing.reload.label_list).to contain_exactly('existing', 'imported')
+      end
+
+      it 'adds all selected labels to new and mapped contacts without removing other labels' do
+        other = create(:label, account: account, title: 'other')
+        data_import.update!(source_metadata: data_import.source_metadata.merge(
+          'contact_labels' => [{ 'id' => label.id, 'title' => label.title }, { 'id' => other.id, 'title' => other.title }]
+        ))
+        imported = import_contact
+        imported.add_labels(['existing'])
+        expect(import_contact.id).to eq(imported.id)
+        expect(imported.reload.label_list).to contain_exactly('existing', 'imported', 'other')
+        other.destroy!
+        expect { import_contact }.to raise_error(Custom::DataImports::ContactLabel::Unavailable)
       end
 
       unless provider == 'csv'

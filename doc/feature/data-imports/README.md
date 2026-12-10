@@ -40,20 +40,21 @@ A equivalência usa `PhoneImportLock` para serializar importações concorrentes
 
 Validação local: 148 exemplos RSpec aprovados (24 novos + 124 de regressão), sem chamadas reais aos provedores. Lint Ruby, git diff --check e inventário FORK conferidos.
 
-## Etiqueta opcional do lote
+## Etiquetas opcionais do lote
 
-No formulário de Nova importação, selecione uma etiqueta existente ou use **Nova etiqueta**. Disponível para CSV, Data7, Intercom e Freshdesk quando a importação incluir contatos. O campo é opcional.
+No formulário de Nova importação, selecione uma ou mais etiquetas existentes ou use **Nova etiqueta**. Disponível para CSV, Data7, Intercom e Freshdesk quando a importação incluir contatos. O campo é opcional.
 
-A criação usa a API de etiquetas existente e exige perfil de administrador ou função personalizada com `label_manage`. Essa permissão não concede acesso à importação: o usuário também precisa da autorização existente para importar. Consulte a [matriz de permissões de etiquetas](../contact-labels/maintenance.md#objetivo-e-acesso). É imediata: cancelar ou falhar a importação não apaga a etiqueta. Os nomes seguem as mesmas validações do cadastro de etiquetas. Falhas são exibidas no formulário, com recarga do catálogo.
+A criação usa a API de etiquetas existente e exige perfil de administrador ou função personalizada com `label_manage`. Essa permissão não concede acesso à importação: o usuário também precisa da autorização existente para importar. Consulte a [matriz de permissões de etiquetas](../contact-labels/maintenance.md#objetivo-e-acesso). É imediata: cancelar ou falhar a importação não apaga a etiqueta. Os nomes seguem as mesmas validações do cadastro de etiquetas. Falhas são exibidas no modal de criação, que permanece aberto para correção, com recarga do catálogo.
 
-A etiqueta é adicionada aos contatos novos, encontrados e reutilizados por mapeamento anterior. Não substitui etiquetas existentes nem as etiquetas por linha da coluna CSV `labels`; não classifica conversas. Os itens rejeitados não recebem a etiqueta. A atribuição usa as associações existentes, sem callbacks de Contact, webhooks ou automações de contatos.
+Todas as etiquetas selecionadas são adicionadas aos contatos novos, encontrados e reutilizados por mapeamento anterior. Não substitui etiquetas existentes nem as etiquetas por linha da coluna CSV `labels`; não classifica conversas. Os itens rejeitados não recebem as etiquetas. A atribuição usa as associações existentes, sem callbacks de Contact, webhooks ou automações de contatos.
 
 ### Contrato e execução
 
-- `contact_label_id` é opcional em criação/validação, tanto em JSON quanto no multipart CSV. Deve identificar uma etiqueta da mesma conta e só pode acompanhar importação de contatos. Ausência/null mantém o comportamento anterior.
-- `source_metadata.contact_label` guarda ID e título original, preservados em retomadas.
-- A resposta `contact_label` contém `id`, `original_title`, `title` atual e `deleted`; importações sem seleção retornam null. Os detalhes mostram a seleção, inclusive se excluída posteriormente.
-- Cada item bloqueia a etiqueta selecionada e o contato na transação antes de concluir. Atribuição é incremental e idempotente, compatível com os bloqueios de variantes brasileiras.
+- `contact_label_ids` é um array opcional de até 100 IDs em criação/validação JSON; multipart usa campos repetidos `contact_label_ids[]`. IDs devem pertencer à mesma conta, ser inteiros positivos ou strings decimais válidas e acompanhar importação de contatos. Duplicatas são eliminadas; lista vazia significa sem classificação. O limite protege a validação e os bloqueios por item.
+- O campo singular `contact_label_id` continua aceito para clientes anteriores. Enviar os dois formatos com ID singular preenchido retorna 422; tipos inválidos e etiquetas indisponíveis também retornam 422. Rails normaliza arrays de apenas null para array vazio no parsing HTTP.
+- `source_metadata.contact_labels` guarda IDs e títulos originais, preservados em retomadas. O formato singular anterior continua sendo lido; a primeira etiqueta também é mantida em `contact_label` para compatibilidade.
+- A resposta `contact_labels` lista todas as seleções com `id`, `original_title`, `title` atual e `deleted`; sem seleção retorna `[]`. `contact_label` continua retornando a primeira ou null. Os detalhes mostram todas, inclusive as excluídas posteriormente.
+- Cada item bloqueia todas as etiquetas selecionadas em ordem de ID e o contato na transação antes de concluir. Atribuição é incremental e idempotente, compatível com os bloqueios de variantes brasileiras.
 - Renomeações são resolvidas pelo ID. Exclusão interrompe a importação com erro explícito, sem recriação; reiniciar/retomar é rejeitado enquanto a configuração estiver inválida. Crie outra importação com uma etiqueta disponível.
 - Falha de associação desfaz a escrita do contato/item naquela transação. Itens concluídos anteriormente são preservados.
 - Nova importação do CSV de erros exige uma nova seleção. Não há atribuição retroativa nem edição de configuração de lotes concluídos.
@@ -61,11 +62,11 @@ A etiqueta é adicionada aos contatos novos, encontrados e reutilizados por mape
 
 ### Organização e verificação
 
-Os serviços Custom `ContactLabel`, `SilentLabels` e o overlay de criação reutilizam catálogo e associações existentes; os importadores possuem apenas pontos de extensão. A interface reutiliza AddLabel, Input, Button e a API Labels, com composable próprio e traduções en/pt_BR.
+Os serviços Custom `ContactLabel`, `SilentLabels` e o overlay de criação reutilizam catálogo e associações existentes; os importadores possuem apenas pontos de extensão. A interface reutiliza Dialog, Label, AddLabel, Input, Button e a API Labels, com composable próprio e traduções en/pt_BR.
 
 Testes simulados cobrem os três provedores, API multipart/JSON, isolamento de conta, IDs inválidos, exclusão, renomeação, reimportação, rollback, contatos previamente mapeados, callbacks, criação e seleção na interface. As suítes anteriores de importação e nono dígito permanecem na regressão.
 
-Sem migração ou configuração nova. Entrega local; publicação/deploy exigem autorização separada. Rollback pela versão anterior da aplicação mantém os contatos e etiquetas já gravados.
+Sem migração ou configuração nova. Entrega local; publicação/deploy exigem autorização separada. Rollback mantém os contatos e etiquetas já gravados. Antes de voltar a uma versão que só reconhece uma etiqueta, conclua ou interrompa os lotes com múltiplas etiquetas: a versão antiga não aplica toda a seleção ao retomar esses lotes.
 
 Validação inicial da etiqueta por lote: 216 exemplos RSpec e 15 testes Vitest aprovados; RuboCop, ESLint e git diff --check aprovados. Execução local isolada com provedores simulados, sem produção.
 
@@ -82,3 +83,24 @@ Validação da revisão: regressões Rails dos três provedores e API aprovadas,
 ## Fonte Data7
 
 A fonte CSV especializada **Data7** reutiliza upload, execução em segundo plano, etiqueta de lote e bloqueios existentes. Suas regras específicas de campos obrigatórios, agrupamento e preenchimento sem sobrescrita estão em [Importação Data7](data7.md), incluindo a recuperação restrita das linhas desalinhadas e os resultados de duas importações locais de `D:\modelo.csv`. As regras Data7 não substituem as regras do CSV genérico descritas acima.
+
+### Interface revisada — múltiplas etiquetas
+
+- CSV, Data7, Intercom e Freshdesk usam o mesmo seletor quando há importação de contatos.
+- Cada seleção aparece como etiqueta removível; adicionar outra preserva as anteriores. **Limpar** remove somente a seleção do formulário, sem alterar contatos ou excluir etiquetas.
+- O seletor fecha após cada escolha, ao clicar fora ou pressionar Escape. Selecionar novamente o mesmo ID não duplica a seleção.
+- **Nova etiqueta** abre um Dialog sobre a importação. Confirmar cria pelo endpoint existente, adiciona à seleção e fecha somente o modal de criação; cancelar preserva a importação. Durante a requisição, nova confirmação e fechamento ficam bloqueados.
+- O modal principal mantém título e ações fora da área de rolagem. Há espaço para foco e barra fina, com cores nativas escuras no tema escuro. Opções de fonte quebram em duas colunas em telas pequenas; controles e textos quebram sem alargar o modal.
+- A manutenção em lote de etiquetas continua usando seleção singular no mesmo componente. `multiple` é opt-in e não muda seus contratos.
+- Sem migração de banco, chamadas reais a provedores ou alterações em produção nesta revisão.
+
+Validação desta revisão (10/12/2026): 270 exemplos Rails na regressão ampla aprovados; após a revisão final, 41 exemplos de classificação/API e 6 de Data7 aprovados (incluindo um novo teste multipart). 68 testes Vitest aprovados; os 11 testes do seletor foram repetidos após o ajuste final do aviso de seleção indisponível. ESLint, RuboCop, `git diff --check` e inventário FORK (897 marcadores, cinco novos pontos documentados) conferidos. Verificação visual local com componentes reais e catálogo fictício: seleção múltipla, criação em modal e tela de 390 × 844 px. Nenhum deploy ou chamada a produção.
+
+### Revisão de teclado e estado vazio — 10/12/2026
+
+- Enter nos botões mantém a ativação nativa por teclado. Apenas Enter na busca de etiquetas é impedido de submeter a importação; no campo da nova etiqueta ele continua criando a etiqueta.
+- Escape fecha a lista aberta e devolve foco ao botão de seleção. Com a lista fechada, não intercepta o fechamento do modal pai.
+- O modo múltiplo aceita o valor inicial null/ausente como seleção vazia, sem erro de renderização.
+- Os três casos foram reproduzidos por testes que falharam antes da correção. A revisão não altera o contrato da API nem exige migração.
+
+Validação da revisão: 71 testes Vitest aprovados em 13 arquivos, ESLint e `git diff --check` sem erros; inventário com 898 marcadores FORK. Os testes Rails da entrega anterior permanecem como evidência do backend, que não foi alterado nesta revisão. Sem acesso à produção.

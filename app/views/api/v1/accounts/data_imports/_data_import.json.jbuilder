@@ -37,3 +37,6 @@ json.contact_label Custom::DataImports::ContactLabel.describe(data_import)
 
 # FORK: Identify specialized CSV imports without exposing source credentials.
 json.file_format data_import.source_metadata['file_format']
+
+# FORK: Expose every selected classification while preserving the singular contract.
+json.contact_labels Custom::DataImports::ContactLabel.describe_all(data_import)

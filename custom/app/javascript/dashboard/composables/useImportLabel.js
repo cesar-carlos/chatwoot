@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n';
 import LabelsAPI from 'dashboard/api/labels';
 import { getRandomColor } from 'dashboard/helper/labelColor';
 
-export function useImportLabel(model, emit) {
+export function useImportLabel(model, emit, multiple) {
   const { t } = useI18n();
   const labels = ref([]);
   const busy = ref(false);
@@ -14,16 +14,28 @@ export function useImportLabel(model, emit) {
     active = false;
     generation += 1;
   });
-  const selected = computed(() =>
-    labels.value.find(label => label.id === model.value)
+  const selectedIds = computed(() =>
+    multiple.value ? (model.value ?? []) : [model.value].filter(Boolean)
   );
+  const selected = computed(() =>
+    labels.value.filter(label => selectedIds.value.includes(label.id))
+  );
+  const unavailable = computed(() =>
+    selectedIds.value.some(id => !labels.value.some(label => label.id === id))
+  );
+  const select = id => {
+    emit(
+      'update:modelValue',
+      multiple.value ? [...new Set([...selectedIds.value, id])] : id
+    );
+  };
   const menuItems = computed(() =>
     labels.value.map(label => ({
       label: label.title,
       value: label.id,
       action: 'select',
       thumbnail: { name: label.title, color: label.color },
-      isSelected: label.id === model.value,
+      isSelected: selectedIds.value.includes(label.id),
     }))
   );
 
@@ -36,12 +48,6 @@ export function useImportLabel(model, emit) {
       const response = await LabelsAPI.get(true);
       if (version !== generation) return;
       labels.value = response.data.payload;
-      if (
-        model.value &&
-        !labels.value.some(label => label.id === model.value)
-      ) {
-        error.value = t('IMPORT_LABEL.UNAVAILABLE');
-      }
     } catch {
       if (version === generation) error.value = t('IMPORT_LABEL.LOAD_ERROR');
     } finally {
@@ -50,7 +56,7 @@ export function useImportLabel(model, emit) {
   };
 
   const create = async title => {
-    if (busy.value || !title.trim()) return;
+    if (busy.value || !title.trim()) return false;
     generation += 1;
     const version = generation;
     busy.value = true;
@@ -61,21 +67,33 @@ export function useImportLabel(model, emit) {
         color: getRandomColor(),
         show_on_sidebar: false,
       });
-      if (version !== generation) return;
+      if (version !== generation) return false;
       labels.value = [
         ...labels.value.filter(label => label.id !== data.id),
         data,
       ];
-      emit('update:modelValue', data.id);
+      select(data.id);
+      return true;
     } catch (failure) {
-      if (version !== generation) return;
+      if (version !== generation) return false;
       await load();
-      if (!active) return;
+      if (!active) return false;
       error.value =
         failure?.response?.data?.message || t('IMPORT_LABEL.CREATE_ERROR');
     } finally {
       if (version === generation) busy.value = false;
     }
+    return false;
   };
-  return { selected, menuItems, busy, error, load, create };
+  return {
+    selected,
+    selectedIds,
+    unavailable,
+    select,
+    menuItems,
+    busy,
+    error,
+    load,
+    create,
+  };
 }
