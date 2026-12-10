@@ -135,7 +135,7 @@ Validação desta revisão: 230 exemplos RSpec aprovados; 88 testes Vitest na re
 
 ### Revisão local da interface em 10/12/2026
 
-Esta revisão está na branch local `codex/contact-label-maintenance-review`, em worktree isolada; ainda não publicada nem implantada. Não alterou banco, serviços ou dados de produção.
+Esta revisão foi consolidada com as melhorias de importação e detecção de separadores para publicação na `main` do fork, após validação integrada local. Não alterou banco, serviços ou dados de produção. Publicação no GitHub não executa deploy.
 
 - Reutiliza o seletor compartilhado revisado na importação: badges com remoção individual, fechamento da lista após a escolha, foco devolvido ao botão e Escape que fecha primeiro a lista. Enter na busca não envia a revisão; os botões mantêm sua ativação por teclado.
 - **Nova etiqueta** abre o componente Dialog existente. Falhas permanecem visíveis no modal, com possibilidade de corrigir/repetir. Criar exige `administrator` ou `label_manage`; a etiqueta de origem só permite selecionar itens existentes.
@@ -145,6 +145,8 @@ Esta revisão está na branch local `codex/contact-label-maintenance-review`, em
 - Corrigido o descarte indevido do histórico quando o formulário mudava durante seu carregamento. O estado de carregamento acompanha a requisição mais recente, independentemente da revisão.
 
 Validação local: 50 exemplos RSpec e 45 testes Vitest aprovados, incluindo regressão do seletor na importação, permissões, escopos, concorrência, processamento em lote, falhas e expiração. Conferência visual com APIs fictícias em desktop e em 390 × 844, verificando seleção, fechamento automático e criação em modal separado. ESLint direcionado e `git diff --check` aprovados; inventário de marcadores revisado. Nenhuma chamada a produção ou envio de campanha.
+
+A publicação conjunta foi validada novamente com **427 exemplos RSpec e 100 testes Vitest**, todos aprovados. Veja o [registro da consolidação](../data-imports/README.md#consolidação-e-validação-integrada--10122026) para escopo, lint e limites operacionais.
 
 ## Referências de implementação e testes
 

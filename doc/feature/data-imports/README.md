@@ -112,6 +112,14 @@ A detecção compara os nomes reconhecidos no primeiro registro lógico não vaz
 
 A prévia usa os mesmos quatro candidatos e critério de cabeçalho; arquivos ambíguos exibem o aviso existente sem mostrar uma associação duvidosa. A validação definitiva permanece no servidor. UTF-8 com BOM é aceito; a recuperação restrita de linhas Data7 permanece limitada ao layout de exportação documentado.
 
-Implementação: `Custom::DataImports::Csv::Delimiter`, compartilhado pelos leitores CSV/Data7, e helper `csvDelimiter` na prévia. Sem migrações ou alterações em produção. A mudança está em worktree própria e preserva a implementação de múltiplas etiquetas ainda não publicada.
+Implementação: `Custom::DataImports::Csv::Delimiter`, compartilhado pelos leitores CSV/Data7, e helper `csvDelimiter` na prévia. Sem migrações ou alterações em produção. A detecção foi integrada à seleção de múltiplas etiquetas e à revisão da manutenção de etiquetas, preservando os contratos dos quatro provedores.
 
 Validação local (10/12/2026): 83 exemplos RSpec aprovados, incluindo leitura dos dois formatos, importação completa Data7 por separador, limites, BOM, aspas, campos multilinha e regressão de recuperação de linhas; 14 testes Vitest de prévia aprovados. ESLint, RuboCop, `git diff --check` e inventário FORK (895 marcadores) conferidos. PostgreSQL/Redis de teste isolados; nenhuma chamada ou alteração em produção.
+
+## Consolidação e validação integrada — 10/12/2026
+
+As melhorias de interface, múltiplas etiquetas, detecção dos quatro separadores e manutenção de etiquetas foram reunidas para publicação na `main` de `cesar-carlos/chatwoot`. Componentes compartilhados mantêm as correções de teclado, criação por modal e desbloqueio após falhas. Os contratos singulares existentes de etiquetas continuam compatíveis.
+
+A versão integrada foi validada com **427 exemplos RSpec** (397 de provedores, classificações, Data7, separadores e manutenção; 30 do contrato legado da API de importação) e **100 testes Vitest em 16 arquivos**, todos aprovados. RuboCop nos 14 arquivos Ruby alterados, ESLint direcionado e `git diff --check` sem erros. Inventário revisado: **901 marcadores FORK**. Avisos existentes de depreciação do Rack, Browserslist, mocks Vue e source map de dependência não impediram os testes.
+
+Testes executados somente em WSL, com PostgreSQL/Redis locais descartáveis e APIs externas simuladas. Nenhum arquivo real de clientes, credencial ou backup foi incluído nos commits. A publicação não executa deploy, migrações, reinícios ou envio de campanhas em produção. Esta consolidação não adiciona migrações.

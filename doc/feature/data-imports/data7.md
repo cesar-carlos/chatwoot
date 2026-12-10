@@ -2,7 +2,7 @@
 
 ## Uso
 
-Em **Configurações → Dados → Nova importação**, selecione **Data7**, envie o CSV e, opcionalmente, selecione ou crie uma etiqueta pelo seletor existente. A criação de etiqueta é imediata; cancelar o formulário não a exclui. Baixe o modelo sintético pelo formulário ou em `public/downloads/import-data7-sample.csv`.
+Em **Configurações → Dados → Nova importação**, selecione **Data7**, envie o CSV e, opcionalmente, selecione ou crie uma ou mais etiquetas pelo seletor existente. A criação de etiqueta é imediata; cancelar o formulário não a exclui. Baixe o modelo sintético pelo formulário ou em `public/downloads/import-data7-sample.csv`.
 
 A importação acontece em segundo plano. Consulte os detalhes para acompanhar linhas processadas, contatos criados/atualizados, grupos únicos, repetições, contatos sem alteração cadastral, avisos e erros. Nenhuma campanha, automação de contatos ou webhook de contato é acionado.
 
