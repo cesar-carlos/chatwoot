@@ -2,7 +2,7 @@
 
 ## Situação da entrega
 
-Implementação, correções, testes e documentação publicados na `main` de `cesar-carlos/chatwoot` em 09/12/2026, no commit [`923872c2f`](https://github.com/cesar-carlos/chatwoot/commit/923872c2f668ed9c4906011dd2d38c91d0dfdfed). A publicação não executou deploy, migrações ou alterações em produção. Esta revisão documental descreve esse código; não comprova disponibilidade do recurso no servidor.
+A [entrega inicial de 09/12/2026](https://github.com/cesar-carlos/chatwoot/commit/923872c2f668ed9c4906011dd2d38c91d0dfdfed) foi atualizada em [10/12/2026](https://github.com/cesar-carlos/chatwoot/commit/315ceb93ff0d6f03862fee1af83b6d38fd132435). Em novas revisões de remoção ou substituição, o total inclui apenas contatos com a etiqueta de origem. A publicação do código na `main` não confirma a implantação no servidor.
 
 ## Objetivo e acesso
 

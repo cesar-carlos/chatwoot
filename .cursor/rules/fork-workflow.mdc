@@ -16,7 +16,7 @@ Fork of [chatwoot/chatwoot](https://github.com/chatwoot/chatwoot).
 
 - **`main`** is the repository default branch on GitHub (`origin/HEAD` → `origin/main`).
 - **`origin/develop`** exists only to mirror `upstream/develop`; do not branch from it for fork features, open PRs into it, or push custom changes. A local `develop` may lag until the next safe sync.
-- Upstream README still describes upstream git-flow (`develop` base) — **ignore that for this fork**; follow this rule instead.
+- The [fork README](../../README.md#branching-model) summarizes this workflow. Keep it aligned when branch policy changes.
 - **Never push to `upstream` or open a PR against the original project.** Verify `origin` points to `cesar-carlos/chatwoot` before publication.
 
 ```bash

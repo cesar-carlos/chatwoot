@@ -5,6 +5,9 @@ ___
 
 # Chatwoot
 
+<!-- FORK: Documentation and contribution workflow -->
+> **cesar-carlos/chatwoot** · [Documentação do fork](doc/README.md) · [Development rules](AGENTS.md)
+
 The modern customer support platform, an open-source alternative to Intercom, Zendesk, Salesforce Service Cloud etc.
 
 <p>
@@ -95,10 +98,12 @@ The translation process for Chatwoot web and mobile app is managed at [https://t
 
 ## Branching model
 
-We use the [git-flow](https://nvie.com/posts/a-successful-git-branching-model/) branching model. The base branch is `develop`.
-If you are looking for a stable version, please use the `master` or tags labelled as `v1.x.x`.
+<!-- FORK: Branches and deployment scope -->
+Create branches from the latest `origin/main` and target `cesar-carlos/chatwoot:main` for pull requests. The fork reserves `develop` for mirroring `upstream/develop`. See the [fork workflow](.cursor/rules/fork-workflow.mdc).
 
 ## Deployment
+
+The following options describe upstream Chatwoot. For this fork, see the [deployment guide](doc/scripts/production/README.md).
 
 ### Heroku one-click deploy
 

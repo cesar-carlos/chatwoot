@@ -1,96 +1,42 @@
-# Scripts de Setup - Chatwoot
+# Preparação do ambiente
 
-Scripts de configuração inicial do ambiente Chatwoot.
+[Catálogo de scripts](../README.md) · [Comandos de desenvolvimento](../../../.cursor/rules/chatwoot-dev-commands.mdc)
 
-## Scripts Disponíveis
+## Desenvolvimento em Linux ou WSL 2
 
-### 📦 production.sh
+Execute os comandos na raiz da sua cópia de trabalho. Confira [Ruby](../../../.ruby-version) (3.4.13), [Node](../../../.nvmrc) (24.22.1) e o campo `packageManager` do [package.json](../../../package.json) (pnpm 10.2.0). Prepare PostgreSQL com pgvector e Redis locais.
 
-**Propósito:** Setup completo do servidor de produção Ubuntu 24.04
-
-**Uso:**
 ```bash
-sudo DOMAIN=chat.exemplo.com bash doc/scripts/setup/production.sh
+eval "$(rbenv init -)"
+rbenv install -s "$(cat .ruby-version)"
+ruby -v
+node -v
+pnpm -v
 ```
 
-**O que instala:**
-- PostgreSQL 16 + pgvector
-- Redis
-- Nginx (configuração otimizada)
-- Ruby 3.4.4 (via rbenv)
-- Node 24 + pnpm
-- Certbot (Let's Encrypt)
-- UFW (firewall)
+Depois de confirmar as versões e instalar o Bundler, prepare as dependências e preserve qualquer configuração existente.
 
-**O que configura:**
-- Usuário dedicado `chatwoot`
-- Serviços systemd (Puma, Sidekiq)
-- Nginx com upstream keepalive
-- SSL/TLS robusto
-- Firewall
-- Logs dedicados
-
-**Tempo estimado:** 10-20 minutos
-
----
-
-### 🔧 dev.sh
-
-**Propósito:** Setup do ambiente de desenvolvimento local
-
-**Uso:**
 ```bash
-bash doc/scripts/setup/dev.sh
+eval "$(rbenv init -)"
+bundle install && pnpm install
+test -e .env || cp .env.example .env
 ```
 
-**O que instala:**
-- PostgreSQL 16
-- Redis
-- Ruby 3.4.4 (via rbenv)
-- Node 24 + pnpm
-- Dependências do sistema
+Revise o `.env` antes de preparar o banco. Use bancos de desenvolvimento e teste exclusivos por worktree, portas próprias para Rails e Vite e uma instância ou namespace Redis separado. Verifique também o armazenamento e as integrações externas.
 
-**O que configura:**
-- Bancos de dados (dev, test)
-- Peer authentication (sem senha)
-- Dependências Ruby e Node
+```bash
+eval "$(rbenv init -)"
+RAILS_ENV=development bundle exec rails db:prepare
+```
 
-**Tempo estimado:** 5-10 minutos
+Para iniciar os processos de [Procfile.dev](../../../Procfile.dev), use `pnpm dev` com Overmind ou `pnpm run start:dev` com Foreman.
 
----
+### Limitações de dev.sh
 
-## Comparação: Dev vs Produção
+O [script auxiliar](dev.sh) seleciona Ruby 3.4.4 globalmente, cria `chatwoot_dev` e `chatwoot_test` e calcula o diretório de instalação como `doc/scripts`. Ele informa autenticação peer sem editar o `pg_hba.conf`. Confira a conexão com o usuário local e execute a instalação manual acima a partir da raiz.
 
-| Aspecto | dev.sh | production.sh |
-|---------|--------|---------------|
-| **Usuário** | Usuário atual | Usuário dedicado `chatwoot` |
-| **Nginx** | ❌ Não | ✅ Sim (otimizado) |
-| **SSL** | ❌ Não | ✅ Let's Encrypt |
-| **Firewall** | ❌ Não | ✅ UFW |
-| **systemd** | ❌ Não | ✅ Puma + Sidekiq |
-| **PostgreSQL** | Peer auth | Password |
-| **Logs** | Console | systemd + Nginx |
-| **Process Manager** | Overmind | systemd |
+## Produção nativa
 
-## Próximos Passos
+O [setup de produção](production.sh) exige root e prepara o Ubuntu para Puma e Sidekiq via systemd. Ele fixa Ruby 3.4.4 e grava um modelo com segredos no diretório de destino. Siga o [procedimento de instalação do fork](../production/README.md#fluxo-completo-de-instalação), inclusive a preparação da pasta e a seleção da versão do Ruby.
 
-### Após `dev.sh`
-1. Configure `.env` local
-2. Execute `bundle exec rails db:prepare`
-3. Execute `pnpm run start:dev`
-
-### Após `production.sh`
-1. Clone o código Chatwoot
-2. Configure `.env` de produção
-3. Execute `production/deploy.sh`
-4. Configure SSL com Certbot
-5. Execute `production/verify.sh`
-
-## Documentação
-
-- **Produção:** Veja `../production/README.md`
-- **Índice geral:** Veja `../README.md`
-
----
-
-**Última atualização:** 25/02/2026
+Para o ambiente em containers, consulte o [guia do Compose](../production/README.md#migração-do-fork-para-containers).

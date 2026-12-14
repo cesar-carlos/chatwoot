@@ -2,6 +2,13 @@
 
 Operação do fork em containers e referência dos scripts de instalação nativa.
 
+## Escolha o ambiente
+
+- **Containers** — [topologia e migração](#migração-do-fork-para-containers) e [recuperação](#recuperação-e-rollback). Confira as imagens e os serviços ativos antes de intervir. Os registros datados abaixo descrevem operações passadas.
+- **Instalação nativa com systemd** — [instalação inicial](#fluxo-completo-de-instalação), [atualizações](#atualizações) e [diagnóstico](#troubleshooting). Esses procedimentos não se aplicam ao host migrado para containers.
+
+[Catálogo de scripts](../README.md) · [Documentação geral](../../README.md)
+
 ## Atualização de relatórios de atendimento — 1/dez/2026
 
 A atualização autorizada foi ativada no host `hostinger_prod` a partir do commit
@@ -285,6 +292,8 @@ essa análise, mas não substitui o backup das novas escritas da aplicação.
 
 ## Arquitetura
 
+**Daqui em diante, as instruções tratam da instalação nativa em Ubuntu com systemd.** Para o host migrado, volte à [seção de containers](#migração-do-fork-para-containers).
+
 ```
 Internet → Nginx (reverse proxy, SSL) → Puma (app server) → Rails App
                                      ↓
@@ -314,28 +323,25 @@ sudo bash doc/scripts/setup/production.sh
 - Configura firewall (UFW)
 - Gera credenciais seguras
 
-**Após execução**:
-1. Clone o código do Chatwoot
-2. Configure variáveis de ambiente (`.env`)
-3. Execute deploy inicial
-4. Configure SSL com Let's Encrypt
+**Após execução**, siga o [passo 2](#passo-2-deploy-da-aplicação) para preservar o modelo de configuração e instalar a versão de Ruby do projeto.
 
 ### 2. `production/deploy.sh`
 
 **Propósito**: Deploy e atualizações da aplicação
 
-**Execução**: Como usuário `chatwoot`, sempre que houver updates
+**Antes de executar**, confira o [procedimento de atualização](#atualizações). O script substitui alterações locais, migra o banco e reinicia serviços.
 
 ```bash
 sudo -u chatwoot REPO_URL=https://github.com/cesar-carlos/chatwoot.git DEPLOY_BRANCH=main bash doc/scripts/production/deploy.sh
 ```
 
 **O que faz**:
-- Pull do código mais recente (git)
+- Em um checkout com diretório `.git`, redefine a URL de `origin`, busca o remoto, seleciona a branch e executa `git reset --hard` contra a referência remota. Alterações locais rastreadas são descartadas. O padrão é `cesar-carlos/chatwoot`, branch `main`.
+- `DEPLOY_SKIP_GIT_PULL=true` pula somente a sincronização do Git. As etapas seguintes continuam ativas.
 - Atualiza dependências (bundle, pnpm)
 - Executa migrations do banco
 - Recompila assets
-- Reinicia serviços
+- Limpa temporários, prepara diretórios, verifica o catálogo de recursos e reinicia Puma e Sidekiq via sudo.
 
 ### 3. `production/verify.sh`
 
@@ -431,51 +437,49 @@ sudo bash doc/scripts/setup/production.sh
 
 ### Passo 2: Deploy da aplicação
 
-```bash
-# 1. Clone o código (como usuário chatwoot)
-sudo -u chatwoot git clone https://github.com/cesar-carlos/chatwoot.git /home/chatwoot/chatwoot
+O setup grava `.env.template` com credenciais em `/home/chatwoot/chatwoot`. O Git exige um destino vazio para o clone. Em um servidor novo, confirme que a pasta contém **somente** esse modelo. Se houver uma instalação, preserve os dados e consulte [Atualizações](#atualizações).
 
-# 2. Configure variáveis de ambiente
-sudo -u chatwoot cp /home/chatwoot/chatwoot/.env.template /home/chatwoot/chatwoot/.env
-sudo -u chatwoot nano /home/chatwoot/chatwoot/.env
-
-# 3. Instale dependências
-sudo -u chatwoot bash -c 'cd /home/chatwoot/chatwoot && source ~/.bashrc && bundle install'
-sudo -u chatwoot bash -c 'cd /home/chatwoot/chatwoot && pnpm install'
-
-# 4. Setup do banco
-sudo -u chatwoot bash -c 'cd /home/chatwoot/chatwoot && RAILS_ENV=production bundle exec rails db:prepare'
-sudo -u chatwoot bash -c 'cd /home/chatwoot/chatwoot && RAILS_ENV=production bundle exec rails db:seed'
-
-# 5. Compile assets (ajuste heap em VPS pequena)
-sudo -u chatwoot bash -c 'cd /home/chatwoot/chatwoot && NODE_OPTIONS="--max-old-space-size=4096" RAILS_ENV=production bundle exec rails assets:precompile'
-
-# 6. Crie diretório de storage (para uploads com ACTIVE_STORAGE_SERVICE=local)
-sudo -u chatwoot mkdir -p /home/chatwoot/chatwoot/storage /home/chatwoot/chatwoot/tmp/sockets
-```
-
-### Migração de repositório (oficial -> fork)
-
-Se o servidor já está rodando com outro remoto, sincronize para este projeto:
+Execute como usuário `chatwoot` em uma sessão Bash (`sudo -iu chatwoot`). O bloco interrompe a preparação se encontrar outros arquivos e guarda o modelo em uma pasta privada fora do repositório.
 
 ```bash
-# Pare a aplicação
-sudo systemctl stop chatwoot-puma chatwoot-sidekiq
-
-# Troque para o fork e branch principal
-sudo -u chatwoot git -C /home/chatwoot/chatwoot remote set-url origin https://github.com/cesar-carlos/chatwoot.git
-sudo -u chatwoot git -C /home/chatwoot/chatwoot fetch origin
-sudo -u chatwoot git -C /home/chatwoot/chatwoot checkout -B main origin/main
-sudo -u chatwoot git -C /home/chatwoot/chatwoot reset --hard origin/main
+(
+  set -eu
+  cd /home/chatwoot
+  test -f chatwoot/.env.template
+  test "$(ls -A chatwoot)" = ".env.template"
+  umask 077
+  backup=$(mktemp -d "$HOME/config-inicial.XXXXXXXX")
+  echo "Modelo salvo em $backup"
+  chmod 600 chatwoot/.env.template
+  mv chatwoot/.env.template "$backup/"
+  git clone --branch main https://github.com/cesar-carlos/chatwoot.git chatwoot
+  install -m 600 "$backup/.env.template" chatwoot/.env
+)
 ```
 
-### Reset completo do banco (instalação limpa)
+Prossiga somente após sucesso. Revise `/home/chatwoot/chatwoot/.env` no editor e confirme domínio, banco, Redis, armazenamento e segredos. Confira a revisão do código e as versões de Node e pnpm no [guia de preparação](../setup/README.md). O setup instala Ruby 3.4.4, mas o fork seleciona a versão em [`.ruby-version`](../../../.ruby-version).
 
-Use apenas quando quiser recriar tudo do zero:
+Ainda como `chatwoot`, prepare a instalação inicial com o banco novo já configurado. `db:prepare` carrega os dados iniciais ao criar a estrutura de um banco vazio.
 
 ```bash
-sudo -u chatwoot bash -lc 'cd /home/chatwoot/chatwoot && export PATH="$HOME/.rbenv/bin:$PATH" && eval "$(rbenv init -)" && DISABLE_DATABASE_ENVIRONMENT_CHECK=1 RAILS_ENV=production bundle exec rails db:drop db:create db:prepare'
+(
+  set -e
+  cd /home/chatwoot/chatwoot
+  export PATH="$HOME/.rbenv/bin:$PATH"
+  eval "$(rbenv init -)"
+  rbenv install -s "$(cat .ruby-version)"
+  bundle config set --local without "development test"
+  bundle install
+  pnpm install --ignore-scripts
+  export RAILS_ENV=production
+  bundle exec rails db:prepare
+  NODE_OPTIONS="--max-old-space-size=4096" bundle exec rails assets:precompile
+  mkdir -p storage tmp/sockets
+  bundle exec rails chatwoot:features:verify_catalog
+)
 ```
+
+Após concluir, use `exit` para voltar ao usuário administrativo. Em caso de erro, diagnostique a etapa antes de iniciar os serviços.
 
 ### Passo 3: Configure SSL
 
@@ -660,10 +664,14 @@ sudo tail -f /var/log/postgresql/postgresql-16-main.log
 
 ### Atualizar aplicação
 
+Confirme a autorização para migrações e reinícios, o backup recuperável do banco, anexos e configuração e a revisão de destino. Confira `git status --short`, `git remote -v` e `git branch --show-current` como usuário da aplicação. Se houver trabalho local ou outro remoto, interrompa a atualização e reconcilie as diferenças antes do deploy. O script usa `reset --hard` e requer permissão para reiniciar as duas unidades via sudo.
+
 ```bash
-# Use o script de deploy
+# Na raiz do checkout nativo, após as verificações acima
 sudo -u chatwoot REPO_URL=https://github.com/cesar-carlos/chatwoot.git DEPLOY_BRANCH=main bash doc/scripts/production/deploy.sh
 ```
+
+Após a execução, confirme o SHA com `git rev-parse HEAD`, verifique as unidades e execute a [verificação pós-instalação](#passo-5-verifique).
 
 ### Atualizar sistema operacional
 
@@ -675,20 +683,13 @@ sudo reboot  # se necessário
 
 ### Atualizar Ruby
 
-```bash
-# Como usuário chatwoot
-sudo -u chatwoot bash
-cd ~
-rbenv install 3.4.5  # nova versão
-cd /home/chatwoot/chatwoot
-rbenv local 3.4.5
-gem install bundler
-bundle install
+Use a versão declarada no código que será implantado. Como usuário `chatwoot`, na raiz da aplicação, execute antes da instalação das dependências:
 
-# Reinicie serviços
-exit
-sudo systemctl restart chatwoot-puma
-sudo systemctl restart chatwoot-sidekiq
+```bash
+export PATH="$HOME/.rbenv/bin:$PATH"
+eval "$(rbenv init -)"
+rbenv install -s "$(cat .ruby-version)"
+ruby -v
 ```
 
 ## Segurança
