@@ -1,0 +1,7 @@
+# Keep fork hooks and their shell entry points executable on Windows checkouts.
+.githooks/* text eol=lf
+.husky/* text eol=lf
+bin/fork-inventory text eol=lf
+bin/fork-sync-upstream text eol=lf
+bin/validate_push text eol=lf
+spec/bin/fork_workflow.sh text eol=lf

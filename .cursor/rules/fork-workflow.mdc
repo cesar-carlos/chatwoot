@@ -15,7 +15,7 @@ Fork of [chatwoot/chatwoot](https://github.com/chatwoot/chatwoot).
 | `develop` | No | Mirror of `upstream/develop` — sync only, **never** fork commits |
 
 - **`main`** is the repository default branch on GitHub (`origin/HEAD` → `origin/main`).
-- **`origin/develop`** exists only to mirror `upstream/develop`; do not branch from it for fork features, open PRs into it, or push custom changes. A local `develop` may lag until the next safe sync.
+- **`origin/develop`** must match the exact commit fetched from `upstream/develop` after each authorized sync. Only fast-forward this mirror. Keep all fork changes, conflict resolutions and integration commits on branches based on `origin/main`. Never target `develop` with fork PRs.
 - The [fork README](../../README.md#branching-model) summarizes this workflow. Keep it aligned when branch policy changes.
 - **Never push to `upstream` or open a PR against the original project.** Verify `origin` points to `cesar-carlos/chatwoot` before publication.
 
@@ -31,6 +31,8 @@ git worktree add -b codex/my-feature .codex/worktrees/my-feature origin/main
 Run `bin/fork-sync-upstream` from a clean worktree when upstream changes need integration. It verifies the fork/original remotes, fetches both, fast-forwards the `develop` mirror only when histories permit, and creates a review worktree/branch from the latest `origin/main`. It **does not reset or rebase `main`**. If histories diverge, stop for manual review; never force-push the published `main`.
 
 This script **publishes `origin/develop` with `git push`** and updates local `develop` before preparing the review worktree. It is not a read-only or local-only preparation command. Run it only when the authorized scope includes publishing the mirror. For a local review, fetch the required refs and create a review branch/worktree from `origin/main` without running this script or pushing.
+
+Verify [Husky in each worktree](chatwoot-dev-commands.mdc#git-hooks) before committing or publishing. The sync script checks the publishing worktree and compares the published `refs/heads/develop` SHA from `git ls-remote` with the fetched upstream SHA. Stop on a mismatch and review the remote state. The new review worktree still needs its own hook setup.
 
 In the review worktree, merge `upstream/develop`, resolve conflicts, run relevant tests and `bin/fork-inventory`, then integrate only into the fork's `main`. Do not use `git reset --hard` or an automatic rebase on a published branch to resolve sync conflicts. Preserve unrelated dirty worktrees.
 
@@ -89,13 +91,20 @@ end
 - Avoid high-churn files: `routes.rb`, `Gemfile`, `package.json`, large finders/callbacks, shared initializers
 - Frontend: new composables/components; one `// FORK:` import/call in upstream when unavoidable
 
-Discover: `bin/fork-inventory` (searches source and configuration formats, including ERB/YAML and workflows).
+Run `bin/fork-inventory` to scan tracked and non-ignored untracked text files, including hidden files, Docker and build configuration, workflows and tests. It excludes `doc/`, `*.md` and `*.mdc`. Keep the generated inventory local.
 
 ## Merge & conflicts
 
-Before integration: save/review `doc/fork-divergences.txt` and the upstream diff. Optional read-only dry-run: `git merge-tree $(git merge-base HEAD upstream/develop) HEAD upstream/develop`.
+Before merging, run `bin/fork-inventory`, save a copy outside the checkout and review `git diff HEAD...upstream/develop`. For a local simulation use `git merge-tree --write-tree --name-only HEAD upstream/develop`. Exit status 1 indicates conflicts. This leaves the index and working tree unchanged.
 
 On conflict: inspect both sides, preserve intended fork behavior and all `FORK:` blocks, and compare marker identities and behavior after resolution. An equal marker count alone does not prove a safe merge.
+
+### Compatibility review before integration
+
+1. Include files Git merged automatically. Trace changed upstream classes, modules and frontend exports to their callers, overrides and registrations in `custom/`, OSS and Enterprise. Check for removed or renamed extension points.
+2. Compare constructors, positional and keyword arguments, block forwarding, `super` calls, return values and side effects. For example, moving CSV fields from `initialize` to `perform` affects the custom writer and the Data7 import path even when the overlay has no textual conflict.
+3. Check affected routes, authorization, payloads, migrations and frontend imports. Preserve upstream fixes alongside fork behavior. Add focused regression coverage for changed contracts and run the affected upstream and custom suites.
+4. Rerun the inventory, review every added, removed or moved marker and run `git diff origin/main --check`. Record checks and remaining gaps before proposing integration.
 
 ## Anti-patterns
 

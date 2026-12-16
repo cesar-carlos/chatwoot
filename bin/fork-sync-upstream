@@ -31,32 +31,38 @@ cd "$ROOT"
 [[ -z "$(git status --porcelain --untracked-files=all)" ]] || die 'current worktree has uncommitted or untracked files'
 require_remote_url origin cesar-carlos
 require_remote_url upstream chatwoot
+[[ "$(git config --get core.hooksPath)" == .husky && -s .husky/_/husky.sh && -x .husky/pre-push && -x .husky/pre-commit ]] ||
+  die 'install the fork hooks in this worktree with pnpm exec husky install'
+[[ "${HUSKY:-1}" != 0 ]] || die 'Husky is disabled'
 
 git fetch origin main develop
 git fetch upstream develop
+upstream_commit="$(git rev-parse upstream/develop)"
 
-git merge-base --is-ancestor origin/develop upstream/develop || die 'origin/develop diverged from upstream/develop; review manually'
+git merge-base --is-ancestor origin/develop "$upstream_commit" || die 'origin/develop diverged from upstream/develop; review manually'
 if git show-ref --verify --quiet refs/heads/develop; then
-  git merge-base --is-ancestor develop upstream/develop || die 'local develop has commits outside upstream/develop; review manually'
+  git merge-base --is-ancestor develop "$upstream_commit" || die 'local develop has commits outside upstream/develop; review manually'
 fi
 if git worktree list --porcelain | grep -Fx 'branch refs/heads/develop' >/dev/null; then
   die 'develop is checked out in another worktree; release it before syncing'
 fi
 
-upstream_sha="$(git rev-parse --short=12 upstream/develop)"
+upstream_sha="$(git rev-parse --short=12 "$upstream_commit")"
 sync_branch="sync/upstream-develop-$upstream_sha"
 sync_worktree="$ROOT/.codex/worktrees/sync-upstream-develop-$upstream_sha"
 
-if ! git merge-base --is-ancestor upstream/develop origin/main; then
+if ! git merge-base --is-ancestor "$upstream_commit" origin/main; then
   git show-ref --verify --quiet "refs/heads/$sync_branch" && die "review branch $sync_branch already exists"
   [[ ! -e "$sync_worktree" ]] || die "review worktree $sync_worktree already exists"
 fi
 
 echo '==> Fast-forwarding the fork mirror (origin/develop)'
-git push origin refs/remotes/upstream/develop:refs/heads/develop
-git branch -f develop upstream/develop
+git push origin "$upstream_commit:refs/heads/develop"
+mirror_sha="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
+[[ "$mirror_sha" == "$upstream_commit" ]] || die 'published develop does not match the fetched upstream commit'
+git branch -f develop "$upstream_commit"
 
-if git merge-base --is-ancestor upstream/develop origin/main; then
+if git merge-base --is-ancestor "$upstream_commit" origin/main; then
   echo 'Upstream develop is already integrated into origin/main; no review branch needed.'
   exit 0
 fi
@@ -65,7 +71,9 @@ mkdir -p "$ROOT/.codex/worktrees"
 git worktree add -b "$sync_branch" "$sync_worktree" origin/main
 
 echo "Review upstream integration in $sync_worktree ($sync_branch):"
-echo "  git -C '$sync_worktree' merge --no-ff upstream/develop"
+echo "  cd '$sync_worktree' && pnpm install --frozen-lockfile"
+echo "  git -C '$sync_worktree' hook run pre-commit"
+echo "  git -C '$sync_worktree' merge --no-ff $upstream_commit"
 echo "  git -C '$sync_worktree' status --short"
 echo "  git -C '$sync_worktree' diff origin/main --check"
 echo 'Resolve conflicts, run relevant tests and bin/fork-inventory, then integrate only into the fork main.'

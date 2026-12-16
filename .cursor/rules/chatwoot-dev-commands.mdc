@@ -50,7 +50,19 @@ bundle install && pnpm install
 
 ## Git hooks
 
-- `pnpm install` runs the Husky `prepare` script and installs `.husky/` as the hooks path
+- Run `pnpm install --frozen-lockfile` from each new worktree before committing or pushing. Git can share `core.hooksPath` across worktrees, but the generated `.husky/_/husky.sh` belongs to each checkout.
+- Verify the hooks from that worktree with the checks below. The pre-push check uses empty input and makes no network request.
+
+```bash
+test "$(git config --get core.hooksPath)" = .husky &&
+  test -s .husky/_/husky.sh &&
+  test "${HUSKY:-1}" != 0 &&
+  git hook run pre-commit &&
+  git hook run pre-push -- origin "$(git remote get-url --push origin)" </dev/null
+```
+
+- If any check fails, fix the setup and rerun the checks before publication. Keep the fork shell entry points in LF format as specified in `.gitattributes`.
+- Run `bash spec/bin/fork_workflow.sh` after changes to the inventory or mirror checks. It uses a temporary Git repository and simulates remote operations locally.
 - `.husky/pre-commit` invokes `.githooks/pre-commit` to forbid commits on `develop`
 - `.husky/pre-push` invokes `bin/validate_push` to restrict the destination remote and protected branches
 - Do not set `core.hooksPath` to `.githooks`: that would bypass the pre-push hook. Restore hooks with `pnpm exec husky install` if needed
