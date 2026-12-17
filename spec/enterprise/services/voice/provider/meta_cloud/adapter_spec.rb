@@ -20,9 +20,26 @@ RSpec.describe Voice::Provider::MetaCloud::Adapter do
     channel.save!
   end
 
+  it 'names the confirmed account when requesting permission and starting a call' do
+    channel.provider_config['messaging_account_id'] = 'confirmed-account'
+    permission = stub_request(:post, %r{graph\.facebook\.com/.*/123456789/messages})
+                 .with(body: hash_including(messaging_account_id: 'confirmed-account', type: 'interactive'))
+                 .to_return(status: 200, body: '{}')
+    connect = stub_request(:post, %r{graph\.facebook\.com/.*/123456789/calls})
+              .with(body: hash_including(messaging_account_id: 'confirmed-account', action: 'connect'))
+              .to_return(status: 200, body: '{}')
+
+    adapter.send_call_permission_request('15551234567', 'Allow call?')
+    adapter.initiate_call('15551234567', 'sdp_offer')
+
+    expect(permission).to have_been_requested.once
+    expect(connect).to have_been_requested.once
+  end
+
   describe '#reject_call' do
-    it 'posts to the Meta calls endpoint' do
+    it 'omits the Messaging account until confirmed' do
       stub_request(:post, %r{graph\.facebook\.com/.*/123456789/calls})
+        .with(body: { messaging_product: 'whatsapp', call_id: 'wacid_test', action: 'reject' }.to_json)
         .to_return(status: 200, body: '{}')
 
       expect(adapter.reject_call('wacid_test')).to be(true)

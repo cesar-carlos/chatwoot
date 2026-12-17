@@ -83,8 +83,12 @@ class Voice::Provider::MetaCloud::Adapter
     "#{base}/#{version}/#{channel.provider_config['phone_number_id']}"
   end
 
+  def messaging_params
+    { messaging_product: 'whatsapp', **channel.provider_service.messaging_account_params }
+  end
+
   def call_action_body(call_id, action, sdp_answer = nil)
-    body = { messaging_product: 'whatsapp', call_id: call_id, action: action }
+    body = { **messaging_params, call_id: call_id, action: action }
     body[:session] = { sdp: sdp_answer, sdp_type: 'answer' } if sdp_answer
     body
   end
@@ -99,7 +103,9 @@ class Voice::Provider::MetaCloud::Adapter
 
   def permission_request_body(to_phone_number, body_text)
     {
-      messaging_product: 'whatsapp', recipient_type: 'individual', to: to_phone_number,
+      **messaging_params,
+      recipient_type: 'individual',
+      to: to_phone_number,
       type: 'interactive',
       interactive: {
         type: 'call_permission_request',
@@ -111,7 +117,9 @@ class Voice::Provider::MetaCloud::Adapter
 
   def initiate_call_body(to_phone_number, sdp_offer)
     {
-      messaging_product: 'whatsapp', to: to_phone_number, action: 'connect',
+      **messaging_params,
+      to: to_phone_number,
+      action: 'connect',
       session: { sdp: sdp_offer, sdp_type: 'offer' }
     }.to_json
   end
