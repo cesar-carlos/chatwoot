@@ -1,5 +1,7 @@
 # PWA — decisões de implementação
 
+Decisões verificadas em `origin/main` (`899a39708`) em 17/dez/2026. [Arquitetura e detalhes da API](./current-state.md#backend).
+
 ## Separação de responsabilidades
 
 ```mermaid
@@ -45,16 +47,17 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 ## Teste do dispositivo
 
 - Fluxo: leitura fresca de ambiente/permissão/opt-out → inscrição confirmada pelo helper → envio ao endpoint confirmado.
-- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Se um teste aguarda apenas a permissão, o diálogo aberto retoma o pedido uma vez ao confirmar a liberação e a inscrição. Por até dez minutos, reabrir o PWA instalado restaura o pedido na conta e sessão de origem, inclusive na tela inicial. Uma aba comum restaura o pedido ao recarregar as preferências. O servidor reconhece o identificador de uma tentativa repetida e preserva um único envio. A ativação fora do teste não dispara envio.
+- Negada → ajuda; pendente → CTA que pede permissão; iOS fora da PWA → instalação; opt-out → ativação explícita; incompatível → limitação, não bloqueio. Se um teste aguarda apenas a permissão, o diálogo aberto retoma o pedido uma vez ao confirmar a liberação e a inscrição. Por até dez minutos, reabrir o PWA instalado restaura o pedido na conta e sessão de origem, inclusive na tela inicial. Uma aba comum pode restaurar o pedido ao recarregar as preferências no mesmo caminho. Ao retomar, o cliente reutiliza o `request_id` salvo. O servidor reserva a tentativa por usuário e identificador para evitar envio duplicado. A ativação fora do teste não dispara envio.
 - Aceito → perguntar ao usuário. **Não recebi** → conferir novamente sem reenviar.
-- 404 → recuperação explícita e outro clique; 429 → aguardar (no máximo três testes em 60 segundos corridos, sem rajada extra na virada do minuto); 401/403 → sessão/autorização; 422/502/rede/timeout → cadastro, envio ou conexão.
+- `409` indica que o mesmo pedido está em processamento. `429` indica que o usuário excedeu três tentativas na janela fixa de 60 segundos iniciada no primeiro incremento. O contador é compartilhado entre aparelhos e contas do usuário.
+- `404` exige reativação e novo clique. `401` e `403` indicam problema de sessão ou autorização. `422` indica dados inválidos, `502` indica falha no envio. Rede e timeout têm tratamento próprio.
 - Diálogo fechado → invalidar a apresentação anterior; o envio já iniciado pode chegar, mas sua resposta não reabre o diálogo.
-- Resultados existem só no frontend: sem telemetria de banner, sem credenciais no worker, sem endpoints novos além do `test`.
+- Para pedidos com `request_id`, o Redis mantém a resposta por uma hora. O banco registra o estado de entrega da inscrição. A resposta do usuário sobre a exibição do banner permanece no frontend.
 
 ## Entrega e banner
 
 - Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → gravar `expired` e remover na mesma transação somente se a inscrição ainda corresponde à usada no envio. Uma renovação preserva o registro e o diagnóstico atuais. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
-- **Podar inscrição órfã aos 60 dias**, não antes: some quem não sincronizou e não recebeu envio aceito nesse prazo. Envio aceito recente preserva a linha mesmo com sincronização antiga. Não tocar FCM. O aparelho com preferência `true` se reinscreve sozinho.
+- **Limpeza após 60 dias.** Somente inscrições `browser_push` sem sincronização nem aceite recente são elegíveis. A data `push_retention_at` registra o aceite e sobrevive a uma falha posterior. A exclusão reavalia as datas em cada lote. A reinscrição automática exige permissão concedida e ambiente compatível.
 - Texto longo → reduzir apenas título e corpo para caber em 3.900 bytes, preservando UTF-8, destino e destinatário. Metadados excessivos falham explicitamente.
 - Payload inválido ou falha da apresentação normal → aviso genérico mínimo; falha final continua erro. Nada de Push silencioso nem repetição indefinida.
 - Som ou aviso sem banner → orientação do sistema após conferência fresca. Nenhum reenvio ou pedido nativo automático.
@@ -65,15 +68,16 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 - Revalidar acesso e preferências no job evita expor conteúdo após revogação; validar browser Push antes do builder evita dados inválidos e transferências parciais.
 - Diagnóstico e leitura herdam autenticação/MFA; o teste só envia ao próprio endpoint browser e não cria notificação real.
 - O worker não recebe credenciais nem chama APIs autenticadas. **Marcar como lida** usa um nonce de uso único de até 60 segundos; o frontend espera a sessão, consome a intenção e confere conta e destinatário. Sem login ou após expirar, não há escrita automática. A ação abre a caixa de entrada para não ler outras notificações via last-seen da conversa.
-- No clique, URL externa ou inválida é substituída pela raiz da própria origem; só janelas `/app` da mesma origem são reutilizadas.
+- No clique, URL externa ou inválida é substituída pela raiz da própria origem; só janelas `/app` da mesma origem são reutilizadas. O worker processa os toques em ordem. Após expiração da sessão, o login iniciado pelo toque retoma o último destino elegível daquele destinatário por até dez minutos. A intenção de leitura tem prazo próprio e não é armazenada para execução após login.
+- Separar exclusão de navegador por `endpoint` e remoção nativa por `push_token`. No Enterprise, o logout de um aparelho remove o par FCM/VoIP correspondente. Preservar os demais aparelhos.
 
 ## Extensão do fork
 
-Lógica específica em `custom/`; controllers e serviços Ruby via `prepend_mod_with`; arquivos upstream com apenas hooks e imports `FORK:`. Isso reduz conflitos ao sincronizar com novas versões do Chatwoot.
+Priorizar o overlay em `custom/` e conservar as integrações mínimas marcadas `FORK:`. Quando um método do fork substitui o original, comparar as duas implementações durante o merge, inclusive validações novas no Chatwoot oficial. Usar o [inventário de preservação](./implementation-plan.md#preservação-na-sincronização).
 
 ## Integração, disponibilidade e validação
 
-Releases de código no host não devem separar os uploads persistentes: com Active Storage local, `storage` aponta para o mesmo diretório em todos os releases, inclusive no rollback, e o PM2 valida o vínculo antes de iniciar. Validar manifesto e ícones não substitui testar um avatar antigo e um upload recente.
+O [ambiente em containers](../../scripts/production/README.md#migração-do-fork-para-containers) usa a mesma imagem do fork em Rails e Sidekiq. Preservar o volume de uploads montado em `/app/storage` também no rollback. Conferir um avatar antigo e um upload recente além do manifesto, ícones e worker.
 
 O fluxo de conclusão tem três estados independentes:
 
@@ -84,4 +88,4 @@ flowchart LR
   C --> D[Funcionalidade homologada]
 ```
 
-Um commit integrado não altera o domínio até uma nova imagem ser publicada, e respostas HTTP corretas não comprovam a entrega final do Push: o aceite exige testes reais em Android e iOS com o aplicativo suspenso ou fechado. Estado atual: [README](./README.md#estado).
+Um commit integrado não altera o domínio até uma nova imagem ser publicada, e respostas HTTP corretas não comprovam a entrega final do Push: o aceite exige testes reais em Android e iOS com o aplicativo suspenso ou fechado. Consulte o [estado da entrega](./README.md#estado).
