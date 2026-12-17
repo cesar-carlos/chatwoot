@@ -10,8 +10,10 @@ RSpec.configure do |config|
 
     next if opensearch_url.blank?
 
-    puts "\n==== OpenSearch Connectivity Check ===="
-    puts "OPENSEARCH_URL: #{opensearch_url}"
+    # FORK: send diagnostics to the configured RSpec output stream.
+    output = RSpec.configuration.output_stream
+    output.puts "\n==== OpenSearch Connectivity Check ===="
+    output.puts "OPENSEARCH_URL: #{opensearch_url}"
 
     begin
       uri = URI.parse("#{opensearch_url}/_cluster/health")
@@ -22,18 +24,18 @@ RSpec.configure do |config|
       health = JSON.parse(response.body)
       status = health['status']
 
-      puts "Cluster status: #{status}"
-      puts "Cluster name: #{health['cluster_name']}"
-      puts "Number of nodes: #{health['number_of_nodes']}"
+      output.puts "Cluster status: #{status}"
+      output.puts "Cluster name: #{health['cluster_name']}"
+      output.puts "Number of nodes: #{health['number_of_nodes']}"
 
       raise "OpenSearch cluster is not healthy. Status: #{status}" unless %w[green yellow].include?(status)
 
-      puts '✓ OpenSearch is healthy and ready for tests'
-      puts "========================================\n\n"
+      output.puts '✓ OpenSearch is healthy and ready for tests'
+      output.puts "========================================\n\n"
     rescue StandardError => e
-      puts "\n❌ ERROR: Failed to connect to OpenSearch"
-      puts "Message: #{e.message}"
-      puts "========================================\n\n"
+      output.puts "\n❌ ERROR: Failed to connect to OpenSearch"
+      output.puts "Message: #{e.message}"
+      output.puts "========================================\n\n"
       raise "OpenSearch connectivity check failed: #{e.message}"
     end
   end

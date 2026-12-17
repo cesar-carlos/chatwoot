@@ -4,8 +4,8 @@ require 'json'
 require 'stringio'
 
 unless ENV['RAILS_UPGRADE_ALLOW_STORAGE_WRITE'] == 'true'
-  warn({ status: 'REFUSED', reason: 'Set RAILS_UPGRADE_ALLOW_STORAGE_WRITE=true to create and purge one test blob.' }.to_json)
-  exit 1
+  # FORK: keep refusal on stderr and the JSON result on stdout.
+  abort({ status: 'REFUSED', reason: 'Set RAILS_UPGRADE_ALLOW_STORAGE_WRITE=true to create and purge one test blob.' }.to_json)
 end
 
 service_name = ENV.fetch('RAILS_UPGRADE_STORAGE_SERVICE')
@@ -23,7 +23,7 @@ begin
   raise 'Uploaded blob does not exist in the configured service' unless blob.service.exist?(blob.key)
   raise 'Downloaded blob did not match the uploaded payload' unless blob.download == payload
 
-  puts({ status: 'PASS', service_name: service_name, service_class: blob.service.class.name }.to_json)
+  $stdout.puts({ status: 'PASS', service_name: service_name, service_class: blob.service.class.name }.to_json)
 ensure
   blob&.purge
 end

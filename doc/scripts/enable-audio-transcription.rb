@@ -17,20 +17,20 @@ account_id = ARGV[0]
 def enable_for_account(account)
   account.audio_transcriptions = true
   account.save!
-  puts "✅ Account #{account.id} - #{account.name}: Automatic audio transcription enabled (OpenAI)"
+  $stdout.puts "✅ Account #{account.id} - #{account.name}: Automatic audio transcription enabled (OpenAI)"
 rescue StandardError => e
-  puts "❌ Account #{account.id} - #{account.name}: Failed - #{e.message}"
+  $stdout.puts "❌ Account #{account.id} - #{account.name}: Failed - #{e.message}"
 end
 
 if account_id.present?
   account = Account.find(account_id)
   enable_for_account(account)
 
-  puts "\n📋 Status:"
-  puts "   Automatic Audio Transcription: #{account.audio_transcriptions ? '✅ Enabled' : '❌ Disabled'}"
-  puts "\n💡 Manual Groq transcription is disabled while automatic mode is active."
+  $stdout.puts "\n📋 Status:"
+  $stdout.puts "   Automatic Audio Transcription: #{account.audio_transcriptions ? '✅ Enabled' : '❌ Disabled'}"
+  $stdout.puts "\n💡 Manual Groq transcription is disabled while automatic mode is active."
 else
-  puts "Habilitando transcrição automática de áudio em todas as contas...\n"
+  $stdout.puts "Habilitando transcrição automática de áudio em todas as contas...\n"
 
   Account.find_each do |account|
     enable_for_account(account)
@@ -39,7 +39,7 @@ else
   total = Account.count
   enabled = Account.where("settings->>'audio_transcriptions' = 'true'").count
 
-  puts "\n📊 Resumo:"
-  puts "   Total de contas: #{total}"
-  puts "   Com transcrição automática: #{enabled}"
+  $stdout.puts "\n📊 Resumo:"
+  $stdout.puts "   Total de contas: #{total}"
+  $stdout.puts "   Com transcrição automática: #{enabled}"
 end

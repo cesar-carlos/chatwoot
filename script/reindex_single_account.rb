@@ -7,7 +7,7 @@ days_back = (ARGV[1] || 30).to_i
 # if account_id.nil? || account_id.zero?
 #   puts "Usage: bundle exec rails runner script/reindex_single_account.rb ACCOUNT_ID [DAYS_BACK]"
 #   puts "Example: bundle exec rails runner script/reindex_single_account.rb 93293 30"
-#   exit 1
+#   abort
 # end
 
 # account = Account.find(account_id)
@@ -29,8 +29,9 @@ days_back = (ARGV[1] || 30).to_i
 
 messages = Message.where('created_at >= ?', days_back.days.ago)
 
-puts "Found #{messages.count} messages to index (last #{days_back} days)"
-puts ''
+# FORK: keep progress visible to the CLI independently of Rails logging.
+$stdout.puts "Found #{messages.count} messages to index (last #{days_back} days)"
+$stdout.puts ''
 
 sleep(15)
 
@@ -47,12 +48,12 @@ messages.find_in_batches(batch_size: 1000).with_index do |batch, index|
   )
 
   batch_count += 1
-  print '.'
+  $stdout.print '.'
   sleep(0.5)  # Small delay
 end
 
-puts ''
-puts '=' * 80
-puts "Done! Created #{batch_count} bulk reindex jobs"
-puts 'Messages will be indexed shortly via the bulk_reindex_low queue'
-puts '=' * 80
+$stdout.puts ''
+$stdout.puts '=' * 80
+$stdout.puts "Done! Created #{batch_count} bulk reindex jobs"
+$stdout.puts 'Messages will be indexed shortly via the bulk_reindex_low queue'
+$stdout.puts '=' * 80

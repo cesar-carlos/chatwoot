@@ -25,7 +25,8 @@ class RailsUpgrade::Preflight
     check_selected_blob
     report('summary', @failures.zero?, failures: @failures)
 
-    exit 1 unless @failures.zero?
+    # FORK: signal a failed check after writing the JSON summary.
+    abort unless @failures.zero?
   end
 
   private
@@ -218,7 +219,8 @@ class RailsUpgrade::Preflight
 
   def report(name, passed, details = {})
     @failures += 1 unless passed
-    puts({ check: name, status: passed ? 'PASS' : 'FAIL' }.merge(details).to_json)
+    # FORK: keep the JSON stream independent of the Rails log level.
+    $stdout.puts({ check: name, status: passed ? 'PASS' : 'FAIL' }.merge(details).to_json)
   end
 end
 

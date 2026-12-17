@@ -11,17 +11,18 @@ start_time = Time.zone.now
 
 index_name = Message.searchkick_index.name
 
-puts '=' * 80
-puts "Bulk Reindex Started at #{start_time}"
-puts '=' * 80
-puts "Total messages: #{Message.count}"
-puts "Batch size: #{BATCH_SIZE}"
-puts "Total batches: #{total_batches}"
-puts "Index name: #{index_name}"
-puts "Rate: #{JOBS_PER_MINUTE} jobs/minute (#{JOBS_PER_MINUTE * BATCH_SIZE} messages/minute)"
-puts "Estimated time: #{(total_batches / JOBS_PER_MINUTE.to_f / 60).round(2)} hours"
-puts '=' * 80
-puts ''
+# FORK: keep progress visible to the CLI independently of Rails logging.
+$stdout.puts '=' * 80
+$stdout.puts "Bulk Reindex Started at #{start_time}"
+$stdout.puts '=' * 80
+$stdout.puts "Total messages: #{Message.count}"
+$stdout.puts "Batch size: #{BATCH_SIZE}"
+$stdout.puts "Total batches: #{total_batches}"
+$stdout.puts "Index name: #{index_name}"
+$stdout.puts "Rate: #{JOBS_PER_MINUTE} jobs/minute (#{JOBS_PER_MINUTE * BATCH_SIZE} messages/minute)"
+$stdout.puts "Estimated time: #{(total_batches / JOBS_PER_MINUTE.to_f / 60).round(2)} hours"
+$stdout.puts '=' * 80
+$stdout.puts ''
 
 sleep(15)
 
@@ -42,17 +43,17 @@ Message.find_in_batches(batch_size: BATCH_SIZE).with_index do |batch, index|
     progress = (batch_count.to_f / total_batches * 100).round(2)
     queue_size = Sidekiq::Queue.new('bulk_reindex_low').size
 
-    puts "[#{Time.zone.now.strftime('%Y-%m-%d %H:%M:%S')}] Progress: #{batch_count}/#{total_batches} (#{progress}%)"
-    puts "  Queue size: #{queue_size}"
-    puts "  Elapsed: #{(elapsed / 3600).round(2)} hours"
-    puts "  ETA: #{((elapsed / batch_count * (total_batches - batch_count)) / 3600).round(2)} hours remaining"
-    puts ''
+    $stdout.puts "[#{Time.zone.now.strftime('%Y-%m-%d %H:%M:%S')}] Progress: #{batch_count}/#{total_batches} (#{progress}%)"
+    $stdout.puts "  Queue size: #{queue_size}"
+    $stdout.puts "  Elapsed: #{(elapsed / 3600).round(2)} hours"
+    $stdout.puts "  ETA: #{((elapsed / batch_count * (total_batches - batch_count)) / 3600).round(2)} hours remaining"
+    $stdout.puts ''
 
     sleep(60)
   end
 end
 
-puts '=' * 80
-puts "Done! Created #{batch_count} jobs"
-puts "Total time: #{((Time.zone.now - start_time) / 3600).round(2)} hours"
-puts '=' * 80
+$stdout.puts '=' * 80
+$stdout.puts "Done! Created #{batch_count} jobs"
+$stdout.puts "Total time: #{((Time.zone.now - start_time) / 3600).round(2)} hours"
+$stdout.puts '=' * 80

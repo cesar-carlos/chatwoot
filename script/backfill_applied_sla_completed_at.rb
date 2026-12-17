@@ -25,6 +25,6 @@ begin
     after_id: after_id
   ).perform
 rescue ArgumentError, ActiveRecord::RecordNotFound => e
-  warn "Backfill aborted: #{e.message}"
-  exit 1
+  # FORK: return a failing status with the CLI diagnostic on stderr.
+  abort "Backfill aborted: #{e.message}"
 end

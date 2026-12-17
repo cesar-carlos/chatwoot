@@ -1,4 +1,4 @@
-class Enterprise::Api::V1::AccountsController < Api::BaseController # rubocop:disable Metrics/ClassLength -- upstream billing plus fork limits
+class Enterprise::Api::V1::AccountsController < Api::BaseController
   include BillingHelper
   include MfaEnforcementGuard
   SHOPIFY_BILLING_ACTIONS = %i[billing_summary checkout subscription select_billing_currency topup_checkout topup_options].freeze
