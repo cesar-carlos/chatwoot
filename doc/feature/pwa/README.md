@@ -4,16 +4,27 @@ O painel pode ser instalado como PWA white-label e receber notificações do sis
 
 ## Estado
 
-Revisão de 17/dez/2026 para a integração do [Chatwoot 4.21.0 na branch oficial `develop`](https://github.com/chatwoot/chatwoot/commit/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf) com a [base do fork](https://github.com/cesar-carlos/chatwoot/commit/6f81b2d33fa91a7f424b3441fd0ba0e7b3b14228).
+Em 17/dez/2026, a [main do fork em `51f47f118`](https://github.com/cesar-carlos/chatwoot/commit/51f47f1189699b608aec18404eb7109a884e5633) incorporava a [develop oficial `6c6f47b47`](https://github.com/chatwoot/chatwoot/commit/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf). A Se7e usa **somente a PWA** nos celulares. Em Android e iOS, validar Web Push com VAPID. Aplicativos nativos, credenciais próprias do Firebase e entrega pelo relay ficam fora dos critérios de homologação da PWA.
 
 | Etapa | Evidência |
 |---|---|
 | Código integrado | A `main` inclui reinstalação, retomada do teste por conta, navegação após login, leitura por destinatário, retenção de inscrições renovadas e compatibilidade com o logout FCM/VoIP. |
-| Imagem em produção | Na última consulta, Rails e Sidekiq usavam `315ceb93f` (4.20.2). A sincronização do repositório não atualiza os contêineres. A versão 4.21.0 ainda requer implantação e validação no domínio. |
-| Verificação pública | Falta registrar o resultado do [smoke](./implementation-plan.md#smoke-público) com o SHA da imagem efetivamente em execução e os assets correspondentes. |
-| Homologação | Falta evidência de instalação, recebimento e interação com Push real em Android e iOS com o aplicativo fechado. |
+| Produção 4.20.2 | Rails e Sidekiq em `315ceb93f`. O [smoke público](./implementation-plan.md#smoke-público) passou para esse SHA, incluindo manifesto, marca, ícones e workers. |
+| Candidata 4.21.0 | Imagem de `51f47f118` validada em rede interna com banco restaurado. [Ensaio e pendências do deploy](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). |
+| Homologação | Recebimento confirmado em um Android na 4.20.2. Faltam os testes do release 4.21.0 no domínio e nos aparelhos, inclusive a PWA no iOS. |
 
-A revisão comparou código, scripts e testes existentes. A identificação da imagem não comprova a configuração do domínio, a atualização do worker nos aparelhos ou a exibição do banner.
+### Entrega observada em Android
+
+Em 17/dez/2026, os testes usaram a mesma inscrição de navegador na 4.20.2. Horários de Cuiabá.
+
+| Hora | Condição e resultado |
+|---|---|
+| 11h40 | Serviço aceitou o envio. O usuário informou que o aviso não apareceu. |
+| 11h42 | O aparelho sincronizou a inscrição e o usuário confirmou o recebimento com a PWA aberta. |
+| 11h45 | Aviso visível na tela bloqueada com a PWA minimizada. |
+| 11h46 | Aviso visível na tela bloqueada após remover a PWA dos recentes, sem forçar a parada. |
+
+A sincronização manteve o mesmo endpoint. A causa da primeira ausência ficou indeterminada. Os testes usaram notificações de diagnóstico. Ainda é preciso validar uma mensagem real, o destino do clique e a ação de leitura. Veja [como repetir o teste](./implementation-plan.md#teste-de-entrega-no-celular).
 
 Consulte o [inventário de preservação e as decisões da sincronização](./implementation-plan.md#preservação-na-sincronização).
 

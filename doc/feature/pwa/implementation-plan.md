@@ -211,7 +211,7 @@ O host do fork usa Docker Compose desde 29/nov/2026. Siga o [procedimento de pro
 1. Identifique o SHA aprovado e a imagem anterior. Construa a imagem a partir de `git archive` do commit, passando o SHA completo em `--build-arg GIT_SHA`. Use a mesma imagem imutável para Rails e Sidekiq.
 2. Confira as migrações em uma restauração isolada antes da troca. A de `20261024120000` adiciona `last_synced_at`, `last_push_at`, `last_push_status` e `last_push_error`. A de `20261209160001` adiciona `push_retention_at` e copia `last_push_at` das inscrições browser com estado `accepted` ou `failed` e data conhecida. Confira o histórico de migrações e aplique apenas as pendentes, com backup validado.
 3. Preserve o ambiente privado do Compose, VAPID, `DISPLAY_MANIFEST`, os nomes e as [seis URLs de marca](./current-state.md#ícones). O bind mount padrão liga `/root/chatwoot/storage` a `/app/storage`. Confirme o mesmo armazenamento no rollback. Evite sobrescrever URLs antigas de ícones em cache.
-4. Na janela autorizada, confira jobs ativos, atualize a imagem da aplicação e confirme a revisão dos dois serviços. Confira saúde de Rails, filas, agenda de limpeza e logs de entrega. Verifique a revalidação do HTML, manifestos e workers no proxy.
+4. Na janela autorizada, siga o [procedimento de manutenção](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). Retenha os webhooks, bloqueie escritas, aguarde os jobs ativos e valide o backup final antes das migrações e da troca. Confira o SHA de Rails e Sidekiq, a saúde da API, as filas, a limpeza das inscrições e a revalidação de HTML, manifestos e workers no proxy.
 5. Valide o domínio, um avatar antigo e um upload recente. Confirme a ativação do worker em aparelho real. Se necessário, siga o [rollback do ambiente](../../scripts/production/README.md#recuperação-e-rollback), preservando volumes e a imagem anterior.
 
 ### Smoke público
@@ -237,7 +237,17 @@ bin/fork-pwa-smoke https://chat.se7esistemassinop.com.br \
 
 A verificação compara o `GIT_SHA` do dashboard, o link do manifesto, os metadados (`mobile-web-app-capable`, `apple-mobile-web-app-capable`, `theme-color`, Apple Touch, favicon), igualdade entre os dois manifestos, cache público de cinco minutos, identidade white-label, as quatro entradas de ícone, formato/dimensões e bytes dos seis assets contra o release local. Também falha se `/sw.js` não importar `/notification-worker.js` ou divergir de `public/sw.js`, ou se `/notification-worker.js` não for `no-cache` ou divergir dos bytes do release.
 
+## Teste de entrega no celular
+
+1. Abra a PWA instalada pelo ícone. Confira a conta, o domínio, a permissão e a inscrição. Em Preferências, toque em **Testar notificações neste dispositivo** para validar o envio em primeiro plano.
+2. Para os próximos testes, use o diagnóstico de Push do Super Admin em outro dispositivo. Selecione o usuário pelo e-mail exato e somente a inscrição `browser_push` do celular confirmado. Se houver dúvida sobre qual é a inscrição, resolva a identificação antes do envio.
+3. Minimize a PWA e bloqueie a tela. Envie um teste identificado e registre se o aviso apareceu antes do desbloqueio. Repita com a PWA removida dos aplicativos recentes e a tela bloqueada. Evite **Forçar parada** e mantenha a sessão autenticada.
+4. Registre data, fuso, SHA, plataforma, navegador, estado do aparelho, aceite do serviço e confirmação do usuário em campos separados. Omita e-mails, tokens, endpoints e conteúdo das conversas. Se o aviso faltar, siga o [diagnóstico de exibição](./implementation-decision-tree.md#entrega-e-banner).
+5. Valide também um evento real controlado com Push habilitado na conta. Confira a conversa de destino e a leitura. O teste de dispositivo usa um aviso sintético e independe da seleção dos eventos.
+
 ## Homologação manual obrigatória
+
+A matriz abaixo se aplica à PWA. O teste do aplicativo nativo está fora do escopo. As [confirmações de 17/dez](./README.md#entrega-observada-em-android) são da 4.20.2. Separe as evidências por SHA.
 
 - Android Chrome/PWA em primeiro plano, segundo plano e encerrada; tela desbloqueada e bloqueada; categorias de notificação diferentes.
 - iOS/iPadOS 16.4+ instalado pelo Safari, aberto pelo ícone, fechado e com tela bloqueada; Banners, Foco e Resumo Agendado.

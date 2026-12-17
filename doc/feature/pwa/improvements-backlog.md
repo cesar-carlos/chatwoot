@@ -2,13 +2,13 @@
 
 ## Pendências operacionais e de validação
 
-Revisão de 17/dez/2026 para a integração do Chatwoot 4.21.0 (`6c6f47b47`). O [estado da entrega](./README.md#estado) distingue a versão integrada, a imagem observada e os testes em aparelhos.
+Em 17/dez/2026, o escopo móvel da Se7e passou a considerar somente a PWA. [Resultados no Android](./README.md#entrega-observada-em-android) registrados na 4.20.2. O envio para apps nativos e a criação de credenciais Firebase próprias ficam fora desta lista.
 
 | Prioridade | Ação | Evidência para encerrar |
 |---|---|---|
-| P0 | Validar a imagem de implantação | Registrar SHA da imagem, executar o Playwright com simulações e verificar o estado das migrações em uma restauração isolada antes da implantação. Consultar o [inventário e os testes de regressão](./implementation-plan.md#preservação-na-sincronização). |
-| P0 | Conferir o domínio público | Registrar o SHA real de Rails e Sidekiq, o resultado de `bin/fork-pwa-verify` no checkout correspondente, a ativação do worker e a leitura de uploads anteriores e recentes. |
-| P0 | Validar Android e iOS | Em cada plataforma, documentar instalação, Push real com app fechado e tela bloqueada, abertura da conversa correta e leitura individual. Registrar modelo, versão do sistema, navegador, data e SHA. |
+| P0 | Reconfirmar a imagem na janela | O [ensaio isolado](../../scripts/production/README.md#pré-deploy-de-17-dez-2026) validou as dez migrações e o smoke da imagem de `51f47f118`. Conferir a integridade após a transferência. Se mudar o SHA, identificar e validar a nova candidata. Manter os [testes de regressão](./implementation-plan.md#preservação-na-sincronização), inclusive Playwright simulado. |
+| P0 | Conferir o domínio na 4.21.0 | O smoke público passou na 4.20.2. Repetir com o SHA implantado, conferir Rails e Sidekiq, a ativação do worker e a leitura de uploads antigos e recentes. |
+| P0 | Validar a PWA em Android e iOS | Repetir o [teste em três estados](./implementation-plan.md#teste-de-entrega-no-celular) na 4.21.0. Registrar instalação, modelo, versão do sistema, navegador, data e SHA. Conferir abertura da conversa e leitura individual em ambas as plataformas. |
 | P0 | Validar retomada e isolamento | Conferir reconexão do painel, teste pendente por conta, envio único, cancelamento em outra janela, login expirado e dois toques seguidos em contas diferentes. |
 | P0 | Homologar reinstalação e logout | Cumprir a [matriz manual](./implementation-plan.md#homologação-manual-obrigatória), inclusive recusa explícita, convite de recuperação do valor legado, troca de usuário e preservação de outros aparelhos. |
 | P1 | Reproduzir o relato de iPhone sem banner | Dentro da PWA, conferir inscrição, eventos da conta, Banners, Foco e Resumo Agendado. Distinguir aceite pelo provedor, presença na lista e exibição observada. |

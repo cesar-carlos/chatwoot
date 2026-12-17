@@ -56,6 +56,11 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 
 ## Entrega e banner
 
+1. Confirme o usuário pelo e-mail exato e o canal `browser_push`. Uma sessão no celular pode ser do navegador. Para identificar a inscrição correta entre vários dispositivos, prefira **Testar notificações neste dispositivo** dentro da PWA.
+2. Se o provedor aceitou o envio e o aviso não apareceu, use **Não recebi** e **Verificar este mesmo teste** antes de reenviar. A consulta local procura o identificador do teste entre as notificações ainda ativas. Um aviso dispensado pode já ter saído da lista.
+3. Se o aviso estiver listado, examine a categoria e a tela bloqueada no Android ou Banners, Foco e Resumo Agendado no iOS. Se estiver ausente, revalide permissão, inscrição e worker. Compare [os três estados da PWA](./implementation-plan.md#teste-de-entrega-no-celular).
+4. Se o erro for `UNREGISTERED` em `fcm_via_hub`, trate a inscrição nativa separadamente. Preserve a inscrição Web Push e as chaves VAPID. O teste nativo não faz parte da operação da Se7e.
+
 - Inscrição recusada por autenticação → preservar e diagnosticar; inválida ou expirada → gravar `expired` e remover na mesma transação somente se a inscrição ainda corresponde à usada no envio. Uma renovação preserva o registro e o diagnóstico atuais. Logs e `last_push_error` só com provedor, HTTP e motivo de uma lista permitida.
 - **Limpeza após 60 dias.** Somente inscrições `browser_push` sem sincronização nem aceite recente são elegíveis. A data `push_retention_at` registra o aceite e sobrevive a uma falha posterior. A exclusão reavalia as datas em cada lote. A reinscrição automática exige permissão concedida e ambiente compatível.
 - Texto longo → reduzir apenas título e corpo para caber em 3.900 bytes, preservando UTF-8, destino e destinatário. Metadados excessivos falham explicitamente.

@@ -128,6 +128,8 @@ Implementação em `codex/notification-data7-fixes`, sem publicação ou deploy.
 - Novos jobs de push e remoção de duplicadas recebem o ID da notificação. O worker busca o registro e encerra normalmente se já tiver sido removido. Jobs legados com GlobalID válido continuam aceitos; GlobalIDs já excluídos seguem o descarte existente de `ApplicationJob`. Não há limpeza ou reexecução automática das filas antigas.
 - Mensagens de validação e logs não incluem credenciais nem a exceção original do parser JSON. A validação estrutural não comprova permissões, validade criptográfica ou autorização no Firebase.
 
-A configuração Firebase inválida observada em produção ainda precisa ser substituída por uma conta de serviço válida, em operação autorizada separadamente. O código não inventa credenciais nem corrige o conteúdo remoto automaticamente. Nenhuma migração é necessária. O rollback do código deve drenar os jobs novos por ID antes de retornar à versão que espera objetos.
+**Atualização de 17/dez/2026.** Após backup, foram limpos os dois campos de Firebase direto. A Se7e utiliza apenas a [PWA com Web Push e VAPID](../pwa/README.md#estado). O relay permanece habilitado para inscrições nativas existentes. Um token legado retornou `UNREGISTERED`, resultado independente da entrega confirmada na PWA. Consulte o [estado de produção](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). Não é necessária migração para esse ajuste.
+
+Para reverter o código dos jobs, drene os jobs novos por ID antes de retornar à versão que espera objetos.
 
 Validação local desta correção: 194 exemplos RSpec (notificações, configuração, jobs, contratos OSS/Enterprise e importação Data7) e 29 testes de interface aprovados; lint direcionado aprovado. APIs externas simuladas. A validação não envia notificações reais nem acessa produção.

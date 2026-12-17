@@ -91,6 +91,14 @@ Fechar o diálogo invalida a apresentação pendente: uma resposta tardia não o
 
 ## Backend
 
+### Canal usado pela Se7e
+
+A PWA registra `browser_push` com as chaves do navegador. Rails e Sidekiq usam o par `VAPID_KEYS` da instalação. O Chrome pode fornecer um endpoint em `fcm.googleapis.com` para **Web Push**. Esse endereço é válido mesmo com `FIREBASE_PROJECT_ID` e `FIREBASE_CREDENTIALS` vazios. Classifique pelo tipo de inscrição, pois o domínio sozinho não identifica um aplicativo nativo.
+
+O fork mantém suporte a `fcm` por compatibilidade. Com os dois campos vazios, `ENABLE_PUSH_RELAY_SERVER=true` permite encaminhar notificações de inscrições nativas ao Chatwoot Hub. Com `false`, esse caminho fica desativado. O Web Push continua independente do relay. Preserve o par VAPID em qualquer troca de imagem ou ajuste do relay. Veja o [registro operacional](../../scripts/production/README.md#pré-deploy-de-17-dez-2026).
+
+### Cadastro e entrega de notificações
+
 A versão 4.21.0 exige HTTPS e aceita apenas `fcm.googleapis.com`, `jmt17.google.com` e subdomínios de `push.services.mozilla.com`, `notify.windows.com` e `push.apple.com`. O validador do fork consulta `NotificationSubscription#supported_browser_push_endpoint?` antes de cadastrar ou renovar uma inscrição. Um provedor recusado gera HTTP 422 sem trocar o titular nem avançar `last_synced_at`.
 
 O diagnóstico ignora uma inscrição antiga de provedor não aceito e retorna HTTP 502 com `accepted: false`. O envio normal descarta essa inscrição somente se o registro ainda corresponde à versão consultada. Nenhum desses caminhos faz uma chamada ao provedor recusado.

@@ -9,6 +9,39 @@ Operação do fork em containers e referência dos scripts de instalação nativ
 
 [Catálogo de scripts](../README.md) · [Documentação geral](../../README.md)
 
+## Pré-deploy de 17 dez 2026
+
+**Situação às 11h49 de Cuiabá.** A produção continuava na 4.20.2. A candidata 4.21.0 passou no ensaio isolado. Ainda falta decidir como tratar os webhooks do canal WhatsApp Cloud legado e concluir a preparação da janela autorizada. Este registro complementa as [regras de operação em contêineres](#migração-do-fork-para-containers).
+
+### Imagem e recuperação
+
+| Item | Verificação |
+|---|---|
+| Produção e retorno | Rails e Sidekiq em `315ceb93ff0d6f03862fee1af83b6d38fd132435`. Imagem de retorno conferida, API com banco e filas saudáveis. |
+| Main ensaiada | [`51f47f1189699b608aec18404eb7109a884e5633`](https://github.com/cesar-carlos/chatwoot/commit/51f47f1189699b608aec18404eb7109a884e5633). Build local Linux amd64 com `git archive` e `GIT_SHA`. |
+| ID da imagem | `sha256:c8086613676ab450f8792a9f81120997ac5e8e8c6e0b9a4fd321d69ebf04bc82` conferido no computador e no laboratório do VPS. A cópia temporária do VPS foi removida. |
+| Pacote local | `chatwoot-fork-51f47f1189699b608aec18404eb7109a884e5633.tar.zst`, 511.568.149 bytes. SHA-256 `40f7436c20d280787f247d36165a6d7f387a7e0ff17bd7903f363437b7fe2455`. |
+| Restauração isolada | PostgreSQL restaurado em 145 s e Redis a partir de um snapshot anterior, em rede interna sem worker ou acesso a provedores. As dez migrações levaram 17,3 s. A cópia passou de 271 para 281 registros, sete deles históricos. A produção permaneceu em 271. |
+| Integridade | As 15 contagens conferiram, incluindo 1.109.358 mensagens. As comparações de permissões, flags, canais, marca e inscrições coincidiram. Cinco anexos conferiram com o inventário e o checksum do banco. |
+| Aplicação | Zeitwerk, API, login, 17 recursos de frontend, smoke PWA em HTTPS interno, permissões, upload, Libvips e FFmpeg passaram. A imagem anterior abriu a cópia migrada e passou nas verificações de API, login e recursos. O ensaio não cobriu efeitos externos nem o retorno após novas escritas. |
+
+### Notificações da instalação
+
+O operador definiu uso exclusivo da **PWA**. Depois do ensaio, foi feito backup criptografado das configurações e os valores de `FIREBASE_PROJECT_ID` e `FIREBASE_CREDENTIALS` foram limpos em transação. As 151 demais configurações foram preservadas, incluindo 15 de PWA, VAPID e marca. **Não restaurar a credencial inválida do backup anterior durante a troca.**
+
+O teste público da 4.20.2 passou. Houve [confirmação em Android](../../feature/pwa/README.md#entrega-observada-em-android) com a PWA aberta, minimizada e fechada. As 25 inscrições Web Push verificadas usam provedores aceitos na 4.21.0. A validação da PWA no iOS e a confirmação em aparelhos após a troca seguem na [matriz manual](../../feature/pwa/implementation-plan.md#homologação-manual-obrigatória).
+
+Ainda há 16 inscrições `fcm` de 13 usuários. Com o relay habilitado, o servidor ainda pode enviar notificações dessas inscrições ao Chatwoot Hub. Um teste nativo retornou `UNREGISTERED` mesmo com HTTP 200 do Hub. O teste nativo e a configuração de uma conta Firebase própria ficam fora dos requisitos da PWA. Para encerrar os envios pelo relay, a recomendação é configurar `ENABLE_PUSH_RELAY_SERVER=false` no ambiente privado de Rails e Sidekiq em alteração autorizada. Manter os campos Firebase vazios e preservar VAPID e as inscrições de navegador. Na data desta verificação, o relay continuava habilitado.
+
+### Pendências para a troca
+
+Na consulta, havia 57 GiB livres, dois jobs agendados e nenhum em execução, na fila ou aguardando nova tentativa. Não havia importação, exportação ou campanha em processamento. Os backups anteriores já estavam defasados em mais de 1.600 mensagens. Repetir as consultas na janela.
+
+1. **Antes da janela**, decidir como tratar o único canal WhatsApp Cloud sem segredo do aplicativo. Configurar e validar a assinatura ou registrar explicitamente a manutenção da exceção legada apenas nas duas variantes desse canal. A lista privada conferiu com 33 rotas Evolution Go, duas Wavoip e duas Cloud. Os seis testes simulados do buffer passaram. Revalidar a lista e ensaiar retenção e reentrega sem tráfego de clientes.
+2. **Preparar a imagem.** Reconfirmar o SHA publicado, conferir o espaço, transferir o pacote, verificar o SHA-256 antes da carga e o ID no VPS. Preservar a imagem anterior. Se o SHA escolhido mudar, reconciliar a versão com a imagem e repetir as verificações pertinentes.
+3. **Na janela autorizada**, conferir filas, agenda, campanhas e importações. Ativar retenção e manutenção, impedir novas escritas e aguardar os jobs ativos. Finalizar e verificar backups consistentes do PostgreSQL, Redis e configuração atual, mais o delta de anexos e as exclusões desde a base. Validar a recuperação conjunta. A amostra de anexos e os snapshots do ensaio não cobrem o ponto de corte.
+4. **Durante a troca**, conferir as versões de migração por identificador e aplicar somente as pendentes. Usar a mesma imagem em Rails e Sidekiq. Conferir serviços, uploads, permissões e [smoke no domínio](../../feature/pwa/implementation-plan.md#smoke-público). Reentregar os webhooks com deduplicação e acompanhar os pendentes. Antes de qualquer retorno após novas escritas, reconciliar dados e efeitos externos.
+
 ## Atualização de relatórios de atendimento — 1/dez/2026
 
 A atualização autorizada foi ativada no host `hostinger_prod` a partir do commit
@@ -91,13 +124,14 @@ Verificar imagem, API, painel e workers. As tabelas aditivas podem permanecer:
 não executar rollback destrutivo de banco nem restaurar dump sobre atendimentos
 novos. Não remover a imagem anterior nem os backups durante os testes.
 
-### Pendência operacional observada
+### Histórico de erros de FCM
+
+Para o estado atual da instalação, consulte [Notificações da instalação](#notificações-da-instalação).
 
 Os metadados das filas apontaram falhas de notificações push/FCM
 (`MultiJson::ParseError` e `Notification::FcmService::TokenUnavailable`).
 As mesmas classes já existiam no histórico anterior ao deploy; o código FCM e
-push não mudou entre as imagens anterior e atual. A investigação deve ocorrer
-separadamente, sem exportar payloads, destinatários ou credenciais dos logs.
+push não mudou entre as imagens daquele deploy. Preserve a privacidade dos logs e omita payloads, destinatários e credenciais.
 
 ## Migração do fork para containers
 
