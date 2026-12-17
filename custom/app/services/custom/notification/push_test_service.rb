@@ -3,6 +3,7 @@ module Custom::Notification::PushTestService
 
   def test_browser_push(subscription)
     return result(subscription, 'browser_push', :skipped, 'VAPID keys not configured') unless VapidService.public_key
+    return result(subscription, 'browser_push', :skipped, 'Unsupported push service endpoint') unless subscription.supported_browser_push_endpoint?
 
     test_tag = "push-test-#{SecureRandom.uuid}"
     WebPush.payload_send(**browser_push_payload(subscription, test_tag))

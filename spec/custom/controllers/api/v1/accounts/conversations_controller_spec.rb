@@ -29,6 +29,8 @@ RSpec.describe 'Custom conversation participation payload', type: :request do
     expect(participant_queries.size).to eq(1)
 
     payload = response.parsed_body.dig('data', 'payload').index_by { |item| item['id'] }
+    expect(payload.dig(participating_conversation.display_id, 'meta', 'participant_ids')).to include(agent.id)
+    expect(payload.dig(other_conversation.display_id, 'meta', 'participant_ids')).not_to include(agent.id)
     expect(payload.dig(participating_conversation.display_id, 'meta', 'current_user_participating')).to be(true)
     expect(payload.dig(other_conversation.display_id, 'meta', 'current_user_participating')).to be(false)
   end

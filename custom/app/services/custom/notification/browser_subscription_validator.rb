@@ -10,7 +10,10 @@ class Custom::Notification::BrowserSubscriptionValidator
 
   def self.valid?(attributes)
     return false unless attributes.respond_to?(:[])
-    return false unless endpoint_valid?(attributes[:endpoint])
+
+    endpoint = attributes[:endpoint]
+    return false unless endpoint_valid?(endpoint)
+    return false unless NotificationSubscription.new(subscription_attributes: { 'endpoint' => endpoint }).supported_browser_push_endpoint?
 
     valid_public_key?(decode(attributes[:p256dh])) && decode(attributes[:auth])&.bytesize == 16
   end

@@ -17,10 +17,7 @@ class Whatsapp::MessageDedupLock
     ::Redis::Alfred.set(@key, true, nx: true, ex: @ttl)
   end
 
-  # Releases the lock early instead of waiting out the full TTL. Safe to
-  # call when the caller aborts processing before persisting anything keyed
-  # by this source_id — a subsequent retry must be able to acquire again
-  # immediately rather than being blocked for up to `DEFAULT_TTL`.
+  # Lets a retry process the message again when this attempt gave up before creating it.
   def release!
     ::Redis::Alfred.delete(@key)
   end

@@ -367,6 +367,92 @@ describe('Conversation Helpers', () => {
       });
     });
 
+    describe('with participation from live conversation updates', () => {
+      const role = 'custom_role';
+      const permissions = ['conversation_participating_manage'];
+      const currentUserId = 1;
+
+      it('returns true for conversations the user participates in', () => {
+        const participatingConversations = [
+          { inbox_id: 10, meta: { assignee: null, participant_ids: [1] } },
+          {
+            inbox_id: 10,
+            meta: { assignee: { id: 2 }, participant_ids: [3, 1] },
+          },
+        ];
+
+        participatingConversations.forEach(conversation => {
+          expect(
+            applyRoleFilter(
+              conversation,
+              role,
+              permissions,
+              currentUserId,
+              [],
+              [10]
+            )
+          ).toBe(true);
+        });
+      });
+
+      it('returns false when other users participate in the conversation', () => {
+        expect(
+          applyRoleFilter(
+            {
+              inbox_id: 10,
+              meta: { assignee: { id: 2 }, participant_ids: [3] },
+            },
+            role,
+            permissions,
+            currentUserId,
+            [],
+            [10]
+          )
+        ).toBe(false);
+      });
+    });
+
+    describe('with unassigned and participating permissions', () => {
+      const role = 'custom_role';
+      const permissions = [
+        'conversation_unassigned_manage',
+        'conversation_participating_manage',
+      ];
+      const currentUserId = 1;
+
+      it('returns true for conversations assigned to others that the user participates in', () => {
+        expect(
+          applyRoleFilter(
+            {
+              inbox_id: 10,
+              meta: { assignee: { id: 2 }, participant_ids: [1] },
+            },
+            role,
+            permissions,
+            currentUserId,
+            [],
+            [10]
+          )
+        ).toBe(true);
+      });
+
+      it('returns false for conversations assigned to others without the user', () => {
+        expect(
+          applyRoleFilter(
+            {
+              inbox_id: 10,
+              meta: { assignee: { id: 2 }, participant_ids: [3] },
+            },
+            role,
+            permissions,
+            currentUserId,
+            [],
+            [10]
+          )
+        ).toBe(false);
+      });
+    });
+
     describe('permission precedence', () => {
       const role = 'custom_role';
       const currentUserId = 1;

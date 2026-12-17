@@ -45,7 +45,8 @@ describe('bounded installation checks', () => {
       configurable: true,
       value: 'Chrome Android',
     });
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
+    vi.stubGlobal('matchMedia', vi.fn());
+    window.matchMedia.mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
     });

@@ -1,6 +1,6 @@
 # PWA — código, validação e publicação
 
-Base de 17/dez/2026 em `origin/main` (`899a39708`, Chatwoot 4.20.2). Consulte o [estado da entrega](./README.md#estado) e o [comportamento esperado](./current-state.md).
+Integração de 17/dez/2026 com o Chatwoot 4.21.0. Consulte o [estado da entrega](./README.md#estado) e o [comportamento esperado](./current-state.md).
 
 ## Preservação na sincronização
 
@@ -50,14 +50,14 @@ Caminhos a partir da raiz. Incluem arquivos que carregam o overlay e contratos h
 | Recibos pelo Action Cable, contadores, eventos e ícone do time | `app/javascript/dashboard/helper/actionCable.js`, `app/javascript/dashboard/store/modules/notifications/{actions,mutations}.js`, `app/javascript/dashboard/store/modules/userNotificationSettings.js`, `app/javascript/dashboard/routes/dashboard/inbox/helpers/InboxViewHelpers.js` |
 | Traduções do painel, ações do worker e mensagens do servidor | `app/javascript/dashboard/i18n/locale/{en,pt_BR}/{settings,inbox}.json`, `config/locales/{en,pt_BR}.yml`, `config/locales/notification_actions.{en,pt_BR}.yml` |
 | Inscrições browser, FCM e VoIP, inclusive logout pareado | `app/controllers/api/v1/notification_subscriptions_controller.rb`, `app/builders/notification_subscription_builder.rb`, `app/models/notification_subscription.rb`, `enterprise/app/controllers/enterprise/api/v1/notification_subscriptions_controller.rb`, `enterprise/app/builders/enterprise/notification_subscription_builder.rb` |
-| Preferências, histórico, autorização e leitura | `app/controllers/api/v1/accounts/{notification_settings,notifications}_controller.rb`, `app/finders/notification_finder.rb`, `app/policies/notification_policy.rb`, `app/views/api/v1/accounts/notifications/index.json.jbuilder`, `app/models/{notification,notification_setting}.rb` |
+| Preferências, histórico, autorização e leitura | `app/controllers/api/v1/accounts/{notification_settings,notifications}_controller.rb`, `app/finders/notification_finder.rb`, `enterprise/app/finders/enterprise/notification_finder.rb`, `app/policies/notification_policy.rb`, `app/views/api/v1/accounts/notifications/index.json.jbuilder`, `app/models/{notification,notification_setting}.rb` |
 | Criação, entrega, jobs, agendamento e esquema | `app/builders/notification_builder.rb`, `app/listeners/{notification,base}_listener.rb`, `app/services/notification/{push_notification_service,push_test_service,fcm_service}.rb`, `app/jobs/notification/{push_notification_job,remove_duplicate_notification_job}.rb`, `config/schedule.yml`, `db/schema.rb` |
 
 Mantenha `public/manifest.json` **ausente**. Um arquivo estático pode interceptar a rota dinâmica. Preserve os ícones padrão `public/android-icon-192x192.png` e `public/favicon-512x512.png`, mesmo que o ambiente use os arquivos Se7e. Confira o carregamento de `custom/` em `config/application.rb` e do alias `customDashboard` em `vite.shared.ts`, importado por `vite.config.ts`.
 
 ### Conflitos e mudanças de comportamento
 
-A simulação com `git merge-tree` usou `origin/main` em `899a39708` e `upstream/develop` em `6c6f47b47`, com ancestral comum `06e6bf2bd`. Os conflitos abaixo atingem arquivos do inventário ou da cobertura. O conflito pode estar em outra seção do mesmo arquivo.
+A integração usou `origin/main` em `6f81b2d33` e `upstream/develop` em `6c6f47b47`, com ancestral comum `06e6bf2bd`. A tabela registra as verificações para os conflitos que atingiram o PWA ou seus testes.
 
 | Arquivos com conflito textual | Conferência após a resolução |
 |---|---|
@@ -67,7 +67,7 @@ A simulação com `git merge-tree` usou `origin/main` em `899a39708` e `upstream
 | `config/routes.rb` e `db/schema.rb` | Exercitar as rotas do fork e verificar o esquema resultante das migrações de ambos os lados em banco isolado. |
 | `spec/controllers/api/v1/notification_subscriptions_controller_spec.rb` | Manter a cobertura dos provedores suportados e do isolamento entre navegador, FCM, VoIP, usuários e aparelhos. |
 
-**Risco sem conflito textual.** A versão oficial analisada acrescenta `supported_browser_push_endpoint?` ao modelo e restringe os provedores no cadastro, envio e teste. Na `main` revisada, `BrowserSubscriptionValidator` valida formato e chaves. Os métodos Custom `send_browser_push` e `test_browser_push` substituem os originais. Ao integrar, verificar que a restrição oficial se aplica também nesses dois caminhos e aos registros antigos. Cobrir um provedor permitido e outro recusado, sem chamadas externas. Preservar o bloqueio contra remoção de uma inscrição renovada. Revisar as fixtures de `spec/factories/notification_subscriptions.rb` e os exemplos com domínios simulados.
+**Provedores de Web Push.** O cadastro e a renovação validam o provedor antes de chamar o builder. Os métodos Custom `send_browser_push` e `test_browser_push` também verificam `supported_browser_push_endpoint?` para inscrições antigas. A cobertura inclui provedores aceitos e recusados, renovação concorrente e bloqueio da transferência entre usuários. O teste dos ícones usa libvips e converte os PNGs de 16 bits para sRGB antes de conferir o círculo seguro.
 
 Conferir os controles de acesso do controller, a resposta JSON e o [finder Enterprise introduzido no upstream](https://github.com/chatwoot/chatwoot/blob/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf/enterprise/app/finders/enterprise/notification_finder.rb). O fork contempla a permissão `conversation_team_unassigned_manage` em `AccessibleScope`. Testar um agente restrito a conversas sem responsável do próprio time e outro sem acesso. A lista, as contagens, o conteúdo, a leitura individual e em lote e a entrega devem respeitar o mesmo acesso.
 

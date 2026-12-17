@@ -104,9 +104,9 @@ yarn-debug.log*
 .claude/
 CLAUDE.local.md
 
-# Histoire deployment
+# Showcase deployment
 .netlify
-.histoire
+dist-showcase
 .pnpm-store/*
 local/
 Procfile.worktree

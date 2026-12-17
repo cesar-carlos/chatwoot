@@ -4,7 +4,7 @@ RSpec.describe 'Notification delivery API', type: :request do
   let(:account) { create(:account) }
   let(:user) { create(:user, account: account, role: :agent) }
   let(:headers) { user.create_new_auth_token }
-  let(:endpoint) { 'https://push.example.test/device' }
+  let(:endpoint) { 'https://fcm.googleapis.com/fcm/send/device' }
   let(:key) { OpenSSL::PKey::EC.generate('prime256v1').public_key.to_octet_string(:uncompressed) }
   let(:attributes) { { endpoint: endpoint, p256dh: Base64.urlsafe_encode64(key, padding: false), auth: Base64.strict_encode64('a' * 16) } }
   let(:conversation) { create(:conversation, account: account) }
@@ -48,6 +48,19 @@ RSpec.describe 'Notification delivery API', type: :request do
       register(endpoint: endpoint)
       expect(response).to have_http_status(:unprocessable_entity)
       expect(other.reload.user_id).not_to eq(user.id)
+    end
+
+    it 'rejects renewal of a legacy unsupported endpoint before transferring or stamping it' do
+      legacy_endpoint = 'https://push.example.test/legacy'
+      other = create(:notification_subscription, identifier: legacy_endpoint)
+      # Simulate a row saved before the provider restriction.
+      other.update_columns(subscription_attributes: { endpoint: legacy_endpoint }) # rubocop:disable Rails/SkipsModelValidations
+      previous = other.slice(:user_id, :last_synced_at, :subscription_attributes)
+
+      register(attributes.merge(endpoint: legacy_endpoint))
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(other.reload.slice(*previous.keys)).to eq(previous)
     end
 
     it 'rejects short authentication secrets' do

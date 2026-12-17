@@ -3,7 +3,7 @@ require 'rails_helper'
 RSpec.describe Custom::Notification::PruneStaleSubscriptionsJob do
   let(:user) { create(:user) }
 
-  def browser_subscription(created_at:, last_synced_at: nil, last_push_at: nil, last_push_status: nil, endpoint: "https://push.example.test/#{SecureRandom.hex(4)}")
+  def browser_subscription(created_at:, last_synced_at: nil, last_push_at: nil, last_push_status: nil, endpoint: "https://fcm.googleapis.com/fcm/send/#{SecureRandom.hex(4)}")
     create(
       :notification_subscription,
       :browser_push,

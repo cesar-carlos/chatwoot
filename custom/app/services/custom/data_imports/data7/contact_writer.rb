@@ -1,7 +1,7 @@
 class Custom::DataImports::Data7::ContactWriter < DataImports::Csv::ContactWriter
   attr_reader :warnings
 
-  def perform
+  def perform(fields)
     @warnings = []
     contact, outcome = super
     [contact, outcome == 'updated' && !@changed ? 'unchanged' : outcome]

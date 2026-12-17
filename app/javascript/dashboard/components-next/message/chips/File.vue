@@ -121,7 +121,7 @@ const onContextAction = event => {
   >
     <FileIcon class="flex-shrink-0" :file-type="fileDetails.type" />
     <span
-      class="flex-1 min-w-0 text-sm max-w-36 leading-none"
+      class="flex-1 min-w-0 text-sm max-w-36 truncate leading-none"
       :title="fileDetails.name"
       :class="textColorClass"
     >

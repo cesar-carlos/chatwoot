@@ -14,11 +14,3 @@ export const aliases = {
   // FORK: custom dashboard overlay (Wavoip voice integration)
   customDashboard: path.resolve('./custom/app/javascript/dashboard'),
 };
-
-export const vueOptions = {
-  template: {
-    compilerOptions: {
-      isCustomElement: (tag: string) => ['ninja-keys'].includes(tag),
-    },
-  },
-};

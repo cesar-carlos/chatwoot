@@ -33,7 +33,7 @@ module Custom::ActionCableListener
 
   private
 
-  def broadcast(account, tokens, event_name, data, widget: {})
+  def broadcast(account, tokens, event_name, data, contact: {})
     if CONVERSATION_EVENTS.include?(event_name)
       conversation = conversation_for_event(account, event_name, data)
       tokens = if conversation.present?
@@ -43,7 +43,7 @@ module Custom::ActionCableListener
                end
     end
 
-    super(account, tokens, event_name, data, widget: widget)
+    super(account, tokens, event_name, data, contact: contact)
   end
 
   def conversation_for_event(account, event_name, data)

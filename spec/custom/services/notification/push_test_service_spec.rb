@@ -7,9 +7,9 @@ RSpec.describe Notification::PushTestService do
       :notification_subscription,
       :browser_push,
       user: user,
-      identifier: 'https://push.example.test/device',
+      identifier: 'https://fcm.googleapis.com/fcm/send/device',
       subscription_attributes: {
-        endpoint: 'https://push.example.test/device',
+        endpoint: 'https://fcm.googleapis.com/fcm/send/device',
         p256dh: 'p256dh',
         auth: 'auth'
       }

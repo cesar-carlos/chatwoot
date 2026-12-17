@@ -23,6 +23,8 @@ import {
   OPEN_CONVERSATION_ACTIONS,
   SNOOZE_CONVERSATION_ACTIONS,
   RESOLVED_CONVERSATION_ACTIONS,
+  // FORK: in-conversation message search
+  SEARCH_IN_CONVERSATION_ACTION,
   SEND_TRANSCRIPT_ACTION,
   UNMUTE_ACTION,
   MUTE_ACTION,
@@ -386,6 +388,8 @@ export function useConversationCommands() {
     ...localizeActions(
       [
         ...statusCommands.value,
+        // FORK: in-conversation message search — before send transcript
+        SEARCH_IN_CONVERSATION_ACTION,
         currentChat.value?.muted ? UNMUTE_ACTION : MUTE_ACTION,
         SEND_TRANSCRIPT_ACTION,
       ],

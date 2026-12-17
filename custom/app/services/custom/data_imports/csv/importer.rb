@@ -26,8 +26,8 @@ module Custom::DataImports::Csv::Importer
     return super unless @data_import.source_metadata['file_format'] == 'data7'
     raise CustomExceptions::DataImport::InvalidCsvError, item.metadata['row_error'] if item.metadata['row_error']
 
-    writer = Custom::DataImports::Data7::ContactWriter.new(@data_import.account, item.metadata.fetch('fields'), data_import: @data_import)
-    result = writer.perform
+    writer = Custom::DataImports::Data7::ContactWriter.new(@data_import.account, data_import: @data_import)
+    result = writer.perform(item.metadata.fetch('fields'))
     item.metadata = item.metadata.merge('warnings' => (Array(item.metadata['warnings']) + writer.warnings).uniq)
     result
   end

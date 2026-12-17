@@ -60,8 +60,8 @@ RSpec.describe Custom::DataImports::ContactLabel do
 
       def import_contact
         if data_import.csv_import?
-          DataImports::Csv::ContactWriter.new(account, { 'name' => 'Imported', 'email' => 'customer@example.com', 'labels' => 'existing' },
-                                              data_import: data_import).perform.first
+          writer = DataImports::Csv::ContactWriter.new(account, data_import: data_import)
+          writer.perform({ 'name' => 'Imported', 'email' => 'customer@example.com', 'labels' => 'existing' }).first
         else
           DataImports::Importer.new(data_import: data_import).send(:import_contact,
                                                                    { 'id' => 'source-1', 'name' => 'Imported', 'email' => 'customer@example.com' })

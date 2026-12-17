@@ -30,6 +30,7 @@ import conversationWorkflow from './conversationWorkflow/conversationWorkflow.ro
 // FORK: conversation rules settings routes
 import conversationRules from './conversationRules/conversationRules.routes';
 import captain from './captain/captain.routes';
+import copilot from './copilot/copilot.routes';
 import data from './data/data.routes';
 // FORK: account-owned public media library.
 import mediaLibrary from 'customDashboard/components/media_library/routes';
@@ -78,5 +79,6 @@ export default {
     ...conversationWorkflow.routes, // FORK: conversation workflow settings routes
     ...conversationRules.routes, // FORK: conversation rules settings routes
     ...captain.routes,
+    ...copilot.routes,
   ],
 };

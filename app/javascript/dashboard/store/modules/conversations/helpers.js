@@ -192,7 +192,8 @@ export const applyRoleFilter = (
     allowed =
       allowed ||
       isAssignedToUser ||
-      Boolean(conversation?.meta?.current_user_participating);
+      Boolean(conversation?.meta?.current_user_participating) ||
+      Boolean(conversation?.meta?.participant_ids?.includes(currentUserId));
   }
 
   return allowed;

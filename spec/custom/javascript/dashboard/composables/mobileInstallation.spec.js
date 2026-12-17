@@ -16,7 +16,8 @@ describe('mobile installation and shared native prompt', () => {
     api.standalone.mockReturnValue(false);
     api.cookie.mockReturnValue('authenticated');
     listeners = {};
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
+    vi.stubGlobal('matchMedia', vi.fn());
+    window.matchMedia.mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
     });

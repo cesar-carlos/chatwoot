@@ -1,6 +1,6 @@
 # PWA — decisões de implementação
 
-Decisões verificadas em `origin/main` (`899a39708`) em 17/dez/2026. [Arquitetura e detalhes da API](./current-state.md#backend).
+Decisões da integração de 17/dez/2026 com o Chatwoot 4.21.0 (`6c6f47b47`). [Arquitetura e detalhes da API](./current-state.md#backend).
 
 ## Separação de responsabilidades
 
@@ -64,6 +64,9 @@ Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegado
 - A urgência do Web Push não é a importância de uma categoria Android. A PWA não pode forçar banners, alterar Banners/Foco do iOS nem garantir apresentação.
 
 ## Segurança
+
+- Usar a lista de provedores do modelo oficial no cadastro, na renovação, no diagnóstico e no envio. Os dois últimos caminhos também recebem inscrições antigas.
+- Ocultar notificações sem acesso em toda a lista e nos contadores. Para papéis personalizados, conferir a caixa e o escopo da conversa, inclusive a permissão de visualizar conversas sem responsável da própria equipe.
 
 - Revalidar acesso e preferências no job evita expor conteúdo após revogação; validar browser Push antes do builder evita dados inválidos e transferências parciais.
 - Diagnóstico e leitura herdam autenticação/MFA; o teste só envia ao próprio endpoint browser e não cria notificação real.

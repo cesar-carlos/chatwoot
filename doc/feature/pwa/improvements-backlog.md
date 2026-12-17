@@ -2,12 +2,11 @@
 
 ## Pendências operacionais e de validação
 
-Base de 17/dez/2026 em `origin/main` (`899a39708`). O [estado da entrega](./README.md#estado) distingue a versão integrada, a imagem observada e os testes em aparelhos. A correção de reinstalação já integra a imagem observada. Não há necessidade de publicar a antiga branch isoladamente.
+Revisão de 17/dez/2026 para a integração do Chatwoot 4.21.0 (`6c6f47b47`). O [estado da entrega](./README.md#estado) distingue a versão integrada, a imagem observada e os testes em aparelhos.
 
 | Prioridade | Ação | Evidência para encerrar |
 |---|---|---|
-| P0 | Conferir a integração com `upstream/develop` | Comparar o [inventário](./implementation-plan.md#preservação-na-sincronização), resolver os conflitos e testar as restrições de provedores do upstream no cadastro, envio e diagnóstico. Verificar acesso, contagens e leitura com perfis personalizados. |
-| P0 | Validar o candidato integrado | Registrar SHA, versões, resultados de RSpec e Vitest, Playwright com simulações e estado das duas migrações em ambiente isolado. Exercitar renovação concorrente e retenção após falha. |
+| P0 | Validar a imagem de implantação | Registrar SHA da imagem, executar o Playwright com simulações e verificar o estado das migrações em uma restauração isolada antes da implantação. Consultar o [inventário e os testes de regressão](./implementation-plan.md#preservação-na-sincronização). |
 | P0 | Conferir o domínio público | Registrar o SHA real de Rails e Sidekiq, o resultado de `bin/fork-pwa-verify` no checkout correspondente, a ativação do worker e a leitura de uploads anteriores e recentes. |
 | P0 | Validar Android e iOS | Em cada plataforma, documentar instalação, Push real com app fechado e tela bloqueada, abertura da conversa correta e leitura individual. Registrar modelo, versão do sistema, navegador, data e SHA. |
 | P0 | Validar retomada e isolamento | Conferir reconexão do painel, teste pendente por conta, envio único, cancelamento em outra janela, login expirado e dois toques seguidos em contas diferentes. |

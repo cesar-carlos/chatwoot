@@ -17,7 +17,7 @@ RSpec.describe 'Notifications Subscriptions API', type: :request do
       # FORK: browser recipients must have valid Web Push encryption material.
       let(:browser_attributes) do
         key = OpenSSL::PKey::EC.generate('prime256v1').public_key.to_octet_string(:uncompressed)
-        { endpoint: 'https://push.example.test/device', p256dh: Base64.strict_encode64(key), auth: Base64.strict_encode64('a' * 16) }
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/device', p256dh: Base64.strict_encode64(key), auth: Base64.strict_encode64('a' * 16) }
       end
 
       it 'creates a notification subscriptions' do
@@ -35,6 +35,21 @@ RSpec.describe 'Notifications Subscriptions API', type: :request do
         json_response = response.parsed_body
         expect(json_response['subscription_type']).to eq('browser_push')
         expect(json_response['subscription_attributes']['auth']).to eq(browser_attributes[:auth])
+      end
+
+      it 'rejects a browser push subscription with an unsupported endpoint' do
+        post '/api/v1/notification_subscriptions',
+             params: {
+               notification_subscription: {
+                 subscription_type: 'browser_push',
+                 subscription_attributes: browser_attributes.merge(endpoint: 'https://example.com/push')
+               }
+             },
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(NotificationSubscription.count).to eq(0)
       end
 
       it 'returns existing notification subscription if subscription exists' do

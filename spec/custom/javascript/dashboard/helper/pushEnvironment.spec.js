@@ -17,7 +17,8 @@ describe('specific Push environment diagnosis', () => {
       value: true,
     });
     window.chatwootConfig = { vapidPublicKey: 'configured-public-key' };
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false });
+    vi.stubGlobal('matchMedia', vi.fn());
+    window.matchMedia.mockReturnValue({ matches: false });
   });
   afterEach(() => {
     vi.unstubAllGlobals();

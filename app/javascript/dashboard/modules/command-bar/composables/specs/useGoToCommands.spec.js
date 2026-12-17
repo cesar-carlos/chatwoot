@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useGoToCommands } from '../useGoToCommands';
-import { MOCK_FEATURE_FLAGS } from 'dashboard/composables/commands/spec/fixtures';
+import { MOCK_FEATURE_FLAGS } from './fixtures';
 
 vi.mock('dashboard/composables/store');
 vi.mock('vue-i18n');
@@ -38,7 +38,7 @@ const ROUTE_META = {
   },
   settings_inbox_list: {
     featureFlag: MOCK_FEATURE_FLAGS.INBOX_MANAGEMENT,
-    permissions: ['administrator'],
+    permissions: ['administrator', 'inbox_manage'],
   },
   labels_list: {
     featureFlag: MOCK_FEATURE_FLAGS.LABELS,
@@ -144,6 +144,14 @@ describe('useGoToCommands', () => {
         (types = []) => !types.length || types.includes(installationType)
       ),
     });
+  });
+
+  it('limits inbox managers to authorized settings', () => {
+    userPermissions = ['custom_role', 'inbox_manage'];
+    const { goToCommands } = useGoToCommands();
+    const ids = goToCommands.value.map(command => command.id);
+    expect(ids).toContain('open_inbox_settings');
+    expect(ids).not.toContain('open_agent_settings');
   });
 
   it('should hide the page the user is already on', () => {

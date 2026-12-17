@@ -22,7 +22,7 @@ RSpec.describe Captain::Assistant::AgentRunnerService do
     allow(Integrations::Openai::KeyValidator).to receive(:valid?).and_return(true)
     allow_any_instance_of(described_class).to receive(:build_and_wire_agents).and_return([]) # rubocop:disable RSpec/AnyInstance
     allow(Agents::Runner).to receive(:with_agents).and_return(mock_runner)
-    allow(mock_runner).to receive(:run).and_return(run_result)
+    allow(mock_runner).to receive_messages(on_agent_handoff: mock_runner, configure_handoffs: mock_runner, run: run_result)
     allow_any_instance_of(described_class).to receive(:add_usage_metadata_callback) { |_, runner| runner } # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(described_class).to receive(:install_instrumentation) # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(described_class).to receive(:record_turn_start) # rubocop:disable RSpec/AnyInstance

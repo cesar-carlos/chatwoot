@@ -80,6 +80,9 @@ RSpec.describe Custom::Notification::AccessibleScope do
       context = { user: user, account: account, account_user: account_user }
       expected = rows.select { |row| ConversationPolicy.new(context, row.conversation).show? }.map(&:id)
       expect(scope.where(id: rows.map(&:id)).pluck(:id)).to match_array(expected)
+      finder = NotificationFinder.new(user, account)
+      accessible = rows.select { |row| finder.conversation_accessible?(row.primary_actor_id) }
+      expect(accessible.map(&:id)).to match_array(expected)
     end
   end
 

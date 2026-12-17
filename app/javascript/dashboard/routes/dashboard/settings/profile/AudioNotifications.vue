@@ -21,6 +21,7 @@ const playAudioWhenTabIsInactive = ref(false);
 const alertIfUnreadConversationExist = ref(false);
 const alertTone = ref('ding');
 const audioAlertConditions = ref([]);
+const assignmentAlertEvents = ref([]);
 const i18nKeyPrefix = 'PROFILE_SETTINGS.FORM.AUDIO_NOTIFICATIONS_SECTION';
 
 const initializeNotificationUISettings = newUISettings => {
@@ -42,6 +43,16 @@ const initializeNotificationUISettings = newUISettings => {
       label: t(`${i18nKeyPrefix}.CONDITIONS.CONDITION_TWO`),
       model: alertIfUnreadConversationExist.value,
       value: 'conversations_are_read',
+    },
+  ];
+  assignmentAlertEvents.value = [
+    {
+      id: 'audio3',
+      label: t(
+        'PROFILE_SETTINGS.FORM.AUDIO_NOTIFICATIONS_SECTION.ASSIGNMENT_ALERTS.CONVERSATION_ASSIGNED'
+      ),
+      model: updatedUISettings.alertOnConversationAssignment,
+      value: 'conversation_assignment',
     },
   ];
   alertTone.value = updatedUISettings.notificationTone || 'ding';
@@ -80,6 +91,9 @@ const handleAudioAlertConditions = (id, value) => {
     });
   }
 };
+const handleAssignmentAlertChange = (_id, value) => {
+  handleAudioConfigChange({ alert_on_conversation_assignment: value });
+};
 const handleAudioToneChange = value => {
   handleAudioConfigChange({ notification_tone: value });
 };
@@ -98,6 +112,16 @@ const handleAudioToneChange = value => {
       :label="$t(`${i18nKeyPrefix}.ALERT_TYPE.TITLE`)"
       :value="audioAlert"
       @update="handAudioAlertChange"
+    />
+
+    <AudioAlertCondition
+      :items="assignmentAlertEvents"
+      :label="
+        $t(
+          'PROFILE_SETTINGS.FORM.AUDIO_NOTIFICATIONS_SECTION.ASSIGNMENT_ALERTS.TITLE'
+        )
+      "
+      @change="handleAssignmentAlertChange"
     />
 
     <AudioAlertCondition

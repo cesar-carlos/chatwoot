@@ -10,9 +10,9 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
       :notification_subscription,
       :browser_push,
       user: agent,
-      identifier: 'https://push.example.test/current-user',
+      identifier: 'https://fcm.googleapis.com/fcm/send/current-user',
       subscription_attributes: {
-        endpoint: 'https://push.example.test/current-user',
+        endpoint: 'https://fcm.googleapis.com/fcm/send/current-user',
         p256dh: 'p256dh',
         auth: 'auth'
       }
@@ -33,9 +33,9 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
       :notification_subscription,
       :browser_push,
       user: other_user,
-      identifier: 'https://push.example.test/other-user',
+      identifier: 'https://fcm.googleapis.com/fcm/send/other-user',
       subscription_attributes: {
-        endpoint: 'https://push.example.test/other-user',
+        endpoint: 'https://fcm.googleapis.com/fcm/send/other-user',
         p256dh: 'p256dh',
         auth: 'auth'
       }
@@ -83,7 +83,7 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
   it 'rejects an ambiguous deletion request' do
     delete '/api/v1/notification_subscriptions',
            params: {
-             endpoint: 'https://push.example.test/current-user',
+             endpoint: 'https://fcm.googleapis.com/fcm/send/current-user',
              push_token: 'fcm-token'
            },
            headers: headers,
@@ -95,7 +95,7 @@ RSpec.describe 'Custom notification subscription deletion', type: :request do
 
   it 'rejects a non-scalar endpoint' do
     delete '/api/v1/notification_subscriptions',
-           params: { endpoint: ['https://push.example.test/device'] },
+           params: { endpoint: ['https://fcm.googleapis.com/fcm/send/device'] },
            headers: headers,
            as: :json
 

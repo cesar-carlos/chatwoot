@@ -1,13 +1,13 @@
 module Custom::DataImports::Csv::ContactWriter
-  def initialize(account, fields, data_import: nil)
+  def initialize(account, data_import: nil)
     @data_import = data_import
-    super(account, fields)
+    super(account)
   end
 
-  def perform
+  def perform(fields)
     Custom::DataImports::ContactLabel.new(@data_import).with_labels do |labels|
       @import_labels = labels.map(&:title)
-      Custom::DataImports::PhoneImportLock.synchronize(@account.id, @fields['phone_number']) { super }
+      Custom::DataImports::PhoneImportLock.synchronize(@account.id, normalize_fields(fields)['phone_number']) { super }
     end
   end
 

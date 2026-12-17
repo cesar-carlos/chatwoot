@@ -104,7 +104,8 @@ class DataImports::Csv::Importer
 
   # FORK: Shared transaction boundary delegates format-specific contact writing.
   def write_contact(item)
-    DataImports::Csv::ContactWriter.new(@data_import.account, item.metadata.fetch('fields'), data_import: @data_import).perform
+    @contact_writer ||= DataImports::Csv::ContactWriter.new(@data_import.account, data_import: @data_import)
+    @contact_writer.perform(item.metadata.fetch('fields'))
   end
 
   def record_progress(item)

@@ -194,7 +194,9 @@ RSpec.describe Account do
         feature_copilot_workflows: 1 << 15,
         feature_shopify_custom_apps: 1 << 16,
         feature_captain_mcp_servers: 1 << 17,
-        feature_last_message_sort: 1 << 18
+        feature_last_message_sort: 1 << 18,
+        feature_article_version_history: 1 << 19,
+        feature_captain_agent_reply_draft: 1 << 20
       )
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_whatsapp_manual_transfer]).to eq(1)
       expect(described_class.flag_mapping['feature_flags_ext_1'][:feature_data_import]).to eq(2)

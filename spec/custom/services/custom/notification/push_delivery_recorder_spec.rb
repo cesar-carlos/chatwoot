@@ -5,8 +5,8 @@ RSpec.describe Custom::Notification::PushDeliveryRecorder do
     create(
       :notification_subscription,
       :browser_push,
-      identifier: 'https://push.example.test/private-device',
-      subscription_attributes: { endpoint: 'https://push.example.test/private-device' }
+      identifier: 'https://fcm.googleapis.com/fcm/send/private-device',
+      subscription_attributes: { endpoint: 'https://fcm.googleapis.com/fcm/send/private-device' }
     )
   end
 

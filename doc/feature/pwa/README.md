@@ -4,18 +4,18 @@ O painel pode ser instalado como PWA white-label e receber notificações do sis
 
 ## Estado
 
-Revisão de 17/dez/2026 sobre a [`origin/main` do fork](https://github.com/cesar-carlos/chatwoot/commit/899a397087b05f6bbbcdee382d3931100deed369) (`899a39708`, Chatwoot 4.20.2).
+Revisão de 17/dez/2026 para a integração do [Chatwoot 4.21.0 na branch oficial `develop`](https://github.com/chatwoot/chatwoot/commit/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf) com a [base do fork](https://github.com/cesar-carlos/chatwoot/commit/6f81b2d33fa91a7f424b3441fd0ba0e7b3b14228).
 
 | Etapa | Evidência |
 |---|---|
 | Código integrado | A `main` inclui reinstalação, retomada do teste por conta, navegação após login, leitura por destinatário, retenção de inscrições renovadas e compatibilidade com o logout FCM/VoIP. |
-| Imagem em produção | Na última consulta ao servidor, Rails e Sidekiq usavam `315ceb93f`. A [diferença até a revisão analisada](https://github.com/cesar-carlos/chatwoot/compare/315ceb93f...899a39708) é documental. O código do PWA é idêntico. |
+| Imagem em produção | Na última consulta, Rails e Sidekiq usavam `315ceb93f` (4.20.2). A sincronização do repositório não atualiza os contêineres. A versão 4.21.0 ainda requer implantação e validação no domínio. |
 | Verificação pública | Falta registrar o resultado do [smoke](./implementation-plan.md#smoke-público) com o SHA da imagem efetivamente em execução e os assets correspondentes. |
 | Homologação | Falta evidência de instalação, recebimento e interação com Push real em Android e iOS com o aplicativo fechado. |
 
 A revisão comparou código, scripts e testes existentes. A identificação da imagem não comprova a configuração do domínio, a atualização do worker nos aparelhos ou a exibição do banner.
 
-Antes de integrar o Chatwoot oficial, consulte o [inventário de preservação e os conflitos de sincronização](./implementation-plan.md#preservação-na-sincronização).
+Consulte o [inventário de preservação e as decisões da sincronização](./implementation-plan.md#preservação-na-sincronização).
 
 ## O que existe
 

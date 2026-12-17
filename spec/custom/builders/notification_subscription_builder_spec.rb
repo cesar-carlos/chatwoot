@@ -2,7 +2,7 @@ require 'rails_helper'
 
 RSpec.describe NotificationSubscriptionBuilder do
   let(:user) { create(:user) }
-  let(:attributes) { { endpoint: 'https://push.example.test/device', p256dh: 'key', auth: 'auth' } }
+  let(:attributes) { { endpoint: 'https://fcm.googleapis.com/fcm/send/device', p256dh: 'key', auth: 'auth' } }
 
   def register(target = user, endpoint: attributes[:endpoint])
     described_class.new(

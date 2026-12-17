@@ -106,7 +106,7 @@ describe('outbound ringback audio controls', () => {
     resetWavoipOutboundRingback();
     vi.stubGlobal(
       'Audio',
-      vi.fn(() => {
+      vi.fn(function Audio() {
         ringbackElement = {
           loop: false,
           preload: '',

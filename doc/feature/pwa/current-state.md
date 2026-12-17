@@ -1,6 +1,6 @@
 # PWA — estado atual e arquitetura
 
-Base revisada em 17/dez/2026, `origin/main` em `899a39708`. Para as evidências de publicação, consulte o [README](./README.md#estado).
+Revisão de 17/dez/2026 para o Chatwoot 4.21.0 (`upstream/develop` em `6c6f47b47`). Para as evidências de publicação, consulte o [README](./README.md#estado).
 
 ## Manifesto e HTML
 
@@ -90,6 +90,10 @@ Fechar o diálogo invalida a apresentação pendente: uma resposta tardia não o
 - **Leituras:** mensagens `notifications-read` fecham avisos exibidos ou ainda pendentes que correspondam ao recibo. A ação **Marcar como lida** atualiza o item carregado e o contador, preservando os filtros e a página da lista. Na leitura em lote, o painel aplica o recibo aos itens ainda não lidos da conta até o limite informado pelo servidor e consulta uma vez os avisos já exibidos. Cópias ainda em exibição também são fechadas se a leitura chegar antes de aparecerem, inclusive quando o aviso alternativo é exibido sem tag.
 
 ## Backend
+
+A versão 4.21.0 exige HTTPS e aceita apenas `fcm.googleapis.com`, `jmt17.google.com` e subdomínios de `push.services.mozilla.com`, `notify.windows.com` e `push.apple.com`. O validador do fork consulta `NotificationSubscription#supported_browser_push_endpoint?` antes de cadastrar ou renovar uma inscrição. Um provedor recusado gera HTTP 422 sem trocar o titular nem avançar `last_synced_at`.
+
+O diagnóstico ignora uma inscrição antiga de provedor não aceito e retorna HTTP 502 com `accepted: false`. O envio normal descarta essa inscrição somente se o registro ainda corresponde à versão consultada. Nenhum desses caminhos faz uma chamada ao provedor recusado.
 
 - **Cadastro (`POST /api/v1/notification_subscriptions`)**: aceita `browser_push`, `fcm` e, na edição Enterprise, `apns_voip`. Para o navegador, valida endpoint HTTPS absoluto com host, sem credenciais ou fragmento, chave P-256 não comprimida (ponto válido de 65 bytes) e segredo de 16 bytes; Base64 e Base64URL aceitos. O cadastro VoIP exige `device_id` e `push_token` válidos e permite renovar o token no mesmo aparelho. Uma inscrição de navegador ou VoIP com dados inválidos recebe `422` antes da gravação.
 - **Exclusão (`DELETE`)**: aceita um `endpoint` ou um `push_token` do usuário atual. O endpoint remove a inscrição do PWA. No Enterprise, o token FCM ou VoIP remove o par de inscrições nativas daquele aparelho.

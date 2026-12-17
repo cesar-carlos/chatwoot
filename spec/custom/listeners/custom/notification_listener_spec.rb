@@ -132,7 +132,8 @@ RSpec.describe NotificationListener do
 
   it 'preserves the existing individual assignment notification' do
     conversation.update!(assignee: user)
-    event = Events::Base.new('assignee.changed', Time.current, conversation: conversation, notifiable_assignee_change: true)
+    event = Events::Base.new('assignee.changed', Time.current, conversation: conversation,
+                                                               notifiable_assignee_change: true, changed_attributes: { assignee_id: [nil, user.id] })
     listener.assignee_changed(event)
     expect(user.notifications.conversation_assignment.count).to eq(1)
     expect(notifications).to be_empty

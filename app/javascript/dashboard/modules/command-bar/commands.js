@@ -8,6 +8,8 @@ import {
   CMD_REOPEN_CONVERSATION,
   CMD_RESOLVE_CONVERSATION,
   CMD_SEND_TRANSCRIPT,
+  // FORK: in-conversation message search
+  CMD_SEARCH_IN_CONVERSATION,
   CMD_SNOOZE_CONVERSATION,
   CMD_SNOOZE_NOTIFICATION,
   CMD_UNMUTE_CONVERSATION,
@@ -118,6 +120,15 @@ export const RESOLVED_CONVERSATION_ACTIONS = [
     run: () => emitter.emit(CMD_REOPEN_CONVERSATION),
   },
 ];
+
+// FORK: in-conversation message search
+export const SEARCH_IN_CONVERSATION_ACTION = {
+  id: 'search_in_conversation',
+  title: 'COMMAND_BAR.COMMANDS.SEARCH_IN_CONVERSATION',
+  section: SECTION_CONVERSATION,
+  icon: 'i-lucide-search',
+  run: () => emitter.emit(CMD_SEARCH_IN_CONVERSATION),
+};
 
 export const SEND_TRANSCRIPT_ACTION = {
   id: 'send_transcript',

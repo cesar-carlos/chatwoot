@@ -21,11 +21,10 @@ class Custom::Notification::AccessibleScope
     scope.where(primary_actor_type: 'Conversation', primary_actor_id: conversations.select(:id))
   end
 
-  private
-
   # Keep the SQL scope aligned with ConversationPolicy#show? (including Custom roles).
   def conversations
     scope = @account.conversations
+    return scope.none unless @account_user
     return scope if @account_user.administrator? && @account_user.custom_role_id.blank?
 
     inbox_scope = scope.where(inbox_id: @user.inboxes.where(account_id: @account.id).select(:id))
@@ -34,6 +33,8 @@ class Custom::Notification::AccessibleScope
 
     permitted_conversations(inbox_scope)
   end
+
+  private
 
   def permitted_conversations(scope)
     permissions = @account_user.custom_role&.permissions || []

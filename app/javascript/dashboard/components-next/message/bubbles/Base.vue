@@ -278,6 +278,7 @@ const replyToPreview = computed(() => {
   >
     <div
       v-if="inReplyTo"
+      data-reply-quote
       class="p-2 -mx-1 mb-2 rounded-lg cursor-pointer bg-n-alpha-black1 transition-opacity"
       :class="{ 'opacity-60 pointer-events-none': isLocating }"
       :title="t('CONVERSATION.REPLY_MESSAGE_CLICK_HINT')"

@@ -18,7 +18,7 @@ import {
   mockTeamsList,
   mockActiveLabels,
   mockInactiveLabels,
-} from 'dashboard/composables/commands/spec/fixtures';
+} from './fixtures';
 
 vi.mock('dashboard/composables/store');
 vi.mock('vue-i18n');
@@ -77,6 +77,14 @@ describe('useConversationCommands', () => {
     emitter.emit = vi.fn();
     window.open = vi.fn();
     window.chatwootConfig = { hostURL: 'https://support.example.com' };
+  });
+
+  it('opens search inside the current conversation', () => {
+    const { conversationCommands } = useConversationCommands();
+    conversationCommands.value
+      .find(cmd => cmd.id === 'search_in_conversation')
+      .run();
+    expect(emitter.emit).toHaveBeenCalledWith('CMD_SEARCH_IN_CONVERSATION');
   });
 
   it('should include AI assist actions when captain tasks is enabled', () => {

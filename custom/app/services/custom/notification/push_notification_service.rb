@@ -37,6 +37,7 @@ module Custom::Notification::PushNotificationService
 
   def send_browser_push(subscription)
     return unless can_send_browser_push?(subscription)
+    return Custom::Notification::PushDeliveryRecorder.record(subscription, status: 'expired') unless subscription.supported_browser_push_endpoint?
 
     WebPush.payload_send(**browser_push_payload(subscription))
     Rails.logger.info("Browser push accepted #{push_log_context(subscription)}")

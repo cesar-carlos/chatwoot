@@ -1,5 +1,5 @@
 require 'rails_helper'
-require 'mini_magick'
+require 'vips'
 
 RSpec.describe Custom::WebAppManifestBuilder do
   describe '#perform' do
@@ -59,26 +59,25 @@ RSpec.describe Custom::WebAppManifestBuilder do
       'pwa-se7e-v2-apple-touch-180.png' => [180, true]
     }.each do |filename, (expected_size, opaque)|
       it "validates #{filename}" do
-        image = MiniMagick::Image.open(Rails.public_path.join('brand-assets', filename))
-        expect(image.type).to eq('PNG')
-        expect(image.dimensions).to eq([expected_size, expected_size])
-        expect(image['%[opaque]']).to eq(opaque.to_s)
+        image = Vips::Image.new_from_file(Rails.public_path.join('brand-assets', filename).to_s).colourspace(:srgb)
+        expect(image.get('vips-loader')).to eq('pngload')
+        expect([image.width, image.height]).to eq([expected_size, expected_size])
+        expect(!image.has_alpha? || image[image.bands - 1].min == 255).to eq(opaque)
       end
     end
 
     [192, 512].each do |size|
       it "keeps the #{size}px maskable logo inside the minimum safe circle" do
-        image = MiniMagick::Image.open(Rails.public_path.join("brand-assets/pwa-se7e-v2-#{size}-maskable.png"))
+        image = Vips::Image.new_from_file(Rails.public_path.join("brand-assets/pwa-se7e-v2-#{size}-maskable.png").to_s).colourspace(:srgb)
         center = (image.width - 1) / 2.0
         light_pixels = 0
         outside_pixels = 0
-        image.get_pixels.each_with_index do |row, y|
-          row.each_with_index do |pixel, x|
-            next unless pixel.first(3).all? { |channel| channel > 180 }
+        image.write_to_memory.bytes.each_slice(image.bands).with_index do |pixel, index|
+          next unless pixel.first(3).all? { |channel| channel > 180 }
 
-            light_pixels += 1
-            outside_pixels += 1 if Math.hypot(x - center, y - center) > image.width * 0.4
-          end
+          y, x = index.divmod(image.width)
+          light_pixels += 1
+          outside_pixels += 1 if Math.hypot(x - center, y - center) > image.width * 0.4
         end
 
         expect(light_pixels).to be_positive
@@ -88,8 +87,9 @@ RSpec.describe Custom::WebAppManifestBuilder do
 
     it 'packages a non-empty multi-size favicon' do
       favicon = Rails.public_path.join('brand-assets/pwa-se7e-v2-favicon.ico')
-      expect(File.size(favicon)).to be_positive
-      expect(MiniMagick::Image.open(favicon).type).to eq('ICO')
+      reserved, type, count = favicon.binread.unpack('v3')
+      expect([reserved, type]).to eq([0, 1])
+      expect(count).to be > 1
     end
 
     it 'fills the root Apple Touch fallback with the versioned artwork' do

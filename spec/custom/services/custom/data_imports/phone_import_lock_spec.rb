@@ -10,10 +10,10 @@ RSpec.describe Custom::DataImports::PhoneImportLock do
 
   def import_phone(provider, phone, data_import)
     if provider == 'data7'
-      Custom::DataImports::Data7::ContactWriter.new(Account.find(account.id),
-                                                    { 'name' => 'Concurrent', 'phone_number' => phone, 'country' => 'BR' }).perform.first.id
+      writer = Custom::DataImports::Data7::ContactWriter.new(Account.find(account.id))
+      writer.perform({ 'name' => 'Concurrent', 'phone_number' => phone, 'country' => 'BR' }).first.id
     elsif provider == 'csv'
-      DataImports::Csv::ContactWriter.new(Account.find(account.id), { 'name' => 'Concurrent', 'phone_number' => phone }).perform.first.id
+      DataImports::Csv::ContactWriter.new(Account.find(account.id)).perform({ 'name' => 'Concurrent', 'phone_number' => phone }).first.id
     else
       importer = DataImports::Importer.new(data_import: DataImport.find(data_import.id))
       importer.send(:import_contact, { 'id' => SecureRandom.uuid, 'name' => 'Concurrent', 'phone' => phone })&.id

@@ -46,7 +46,7 @@ RSpec.describe Notification::PushNotificationService do
   end
 
   it 'preserves a subscription synced again while the provider is processing the notification' do
-    endpoint = subscription.identifier
+    endpoint = subscription.subscription_attributes.fetch('endpoint')
     params = { subscription_type: 'browser_push', subscription_attributes: subscription.subscription_attributes.symbolize_keys }
     original = NotificationSubscriptionBuilder.new(user: user, params: params).perform
     response = instance_double(Net::HTTPResponse, code: '410', body: '{}')

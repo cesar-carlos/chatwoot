@@ -20,7 +20,7 @@ RSpec.describe Custom::DataImports::PhoneCandidates do
       def import_phone(phone, email: nil)
         if data_import.source_provider == 'csv'
           Contact.transaction do
-            DataImports::Csv::ContactWriter.new(account, { 'name' => 'Imported', 'phone_number' => phone, 'email' => email }).perform.first
+            DataImports::Csv::ContactWriter.new(account).perform({ 'name' => 'Imported', 'phone_number' => phone, 'email' => email }).first
           end
         else
           importer = DataImports::Importer.new(data_import: data_import)
