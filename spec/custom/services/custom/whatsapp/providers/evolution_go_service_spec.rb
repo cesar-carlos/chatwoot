@@ -57,6 +57,64 @@ RSpec.describe Custom::Whatsapp::Providers::EvolutionGoService do
       )
     end
 
+    context 'when Evolution Go rejects a send' do
+      let(:outgoing) { create(:message, account: account, conversation: conversation, message_type: :outgoing) }
+
+      it 'finishes the job after one rejected text send and records the reason for the agent' do
+        allow(Custom::Whatsapp::EvolutionGo::ApiClient).to receive(:for_channel).and_call_original
+        reason = 'user number is not registered on WhatsApp'
+        request = stub_request(:post, 'https://go.example.com/send/text')
+                  .to_return(status: 500, body: { error: reason }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        SendReplyJob.perform_now(outgoing.id)
+
+        expect(request).to have_been_requested.once
+        expect(outgoing.reload).to have_attributes(status: 'failed', external_error: reason, source_id: nil)
+        expect(conversation.messages.where(private: true).pluck(:content)).to eq(["WhatsApp message could not be sent: #{reason}"])
+      end
+
+      it 'honors the private note setting and translates a disconnected session' do
+        channel.provider_config['notify_send_errors_private'] = false
+        response = instance_double(HTTParty::Response, success?: false, code: 500, parsed_response: 'client is nil', body: 'client is nil')
+        allow(api_client).to receive(:send_text).and_return(response)
+
+        expect(service.send_message(contact_inbox.source_id, outgoing)).to be_nil
+        expect(outgoing.reload).to have_attributes(status: 'failed', external_error: Custom::Whatsapp::EvolutionGo::ApiError.friendly_session_message)
+        expect(conversation.messages.where(private: true)).to be_empty
+      end
+
+      context 'with a structured media error' do
+        let(:reason) { 'Invalid media' }
+        let(:body) { { 'error' => { 'message' => reason, 'code' => 400 } } }
+        let(:rejection) { instance_double(HTTParty::Response, success?: false, code: 400, parsed_response: body, body: body.to_json) }
+        let(:outgoing) { create(:message, :with_attachment, account: account, conversation: conversation, message_type: :outgoing) }
+
+        before do
+          outgoing.attachments.create!(account: account, file_type: :image, file: outgoing.attachments.first.file.blob)
+        end
+
+        it 'stops after the first rejection without saving a failure marker as the attachment source ID' do
+          allow(api_client).to receive(:send_media).and_return(rejection)
+
+          SendReplyJob.perform_now(outgoing.id)
+
+          expect(api_client).to have_received(:send_media).once
+          expect(outgoing.reload).to have_attributes(status: 'failed', external_error: reason, source_id: nil)
+        end
+
+        it 'keeps the first source ID and reports a partial failure when the second attachment is rejected' do
+          accepted = instance_double(HTTParty::Response, success?: true, parsed_response: { 'data' => { 'messageId' => 'MEDIA1' } })
+          allow(api_client).to receive(:send_media).and_return(accepted, rejection)
+
+          SendReplyJob.perform_now(outgoing.id)
+
+          expect(api_client).to have_received(:send_media).twice
+          expect(outgoing.reload).to have_attributes(status: 'sent', source_id: 'MEDIA1')
+          expect(conversation.messages.where(private: true).pluck(:content)).to eq(['Attachment #2 could not be sent to WhatsApp.'])
+        end
+      end
+    end
+
     it 'sends to contact stored WITHOUT-9 remote_jid instead of WITH-9 source_id' do
       outgoing = create(
         :message,

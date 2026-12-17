@@ -67,19 +67,14 @@ class Custom::Whatsapp::Providers::EvolutionGoService < Whatsapp::Providers::Bas
   end
 
   def error_message(response)
-    return 'Unknown Evolution Go error' if response.nil?
+    return 'Unknown Evolution Go error' unless response
 
-    body = response.parsed_response
-    return body.to_s unless body.is_a?(Hash)
-
-    error = body['error']
-    text = body['message'] || (error.is_a?(Hash) ? error['message'] : error)
-    return Custom::Whatsapp::EvolutionGo::ApiError.friendly_session_message if session_disconnected?(text)
-
-    text
+    Custom::Whatsapp::EvolutionGo::ApiError.response_detail(response.parsed_response, response.code) ||
+      "Unknown Evolution Go error (HTTP #{response.code})"
   end
 
   def process_response(response, message)
+    @last_error = nil
     parsed = response.parsed_response
     source_id = extract_source_id(parsed)
     if response.success? && source_id.present?
@@ -87,24 +82,20 @@ class Custom::Whatsapp::Providers::EvolutionGoService < Whatsapp::Providers::Bas
       source_id
     else
       handle_error(response, message)
-      create_send_error_private_note!(message, response)
+      create_send_error_private_note!(message)
       nil
     end
   end
 
-  def handle_error(response, message)
-    super
-    return if message.blank?
-
-    error_text = error_message(response).presence || "Unknown Evolution Go error (HTTP #{response&.code})"
-    return if message.external_error.present?
-
-    message.external_error = error_text
-    message.status = :failed
-    message.save!
-  end
-
   private
+
+  # Enterprise expects Meta's nested error object. Evolution Go also returns plain text.
+  def parsed_error(response)
+    body = response.parsed_response
+    return super if body.is_a?(Hash) && body['error'].is_a?(Hash)
+
+    { message: error_message(response) }
+  end
 
   def send_text_message(phone_number, message)
     response = api_client.send_text(
@@ -194,10 +185,6 @@ class Custom::Whatsapp::Providers::EvolutionGoService < Whatsapp::Providers::Bas
     message.external_error = error_text
     message.status = :failed
     message.save!
-    create_send_error_private_note!(message, error_text) if notify_send_errors_private?
-  end
-
-  def session_disconnected?(text)
-    Custom::Whatsapp::EvolutionGo::ApiError.session_disconnected?(text)
+    create_send_error_private_note!(message)
   end
 end

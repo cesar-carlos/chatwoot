@@ -146,22 +146,17 @@ module Custom::Whatsapp::Providers::EvolutionGoServiceOutbound
     scope.where.not(status: Message.statuses[:read]).first || scope.first
   end
 
-  def create_send_error_private_note!(message, response_or_text)
+  def create_send_error_private_note!(message)
     return unless notify_send_errors_private?
     return if message.blank? || message.conversation.blank?
 
-    error_text = if response_or_text.is_a?(String)
-                   response_or_text
-                 else
-                   error_message(response_or_text).presence || 'Unknown error'
-                 end
     message.conversation.messages.create!(
       account_id: message.account_id,
       inbox_id: message.inbox_id,
       message_type: :outgoing,
       private: true,
       sender: message.sender,
-      content: "WhatsApp message could not be sent: #{error_text}"
+      content: "WhatsApp message could not be sent: #{message.external_error}"
     )
   rescue StandardError => e
     Rails.logger.warn "[EVOLUTION_GO] failed to create send error private note: #{e.message}"
@@ -270,19 +265,14 @@ module Custom::Whatsapp::Providers::EvolutionGoServiceOutbound
         include_caption: index.zero?
       )
       message_id = process_attachment_response(response, message, index, message_id)
-      return message_id if message_id == :failed
+      break if message_id.blank?
     end
 
-    message_id == :failed ? nil : message_id
+    message_id
   end
 
   def process_attachment_response(response, message, index, message_id)
-    if index.zero?
-      first_id = process_response(response, message)
-      return :failed if first_id.blank?
-
-      return first_id
-    end
+    return process_response(response, message) if index.zero?
 
     remember_secondary_source_id!(response, message)
     return message_id if response.success?
