@@ -2,23 +2,19 @@
 
 ## Pendências operacionais e de validação
 
-Todo o código está na `main` e em `origin/main`. O que falta é confirmar a publicação e homologar em aparelhos.
+Base de 17/dez/2026 em `origin/main` (`899a39708`). O [estado da entrega](./README.md#estado) distingue a versão integrada, a imagem observada e os testes em aparelhos. A correção de reinstalação já integra a imagem observada. Não há necessidade de publicar a antiga branch isoladamente.
 
-| Prioridade | Item | Critério |
-|------------|------|----------|
-| P0 | Confirmar o release em execução | `bin/fork-pwa-smoke` passa com o SHA esperado. Último release documentado: `f58ca95d4d` (01/out/2026), anterior à ativação guiada, à instalação mobile, à regra de time, à recuperação mobile e ao merge do upstream 4.19.1 |
-| P0 | Publicar a correção de reinstalação, com autorização | Branch `fix/pwa-push-reinstall`. Build de SDK/Rails/dashboard, release isolado, storage compartilhado, backup e migration aditiva (`last_synced_at`, `last_push_at`, `last_push_status`, `last_push_error`), restart web/workers, invalidação de `/sw.js` e `/notification-worker.js`, `bin/fork-pwa-verify` |
-| P0 | Validar Android e iOS | Instalação standalone, mensagem real e Push com app fechado; clique abre a conversa certa; ações funcionam |
-| P0 | Validar retomada | App suspenso reconecta o Action Cable e sincroniza ao voltar |
-| P0 | Homologar a reinstalação | Logout não grava mais opt-out, a preferência é por usuário e quem ficou com o `false` antigo recebe um convite único. Falta confirmar em aparelhos os cenários da homologação manual, inclusive o convite de recuperação uma única vez |
-| P1 | Reproduzir o relato do iPhone sem banner | Conferir inscrição e preferências **dentro da PWA instalada** (aba e PWA têm inscrições separadas), tela bloqueada, Banners/Foco/Resumo Agendado. Não declarar a causa sem reprodução |
-| P1 | Acessibilidade | Teclado, foco e leitor de tela em convite, cartão de instalação e diagnóstico; telas pequenas |
-| P1 | Orientar reinstalação de atalhos antigos | Clientes com manifesto ou ícone antigos removem o atalho e instalam de novo |
-| P1 | Monitorar entrega | Jobs, `result=accepted/failed/discarded`, inscrições expiradas e diagnósticos sem regressão |
-
-## Melhorias pequenas
-
-- Branches locais do fork já integradas (`feat/guided-push-permission`, `feat/mobile-pwa-install-diagnostics`, `feat/team-unassigned-notifications` e outras) podem ser removidas depois de confirmar que `main` as contém; a remoção exige autorização.
+| Prioridade | Ação | Evidência para encerrar |
+|---|---|---|
+| P0 | Conferir a integração com `upstream/develop` | Comparar o [inventário](./implementation-plan.md#preservação-na-sincronização), resolver os conflitos e testar as restrições de provedores do upstream no cadastro, envio e diagnóstico. Verificar acesso, contagens e leitura com perfis personalizados. |
+| P0 | Validar o candidato integrado | Registrar SHA, versões, resultados de RSpec e Vitest, Playwright com simulações e estado das duas migrações em ambiente isolado. Exercitar renovação concorrente e retenção após falha. |
+| P0 | Conferir o domínio público | Registrar o SHA real de Rails e Sidekiq, o resultado de `bin/fork-pwa-verify` no checkout correspondente, a ativação do worker e a leitura de uploads anteriores e recentes. |
+| P0 | Validar Android e iOS | Em cada plataforma, documentar instalação, Push real com app fechado e tela bloqueada, abertura da conversa correta e leitura individual. Registrar modelo, versão do sistema, navegador, data e SHA. |
+| P0 | Validar retomada e isolamento | Conferir reconexão do painel, teste pendente por conta, envio único, cancelamento em outra janela, login expirado e dois toques seguidos em contas diferentes. |
+| P0 | Homologar reinstalação e logout | Cumprir a [matriz manual](./implementation-plan.md#homologação-manual-obrigatória), inclusive recusa explícita, convite de recuperação do valor legado, troca de usuário e preservação de outros aparelhos. |
+| P1 | Reproduzir o relato de iPhone sem banner | Dentro da PWA, conferir inscrição, eventos da conta, Banners, Foco e Resumo Agendado. Distinguir aceite pelo provedor, presença na lista e exibição observada. |
+| P1 | Conferir acessibilidade | Testar teclado, foco, leitor de tela, rótulos de eventos e rolagem em telas pequenas. |
+| P1 | Monitorar entrega | Comparar resultados de envio e descarte, fila `housekeeping`, última sincronização, retenção e erros resumidos do Super Admin. Omitir tokens, endpoints e conteúdo nas evidências. |
 
 ## Descartado
 

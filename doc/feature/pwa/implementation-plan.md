@@ -1,31 +1,91 @@
 # PWA — código, validação e publicação
 
-## Mapa do código
+Base de 17/dez/2026 em `origin/main` (`899a39708`, Chatwoot 4.20.2). Consulte o [estado da entrega](./README.md#estado) e o [comportamento esperado](./current-state.md).
 
-| Caminho | Responsabilidade |
-|---------|------------------|
-| `custom/app/builders/custom/web_app_manifest_builder.rb` | Identidade, cores, modo standalone e ícones do manifesto |
-| `custom/app/controllers/custom/web_app_manifests_controller.rb` | Manifesto público, cache de cinco minutos |
-| `custom/app/controllers/custom/notification_workers_controller.rb` | Serve `/notification-worker.js` com `no-cache` |
-| `public/sw.js` | Hook mínimo que importa o worker Custom |
-| `custom/app/javascript/dashboard/helper/notificationWorker.js` | Exibição, ações, intenções de leitura e recuperação do clique |
-| `custom/app/javascript/dashboard/helper/pushHelper.js` | Ambiente, opt-in, sincronização, VAPID, remoção e concorrência |
-| `custom/app/javascript/dashboard/helper/{serviceWorker,pushSession,pushResume,pushLogout}.js` | Ativação do registro correto, sessão/cancelamento, retomada e logout |
-| `custom/app/javascript/dashboard/helper/{pushDiagnostic,pushPermissionHelp,notificationActions}.js` | Classificação de erros, ajuda de permissão e ações do worker |
-| `custom/app/javascript/dashboard/composables/{usePwaInstallation,usePwaInstallPromotion,usePushDevice,usePwaPushInvitation}.js` | Instalação, dispensa, estado Push compartilhado e convite |
-| `custom/app/javascript/dashboard/components/pwa/` | `PwaDeviceSettings`, `PwaInstallationCard`, `PwaInstallationHelp`, `PwaMobileInstallPromotion`, `PwaPushInvitation`, `PushPermissionHelp`, `PushDeviceDiagnostics` |
-| `custom/app/controllers/custom/api/v1/notification_subscriptions_controller.rb` | Cadastro validado, exclusão por endpoint/`push_token` e teste do dispositivo |
-| `custom/app/services/custom/notification/` | `push_notification_service`, `push_test_service`, `push_delivery_recorder`, `browser_push_payload`, `browser_subscription_validator`, `browser_push_log_context`, `delivery_access` |
-| `custom/app/builders/custom/notification_subscription_builder.rb` | Grava `last_synced_at` ao criar e ao sincronizar |
-| `custom/app/jobs/custom/notification/prune_stale_subscriptions_job.rb` | Remove inscrições browser sem sincronização nem envio aceito em 60 dias |
-| `db/migrate/20261024120000_fork_add_push_delivery_state_to_notification_subscriptions.rb` | Colunas anuláveis de sincronização e entrega |
-| `custom/vitest.pwa.config.ts` | Setup do Vitest com caminhos relativos ao checkout |
-| `bin/fork-pwa-smoke` | Verificação HTTP do release (ver abaixo) |
-| `bin/fork-pwa-verify` | Chama o smoke com o SHA de `HEAD`, o nome Se7e e os seis ícones v2 |
-| `tests/playwright/tests/e2e/pwa-push.spec.ts` | E2E sob demanda: ativar, sair, entrar e reinscrever, com `subscribe` simulado |
-| `ecosystem.config.cjs` | Recusa iniciar o PM2 se `storage` não apontar para o armazenamento persistente |
+## Preservação na sincronização
 
-Hooks upstream `FORK:` e inventário: [current-state.md](./current-state.md#extensão-do-fork). Rode `bin/fork-inventory` quando marcadores mudarem.
+Preserve a funcionalidade de cada grupo. Nos arquivos compartilhados, integre os dois lados e mantenha apenas as adaptações necessárias do fork. As chaves nos caminhos agrupam alternativas, como em `{a,b}.js`. Os testes e os scripts de verificação também fazem parte do inventário.
+
+### Arquivos próprios e extensões do fork
+
+Caminhos a partir da raiz do repositório.
+
+| Responsabilidade | Arquivos a preservar |
+|---|---|
+| Manifesto, configuração de marca e entrega do worker | `custom/app/builders/custom/web_app_manifest_builder.rb`, `custom/app/controllers/custom/{web_app_manifests,notification_workers}_controller.rb`, `custom/app/controllers/custom/super_admin/app_configs_controller.rb` |
+| Captura dos eventos antes de montar o Vue | `app/views/layouts/_pwa_install_events.html.erb` |
+| Ícones e compatibilidade com atalhos anteriores | `public/apple-touch-icon.png`, `public/brand-assets/pwa-icon-se7e-{192,512}.png`, `public/brand-assets/pwa-se7e-v2-{192,512,192-maskable,512-maskable,apple-touch-180}.png`, `public/brand-assets/pwa-se7e-v2-favicon.ico` |
+| Cadastro, renovação e exclusão por usuário | `custom/app/controllers/custom/api/v1/notification_subscriptions_controller.rb`, `custom/app/builders/custom/notification_subscription_builder.rb`, `custom/app/services/custom/notification/browser_subscription_validator.rb` |
+| Payload, teste com identificador e envio real | `custom/app/services/custom/notification/{browser_push_payload,browser_push_test_request,push_test_service,push_notification_service}.rb` |
+| Diagnóstico, retenção e limpeza | `custom/app/services/custom/notification/{browser_push_log_context,push_delivery_recorder}.rb`, `custom/app/helpers/custom/super_admin/user_diagnostics_helper.rb`, `custom/app/jobs/custom/notification/prune_stale_subscriptions_job.rb` |
+| Migrações de entrega e retenção | `db/migrate/20261024120000_fork_add_push_delivery_state_to_notification_subscriptions.rb`, `db/migrate/20261209160001_fork_add_push_retention_at_to_notification_subscriptions.rb` |
+| Enfileiramento por ID e compatibilidade com jobs antigos | `custom/app/models/custom/notification.rb`, `custom/app/jobs/custom/notification/{push_notification_job,remove_duplicate_notification_job,resolve_job_record}.rb` |
+| Acesso, listagem e leitura individual ou em lote | `custom/app/controllers/custom/api/v1/accounts/{notification_actions,notifications}_controller.rb`, `custom/app/finders/custom/notification_finder.rb`, `custom/app/policies/custom/{notification,conversation}_policy.rb`, `custom/app/services/custom/notification/{delivery_access,accessible_scope,bulk_read_service}.rb` |
+| Evento de time sem agente e elegibilidade de entrega | `custom/app/builders/custom/notification_builder.rb`, `custom/app/listeners/custom/{notification,base}_listener.rb`, `custom/app/models/custom/conversation.rb`, `custom/app/services/custom/notification/{team_assignment_eligibility,team_assignment_transition}.rb` |
+| Isolamento do canal FCM e validação das credenciais | `custom/app/models/custom/installation_config.rb`, `custom/app/services/custom/notification/{fcm_service,firebase_credentials}.rb` |
+| Verificações do fork | `bin/fork-pwa-smoke`, `bin/fork-pwa-verify`, `custom/vitest.pwa.config.ts`, `tests/playwright/tests/e2e/pwa-push.spec.ts` |
+
+### Painel do fork
+
+Caminhos relativos a `custom/app/javascript/dashboard/`.
+
+| Responsabilidade | Arquivos a preservar |
+|---|---|
+| Instalação e promoção mobile | `components/pwa/{PwaInstallationCard,PwaInstallationHelp,PwaMobileInstallPromotion}.vue`, `composables/{usePwaInstallation,usePwaInstallPromotion}.js` |
+| Preferências, convite e diagnóstico | `components/pwa/{PwaDeviceSettings,PwaPushInvitation,PushDeviceDiagnostics,PushPermissionHelp}.vue`, `composables/{usePushDevice,usePwaPushInvitation}.js`, `helper/{pendingPushTest,pushDiagnostic,pushPermissionHelp}.js` |
+| Cadastro, VAPID, sessão, retomada e logout | `api/notificationSubscription.js`, `helper/{pushHelper,pushSession,pushResume,pushLogout,serviceWorker}.js` |
+| Exibição, clique, login e recibos | `helper/{notificationWorker,notificationActions,notificationClickRoute}.js`, `store/notificationReadActions.js` |
+| Seleção de eventos e convivência com pop-up | `components/notifications/NotificationEventDescription.vue`, `helper/{notificationPermission,notificationPreferences,teamNotificationPreferences}.js`, `composables/usePopupNotifications.js`, `store/notificationSettingsActions.js` |
+
+### Integrações no Chatwoot
+
+Caminhos a partir da raiz. Incluem arquivos que carregam o overlay e contratos herdados que precisam continuar compatíveis.
+
+| Contrato a conferir | Arquivos compartilhados |
+|---|---|
+| Rotas dos dois manifestos, worker, inscrição, teste e leitura autenticada | `config/routes.rb`, `app/controllers/dashboard_controller.rb`, `app/views/layouts/vueapp.html.erb`, `public/sw.js` |
+| Marca e diagnóstico do Super Admin | `config/installation_config.yml`, `app/helpers/super_admin/user_diagnostics_helper.rb`, `app/views/super_admin/user_diagnostics/_push.html.erb`, `enterprise/app/controllers/enterprise/super_admin/app_configs_controller.rb` |
+| Inicialização, convite, logout e retorno ao painel após login | `app/javascript/dashboard/App.vue`, `app/javascript/dashboard/api/{auth,notificationSubscription}.js`, `app/javascript/dashboard/routes/index.js`, `app/javascript/dashboard/store/modules/auth.js`, `app/javascript/v3/helpers/AuthHelper.js` |
+| Permissões no perfil, âncoras de navegação, foco e nome acessível | `app/javascript/dashboard/routes/dashboard/settings/profile/{Index,NotificationPreferences,AudioNotifications}.vue`, `app/javascript/dashboard/components-next/dialog/Dialog.vue` |
+| Recibos pelo Action Cable, contadores, eventos e ícone do time | `app/javascript/dashboard/helper/actionCable.js`, `app/javascript/dashboard/store/modules/notifications/{actions,mutations}.js`, `app/javascript/dashboard/store/modules/userNotificationSettings.js`, `app/javascript/dashboard/routes/dashboard/inbox/helpers/InboxViewHelpers.js` |
+| Traduções do painel, ações do worker e mensagens do servidor | `app/javascript/dashboard/i18n/locale/{en,pt_BR}/{settings,inbox}.json`, `config/locales/{en,pt_BR}.yml`, `config/locales/notification_actions.{en,pt_BR}.yml` |
+| Inscrições browser, FCM e VoIP, inclusive logout pareado | `app/controllers/api/v1/notification_subscriptions_controller.rb`, `app/builders/notification_subscription_builder.rb`, `app/models/notification_subscription.rb`, `enterprise/app/controllers/enterprise/api/v1/notification_subscriptions_controller.rb`, `enterprise/app/builders/enterprise/notification_subscription_builder.rb` |
+| Preferências, histórico, autorização e leitura | `app/controllers/api/v1/accounts/{notification_settings,notifications}_controller.rb`, `app/finders/notification_finder.rb`, `app/policies/notification_policy.rb`, `app/views/api/v1/accounts/notifications/index.json.jbuilder`, `app/models/{notification,notification_setting}.rb` |
+| Criação, entrega, jobs, agendamento e esquema | `app/builders/notification_builder.rb`, `app/listeners/{notification,base}_listener.rb`, `app/services/notification/{push_notification_service,push_test_service,fcm_service}.rb`, `app/jobs/notification/{push_notification_job,remove_duplicate_notification_job}.rb`, `config/schedule.yml`, `db/schema.rb` |
+
+Mantenha `public/manifest.json` **ausente**. Um arquivo estático pode interceptar a rota dinâmica. Preserve os ícones padrão `public/android-icon-192x192.png` e `public/favicon-512x512.png`, mesmo que o ambiente use os arquivos Se7e. Confira o carregamento de `custom/` em `config/application.rb` e do alias `customDashboard` em `vite.shared.ts`, importado por `vite.config.ts`.
+
+### Conflitos e mudanças de comportamento
+
+A simulação com `git merge-tree` usou `origin/main` em `899a39708` e `upstream/develop` em `6c6f47b47`, com ancestral comum `06e6bf2bd`. Os conflitos abaixo atingem arquivos do inventário ou da cobertura. O conflito pode estar em outra seção do mesmo arquivo.
+
+| Arquivos com conflito textual | Conferência após a resolução |
+|---|---|
+| `app/finders/notification_finder.rb` | Integrar os métodos oficiais de acesso à conversa e manter o escopo Custom. Conferir lista, contagens, leitura e entrega para agentes com papel personalizado. |
+| `app/javascript/dashboard/helper/actionCable.js` e `app/javascript/dashboard/helper/specs/actionCable.spec.js` | Manter recibos dirigidos ao destinatário. Uma leitura do contato não pode dispensar o aviso do agente. |
+| `app/javascript/dashboard/i18n/locale/{en,pt_BR}/settings.json` e `config/locales/{en,pt_BR}.yml` | Comparar as chaves de instalação, teste, recuperação, eventos, diagnóstico e VoIP. Conservar também as novas traduções oficiais. |
+| `config/routes.rb` e `db/schema.rb` | Exercitar as rotas do fork e verificar o esquema resultante das migrações de ambos os lados em banco isolado. |
+| `spec/controllers/api/v1/notification_subscriptions_controller_spec.rb` | Manter a cobertura dos provedores suportados e do isolamento entre navegador, FCM, VoIP, usuários e aparelhos. |
+
+**Risco sem conflito textual.** A versão oficial analisada acrescenta `supported_browser_push_endpoint?` ao modelo e restringe os provedores no cadastro, envio e teste. Na `main` revisada, `BrowserSubscriptionValidator` valida formato e chaves. Os métodos Custom `send_browser_push` e `test_browser_push` substituem os originais. Ao integrar, verificar que a restrição oficial se aplica também nesses dois caminhos e aos registros antigos. Cobrir um provedor permitido e outro recusado, sem chamadas externas. Preservar o bloqueio contra remoção de uma inscrição renovada. Revisar as fixtures de `spec/factories/notification_subscriptions.rb` e os exemplos com domínios simulados.
+
+Conferir os controles de acesso do controller, a resposta JSON e o [finder Enterprise introduzido no upstream](https://github.com/chatwoot/chatwoot/blob/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf/enterprise/app/finders/enterprise/notification_finder.rb). O fork contempla a permissão `conversation_team_unassigned_manage` em `AccessibleScope`. Testar um agente restrito a conversas sem responsável do próprio time e outro sem acesso. A lista, as contagens, o conteúdo, a leitura individual e em lote e a entrega devem respeitar o mesmo acesso.
+
+O cliente Custom usa a URL de `app/javascript/dashboard/api/notificationSubscription.js`. Verifique se o painel continua usando o ciclo de inscrição do overlay. Uma segunda inicialização pelo helper original `app/javascript/dashboard/helper/pushHelper.js` poderia duplicar o fluxo.
+
+### Como repetir a conferência
+
+Siga o [fluxo do fork](../../../.cursor/rules/fork-workflow.mdc) em uma worktree isolada a partir de `origin/main`. O trabalho do fork fica na branch de integração. Após sincronização autorizada, `origin/develop` deve coincidir exatamente com `upstream/develop`. Use `bin/fork-sync-upstream` apenas com autorização para publicar esse espelho. Nunca envie alterações ao repositório oficial.
+
+```bash
+git fetch origin main
+git fetch upstream develop
+git rev-parse origin/main upstream/develop
+git merge-base origin/main upstream/develop
+git merge-tree --write-tree --name-only origin/main upstream/develop
+```
+
+O comando final devolve código 1 se houver conflitos e mantém o checkout intacto. Antes de integrar, rode `bin/fork-inventory` e guarde uma cópia de `doc/fork-divergences.txt` fora da worktree. Depois da resolução, repita o inventário, compare as entradas e revise `git diff --name-status origin/main` com a relação acima. Arquivos em `custom/`, assets e traduções podem não ter marcador `FORK:`. Compare também assinaturas, chamadas a `super` e validações herdadas.
 
 Para recompor os maskables a partir dos PNGs regulares, na raiz do projeto, com ImageMagick:
 
@@ -36,47 +96,78 @@ convert -size 512x512 xc:'#006B98' \( public/brand-assets/pwa-se7e-v2-512.png -r
 
 ## Validação automatizada
 
-### Banco e Redis isolados
+### Ambiente isolado
 
-O `.env` deste host define `RAILS_ENV=production`. **Nunca rode RSpec sem sobrescrever o ambiente**, para não tocar no banco de produção. Use um banco de teste dedicado e um Redis DB próprio:
+Execute os blocos Bash a partir da raiz da worktree. Use as versões de `.ruby-version` (3.4.13) e `.nvmrc` (24.22.1) desta revisão e as [instruções de desenvolvimento](../../../.cursor/rules/chatwoot-dev-commands.mdc). Antes de rodar Rails ou RSpec, confira se as credenciais, o `.env` e eventuais URLs de conexão apontam somente para serviços de teste. Use um banco descartável e uma instância Redis de teste. A carga do esquema substitui o conteúdo do banco de destino.
 
 ```bash
-export RAILS_ENV=test POSTGRES_DATABASE=chatwoot_pwa_review_test REDIS_URL=redis://localhost:6379/14
-bundle exec rails db:create db:schema:load   # apenas na primeira vez
+eval "$(rbenv init -)"
+export RAILS_ENV=test POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432
+export POSTGRES_DATABASE=chatwoot_pwa_review_test REDIS_URL=redis://127.0.0.1:6379/14
+# Apenas na preparação inicial do banco de teste vazio
+bundle exec rails db:create db:schema:load
 ```
 
-O Ruby 3.4.4 vem do RVM (`rbenv` não está instalado neste host); fora dele, inicialize com `eval "$(rbenv init -)"`.
+### Regressão Rails
 
-### Comandos
+Conserve os testes do fork e os testes compartilhados. Os arquivos abaixo cobrem o manifesto e os ícones, permissões de leitura, inscrições nativas e browser, repetição do diagnóstico, retenção e concorrência. Para verificar VoIP, execute com Enterprise disponível.
 
 ```bash
+eval "$(rbenv init -)"
 bundle exec rspec \
-  spec/custom/builders/custom/web_app_manifest_builder_spec.rb \
+  spec/custom/builders/custom/{web_app_manifest,notification}_builder_spec.rb \
+  spec/custom/builders/notification_subscription_builder_spec.rb \
   spec/custom/controllers/dashboard_controller_spec.rb \
-  spec/custom/controllers/custom/web_app_manifests_controller_spec.rb \
-  spec/custom/controllers/custom/notification_workers_controller_spec.rb \
+  spec/custom/controllers/custom/{web_app_manifests,notification_workers}_controller_spec.rb \
   spec/custom/controllers/custom/super_admin/app_configs_controller_spec.rb \
   spec/custom/controllers/custom/api/v1/notification_subscriptions_controller_spec.rb \
-  spec/services/notification/push_notification_service_spec.rb \
-  spec/custom/services/notification/push_test_service_spec.rb
-
-pnpm exec vitest run --config custom/vitest.pwa.config.ts \
-  custom/app/javascript/dashboard/components/pwa \
-  custom/app/javascript/dashboard/composables/specs/usePwaInstallation.spec.js \
-  custom/app/javascript/dashboard/helper/specs \
-  spec/custom/javascript/dashboard/components \
-  spec/custom/javascript/dashboard/composables \
-  spec/custom/javascript/dashboard/helper
-
-bundle exec rubocop ARQUIVOS_RUBY_ALTERADOS
-pnpm exec eslint ARQUIVOS_JS_E_VUE_ALTERADOS
-git diff --check
-bin/fork-inventory
+  spec/custom/controllers/custom/api/v1/accounts/{notification_history_access,team_notification_settings}_spec.rb \
+  spec/custom/controllers/api/v1/accounts/notifications_controller_spec.rb \
+  spec/custom/requests/{notification_delivery,super_admin/user_diagnostics_push_delivery}_spec.rb \
+  spec/custom/jobs/custom/notification \
+  spec/custom/services/custom/notification \
+  spec/custom/services/notification/push_test_service_spec.rb \
+  spec/custom/models/custom/{notification,team_notification,installation_config}_spec.rb \
+  spec/custom/policies/custom/notification_policy_spec.rb \
+  spec/custom/listeners/custom/notification_listener_spec.rb \
+  spec/controllers/api/v1/{notification_subscriptions,accounts/notifications}_controller_spec.rb \
+  spec/finders/notification_finder_spec.rb \
+  spec/services/notification/{push_notification_service,fcm_service}_spec.rb \
+  spec/enterprise/builders/notification_subscription_builder_spec.rb \
+  spec/enterprise/controllers/api/v1/notification_subscriptions_controller_spec.rb
 ```
 
-Sempre informe os arquivos de teste ao Vitest: sem filtro, ele executa a suíte inteira do dashboard.
+### Regressão do painel
 
-Cobertura: manifesto e `DISPLAY_MANIFEST=false`, dimensões/opacidade/área segura dos PNGs, worker público e sua importação no `sw.js`, cadastro/exclusão browser e FCM com `422`, payload/TTL/urgência/limite de bytes, remoção e preservação de inscrição por tipo de erro, opt-in/opt-out, VAPID, concorrência, diagnóstico de instalação (incluindo timeout), convite, retomada, logout e segurança do worker.
+Os filtros incluem os testes ao lado dos componentes e os de `spec/custom`. Preserve os casos de captura do prompt, ativação, logout, retomada, troca de conta, leitura, teclado e foco. Execute o Vitest com filtros para evitar disparar toda a suíte do dashboard.
+
+```bash
+pnpm exec vitest run --config custom/vitest.pwa.config.ts \
+  custom/app/javascript/dashboard/api/specs/notificationSubscription.spec.js \
+  custom/app/javascript/dashboard/components/pwa \
+  custom/app/javascript/dashboard/composables/specs/{usePwaInstallation,usePopupNotifications}.spec.js \
+  custom/app/javascript/dashboard/helper/specs \
+  custom/app/javascript/dashboard/store/specs/notificationSettingsActions.spec.js \
+  spec/custom/javascript/dashboard/components/{pwa,notifications} \
+  spec/custom/javascript/dashboard/composables/{installationValidation,mobileInstallation,usePushDevice,usePwaPushInvitation}.spec.js \
+  spec/custom/javascript/dashboard/helper/{notificationClickRoute,notificationPermission,notificationWorkerRecovery,pushEnvironment,pushPermissionHelp,teamNotificationPreferences}.spec.js \
+  spec/custom/javascript/dashboard/store/notificationReadActions.spec.js \
+  app/javascript/dashboard/helper/specs/actionCable.spec.js \
+  app/javascript/dashboard/routes/index.spec.js \
+  app/javascript/dashboard/store/modules/specs/{auth/actions,notifications/actions,notifications/mutations,userNotificationSettings/actions}.spec.js
+```
+
+Com o painel de teste disponível, dependências do Playwright instaladas e usuário de teste configurado, execute o cenário de reinstalação sob demanda. O teste registra o worker e usa o painel real, mas simula permissão, `PushManager` e respostas de cadastro e exclusão. A entrega física requer homologação.
+
+```bash
+(cd tests/playwright && BASE_URL=http://localhost:3000 PWA_E2E=1 pnpm exec playwright test tests/e2e/pwa-push.spec.ts)
+git diff --check origin/main
+```
+
+Registre SHA, ambiente, testes ignorados e resultados da execução atual. No merge, rode também RuboCop e ESLint nos arquivos alterados e compare o inventário de marcadores.
+
+<details>
+<summary>Histórico de outubro de 2026, anterior à revisão atual</summary>
 
 ### Resultado da revisão de 24/out/2026
 
@@ -87,7 +178,7 @@ Cobertura: manifesto e `DISPLAY_MANIFEST=false`, dimensões/opacidade/área segu
 | RuboCop (spec e `bin/fork-pwa-smoke`) e ESLint (worker e specs alterados) | Sem ofensas |
 | Build de produção, `bin/fork-pwa-smoke` e aparelhos | **Não executados** nesta revisão |
 
-### Resultado desta branch (24/out/2026)
+### Resultado de `fix/pwa-push-reinstall` (24/out/2026)
 
 Números da branch `fix/pwa-push-reinstall` (preferência por usuário, convite de recuperação, chave VAPID, estado de entrega, limpeza e limite). A tabela acima é a revisão anterior do mesmo dia e não foi reexecutada.
 
@@ -111,34 +202,31 @@ Na primeira execução, `usePwaInstallation.spec.js` falhava em 7 testes: o comp
 
 Evidências por release e dos candidatos anteriores: [relatório de validação](../popup-notifications/validation-report.md).
 
+</details>
+
 ## Publicação
 
-Merge, push, build, migrations e restart são ações separadas e exigem autorização. Releases futuros seguem o procedimento abaixo, no fork (`cesar-carlos/chatwoot`); nunca crie PR nem faça push para `upstream`.
+O host do fork usa Docker Compose desde 29/nov/2026. Siga o [procedimento de produção e rollback](../../scripts/production/README.md#migração-do-fork-para-containers), o [Compose do fork](../../../docker-compose.fork-migration.yaml) e o [Dockerfile](../../../docker/Dockerfile). Integração, publicação, migrações, deploy e reinício dependem de autorização para cada ação.
 
-1. Criar um release isolado a partir de `origin/main` atualizado, sem substituir o checkout em execução. Vincular o armazenamento antes de qualquer tarefa Rails ou do PM2 (seção abaixo).
-2. Compilar SDK, assets Rails e dashboard. Fazer backup validado do banco antes de `db:chatwoot_prepare`. A migration de estado de entrega é aditiva e anulável (`last_synced_at`, `last_push_at`, `last_push_status`, `last_push_error`).
-3. Preservar `.env`, `DISPLAY_MANIFEST=false`, chaves VAPID e as seis URLs de ícone (Super Admin → Settings → Custom Branding, valores em [current-state.md](./current-state.md#ícones)).
-4. Reiniciar web e workers na mesma versão, salvar o estado do PM2 e invalidar HTML, manifestos, `/sw.js`, `/notification-worker.js` e ícones no proxy/CDN. Os seis ícones v2 têm URLs novas; não sobrescrever os arquivos antigos.
-5. Rodar `bin/fork-pwa-verify https://DOMINIO` (calcula o SHA de `HEAD` e os seis ícones v2) e conferir a atualização/ativação do worker em um aparelho. Build, troca de release e restart continuam manuais.
-6. Manter o release anterior para rollback, usando o mesmo armazenamento compartilhado.
-7. Monitorar jobs, `result=accepted/failed/discarded`, inscrições expiradas, timeouts e APIs de ação.
-
-### Uploads persistentes
-
-Este servidor usa `ACTIVE_STORAGE_SERVICE=local`. Todo release deve usar `/root/chatwoot/storage` (ou `CHATWOOT_SHARED_STORAGE_PATH`); `ecosystem.config.cjs` rejeita um release com armazenamento isolado. Em um release novo, sem diretório `storage`:
-
-```bash
-ln -s /root/chatwoot/storage storage
-node -e "require('./ecosystem.config.cjs')"
-```
-
-Se o release já tiver uploads, não remova nem substitua a pasta. Pause web e worker, verifique colisões, copie só os arquivos ausentes para o armazenamento compartilhado, compare os bytes, mova a pasta original para um backup e então crie o vínculo. Depois do deploy, teste pelo domínio público um avatar anterior e um upload recente: manifesto e ícones podem funcionar mesmo quando os uploads retornam 404.
+1. Identifique o SHA aprovado e a imagem anterior. Construa a imagem a partir de `git archive` do commit, passando o SHA completo em `--build-arg GIT_SHA`. Use a mesma imagem imutável para Rails e Sidekiq.
+2. Confira as migrações em uma restauração isolada antes da troca. A de `20261024120000` adiciona `last_synced_at`, `last_push_at`, `last_push_status` e `last_push_error`. A de `20261209160001` adiciona `push_retention_at` e copia `last_push_at` das inscrições browser com estado `accepted` ou `failed` e data conhecida. Confira o histórico de migrações e aplique apenas as pendentes, com backup validado.
+3. Preserve o ambiente privado do Compose, VAPID, `DISPLAY_MANIFEST`, os nomes e as [seis URLs de marca](./current-state.md#ícones). O bind mount padrão liga `/root/chatwoot/storage` a `/app/storage`. Confirme o mesmo armazenamento no rollback. Evite sobrescrever URLs antigas de ícones em cache.
+4. Na janela autorizada, confira jobs ativos, atualize a imagem da aplicação e confirme a revisão dos dois serviços. Confira saúde de Rails, filas, agenda de limpeza e logs de entrega. Verifique a revalidação do HTML, manifestos e workers no proxy.
+5. Valide o domínio, um avatar antigo e um upload recente. Confirme a ativação do worker em aparelho real. Se necessário, siga o [rollback do ambiente](../../scripts/production/README.md#recuperação-e-rollback), preservando volumes e a imagem anterior.
 
 ### Smoke público
 
+Use uma cópia limpa do commit da **imagem em execução**, com os arquivos do release em LF. `bin/fork-pwa-verify` lê `HEAD` com Git e passa o SHA completo, os nomes Se7e e os seis ícones v2 ao smoke. Um commit posterior que só altera documentação já produz divergência de SHA. A partir da raiz do checkout correto, execute a verificação padrão ou informe os parâmetros explicitamente.
+
 ```bash
+eval "$(rbenv init -)"
+bin/fork-pwa-verify https://chat.se7esistemassinop.com.br
+```
+
+```bash
+eval "$(rbenv init -)"
 bin/fork-pwa-smoke https://chat.se7esistemassinop.com.br \
-  GIT_SHA_DO_RELEASE 'Se7e Sistemas Webchat' 'Se7e Sistemas' \
+  "$(git rev-parse HEAD)" 'Se7e Sistemas Webchat' 'Se7e Sistemas' \
   /brand-assets/pwa-se7e-v2-192.png \
   /brand-assets/pwa-se7e-v2-512.png \
   /brand-assets/pwa-se7e-v2-192-maskable.png \
@@ -147,7 +235,7 @@ bin/fork-pwa-smoke https://chat.se7esistemassinop.com.br \
   /brand-assets/pwa-se7e-v2-favicon.ico
 ```
 
-Falha se divergirem: `GIT_SHA` do dashboard, link do manifesto, metadados (`mobile-web-app-capable`, `apple-mobile-web-app-capable`, `theme-color`, Apple Touch, favicon), igualdade entre os dois manifestos, cache público de cinco minutos, identidade white-label, as quatro entradas de ícone, formato/dimensões e bytes dos seis assets contra o release local. Também falha se `/sw.js` não importar `/notification-worker.js` ou divergir de `public/sw.js`, ou se `/notification-worker.js` não for `no-cache` ou divergir dos bytes do release. A verificação do worker foi acrescentada em 24/out/2026 e ainda não rodou contra a produção.
+A verificação compara o `GIT_SHA` do dashboard, o link do manifesto, os metadados (`mobile-web-app-capable`, `apple-mobile-web-app-capable`, `theme-color`, Apple Touch, favicon), igualdade entre os dois manifestos, cache público de cinco minutos, identidade white-label, as quatro entradas de ícone, formato/dimensões e bytes dos seis assets contra o release local. Também falha se `/sw.js` não importar `/notification-worker.js` ou divergir de `public/sw.js`, ou se `/notification-worker.js` não for `no-cache` ou divergir dos bytes do release.
 
 ## Homologação manual obrigatória
 
@@ -158,13 +246,14 @@ Falha se divergirem: `GIT_SHA` do dashboard, link do manifesto, metadados (`mobi
 - Clique focando a PWA existente e abrindo a conversa certa; ações **Abrir conversa** e **Marcar como lida**; múltiplas abas.
 - Suspender e retomar: reconexão do Action Cable, sincronização das mensagens e atualização da permissão alterada no sistema.
 - Logout com Push ativo: o dispositivo não recebe mais notificações do usuário anterior. Troca de conta.
-- **Reinstalação:** com Push funcionando, (a) sair, entrar de novo e conferir que o dispositivo volta a receber e que a chave de opt-out não foi gravada; (b) desinstalar a PWA sem sair, reinstalar e conferir; (c) desinstalar marcando e sem marcar a limpeza de dados do site (Chrome desktop/Android); (d) iOS: apagar o ícone, reinstalar pelo Safari e autorizar de novo; (e) usuário afetado pela versão anterior (chave antiga `false`, permissão ainda concedida) vê o convite de recuperação uma única vez, e **Agora não** não grava preferência. Em cada caso, usar **Testar neste dispositivo** e uma mensagem real. O Playwright `pwa-push.spec.ts` cobre ativar, sair e reinscrever com `subscribe` simulado; a entrega real ao aparelho continua manual.
+- **Reinstalação:** com Push funcionando, (a) sair, entrar de novo e conferir que o dispositivo volta a receber e que a chave de opt-out não foi gravada; (b) desinstalar a PWA sem sair, reinstalar e conferir; (c) desinstalar marcando e sem marcar a limpeza de dados do site (Chrome desktop/Android); (d) iOS: apagar o ícone, reinstalar pelo Safari e autorizar de novo; (e) usuário afetado pela versão anterior (chave antiga `false`, permissão ainda concedida) vê o convite de recuperação uma única vez, e **Agora não** não grava preferência. Em cada caso, usar **Testar neste dispositivo** e uma mensagem real. O Playwright `pwa-push.spec.ts` cobre ativar, sair e reinscrever com permissão, inscrição e API de cadastro simuladas; a entrega real ao aparelho continua manual.
 - Chrome Android com manifesto/ícones válidos, mas sem `beforeinstallprompt`: mensagem de indisponibilidade, sem falso erro.
-- Teste do dispositivo: fechar com teste pendente, conexão interrompida e restabelecida, conta sem eventos selecionados.
+- Iniciar teste sem permissão, reabrir a PWA dentro de dez minutos na mesma conta e confirmar envio único. Repetir com conexão interrompida, cancelamento em outra janela, pedido expirado e outra conta. Verificar o aviso de zero eventos.
+- Abrir avisos de contas diferentes com a sessão expirada. Confirmar que o login do destinatário retoma o último toque permitido. Verificar que a ação de leitura expirada não gera escrita e que um recibo encerra o aviso correspondente sem afetar os demais.
 - Teclado, foco e leitor de tela nos diálogos e cartões; rolagem em telas pequenas.
 
 Atalhos antigos podem precisar ser removidos e instalados de novo. No Chrome Android, confirme também que o site não está instalado e que houve interação com a origem.
 
 ## Condição para encerrar o rollout
 
-Marque a PWA como pronta somente com a validação HTTP, a suíte automatizada e os cenários manuais concluídos, em um release que contenha o código da `main` atual. Hoje o código está pronto e publicado no fork; falta confirmar o deploy e homologar em Android/iOS.
+Registre o SHA da imagem, o smoke público, os resultados das suítes e as evidências em Android e iOS para o mesmo release. Até a conclusão dessas etapas, mantenha as [pendências](./improvements-backlog.md) abertas. O aceite do provedor e o retorno HTTP do painel não demonstram a exibição do banner.
