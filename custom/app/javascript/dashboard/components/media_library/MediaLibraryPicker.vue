@@ -8,7 +8,12 @@ const props = defineProps({ format: { type: String, required: true } });
 const emit = defineEmits(['select']);
 const { t } = useI18n();
 const open = ref(false);
-watch(() => props.format, () => { open.value = false; });
+watch(
+  () => props.format,
+  () => {
+    open.value = false;
+  }
+);
 const select = item => {
   if (item.campaign_format !== props.format) return;
   emit('select', item);
@@ -17,8 +22,16 @@ const select = item => {
 </script>
 
 <template>
-  <div v-if="['IMAGE', 'DOCUMENT'].includes(format)" class="flex flex-col gap-3">
-    <Button type="button" :label="t(open ? 'MEDIA_LIBRARY.CLOSE' : 'MEDIA_LIBRARY.CHOOSE')" @click="open = !open" />
+  <div
+    v-if="['IMAGE', 'DOCUMENT'].includes(format)"
+    class="flex flex-col gap-3"
+  >
+    <Button
+      type="button"
+      :label="t(open ? 'MEDIA_LIBRARY.CLOSE' : 'MEDIA_LIBRARY.CHOOSE')"
+      @click="open = !open"
+    />
     <MediaLibrary v-if="open" :format="format" selectable @select="select" />
   </div>
+  <template v-else />
 </template>

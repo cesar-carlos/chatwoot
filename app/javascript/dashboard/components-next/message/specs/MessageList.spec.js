@@ -26,12 +26,13 @@ const MessageStub = defineComponent({
   },
 });
 
-const UnverifiedLinkPromptStub = defineComponent({
+// FORK: keep the prompt stub as plain Vue options in this multi-stub test.
+const UnverifiedLinkPromptStub = {
   setup(_props, { expose }) {
     expose({ interceptClick });
   },
   template: '<div />',
-});
+};
 
 describe('MessageList', () => {
   const mountList = messages =>

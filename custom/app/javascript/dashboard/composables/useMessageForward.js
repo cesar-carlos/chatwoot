@@ -422,11 +422,7 @@ async function buildForwardPayload(sourceMessage, contentOverride) {
   };
 }
 
-async function deliverForwardPayload({
-  payload,
-  conversationId,
-  sendMessage,
-}) {
+async function deliverForwardPayload({ payload, conversationId, sendMessage }) {
   const echoId = getUuid();
   const body = {
     conversationId,

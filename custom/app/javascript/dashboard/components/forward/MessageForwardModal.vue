@@ -71,7 +71,9 @@ const sourceMessages = computed(() => {
 const primaryMessage = computed(() => sourceMessages.value[0] || null);
 const isBulkForward = computed(() => sourceMessages.value.length > 1);
 
-const isAtMax = computed(() => selected.value.length >= MAX_FORWARD_DESTINATIONS);
+const isAtMax = computed(
+  () => selected.value.length >= MAX_FORWARD_DESTINATIONS
+);
 
 const currentSendingIndex = computed(() => {
   if (!isForwarding.value || !sendProgress.value) return -1;
@@ -135,11 +137,6 @@ const confirmLabel = computed(() =>
     ? t('CONVERSATION.FORWARD.RETRY')
     : t('CONVERSATION.FORWARD.CONFIRM')
 );
-
-const progressLabel = computed(() => {
-  if (!sendProgress.value) return '';
-  return t('CONVERSATION.FORWARD.SENDING_PROGRESS', sendProgress.value);
-});
 
 const forwardErrorText = entry => {
   if (entry?.code) {
@@ -389,7 +386,9 @@ defineExpose({ open, close });
             :icon="previewIconForMessage(item)"
             class="mt-0.5 size-3.5 shrink-0 text-n-slate-10"
           />
-          <p class="min-w-0 flex-1 line-clamp-2 whitespace-pre-wrap break-words">
+          <p
+            class="min-w-0 flex-1 line-clamp-2 whitespace-pre-wrap break-words"
+          >
             {{ snippetForMessage(item) }}
           </p>
         </div>
@@ -431,13 +430,17 @@ defineExpose({ open, close });
 
       <!-- Selected destinations — chips when idle, progress list when sending -->
       <div v-if="selected.length || (isForwarding && originalSelected.length)">
-        <div class="mb-1.5 flex items-center gap-2 text-xs font-medium text-n-slate-11">
+        <div
+          class="mb-1.5 flex items-center gap-2 text-xs font-medium text-n-slate-11"
+        >
           <span>{{ t('CONVERSATION.FORWARD.DESTINATIONS_LABEL') }}</span>
           <span
             class="rounded-full bg-n-alpha-2 px-1.5 py-0.5 tabular-nums outline outline-1 outline-n-strong"
             :class="isAtMax && !isForwarding ? 'text-n-amber-11' : ''"
           >
-            {{ isForwarding ? originalSelected.length : selected.length }}/{{ MAX_FORWARD_DESTINATIONS }}
+            {{ isForwarding ? originalSelected.length : selected.length }}/{{
+              MAX_FORWARD_DESTINATIONS
+            }}
           </span>
         </div>
 
@@ -448,12 +451,15 @@ defineExpose({ open, close });
             :key="item.key"
             class="flex items-center gap-2 rounded-lg px-2 py-1.5"
             :class="
-              destStatusDuringForward(idx) === 'sending'
-                ? 'bg-n-alpha-2'
-                : ''
+              destStatusDuringForward(idx) === 'sending' ? 'bg-n-alpha-2' : ''
             "
           >
-            <Avatar :name="item.label" :src="item.thumbnail" :size="24" rounded-full />
+            <Avatar
+              :name="item.label"
+              :src="item.thumbnail"
+              :size="24"
+              rounded-full
+            />
             <span class="min-w-0 flex-1 truncate text-sm text-n-slate-12">
               {{ item.label }}
             </span>
@@ -462,12 +468,18 @@ defineExpose({ open, close });
               class="size-4 shrink-0 text-n-brand"
             />
             <Icon
-              v-else-if="destStatusDuringForward(idx) === 'done' && !failedDestKeys.has(item.key)"
+              v-else-if="
+                destStatusDuringForward(idx) === 'done' &&
+                !failedDestKeys.has(item.key)
+              "
               icon="i-lucide-check-circle-2"
               class="size-4 shrink-0 text-n-teal-9"
             />
             <Icon
-              v-else-if="destStatusDuringForward(idx) === 'done' && failedDestKeys.has(item.key)"
+              v-else-if="
+                destStatusDuringForward(idx) === 'done' &&
+                failedDestKeys.has(item.key)
+              "
               icon="i-lucide-alert-circle"
               class="size-4 shrink-0 text-n-ruby-9"
             />
@@ -487,7 +499,12 @@ defineExpose({ open, close });
             class="inline-flex items-center gap-1.5 rounded-full border border-n-brand/40 bg-n-brand/10 py-0.5 pl-1 pr-2 text-xs font-medium text-n-slate-12 transition-colors hover:bg-n-brand/20"
             @click="removeDestination(item.key)"
           >
-            <Avatar :name="item.label" :src="item.thumbnail" :size="16" rounded-full />
+            <Avatar
+              :name="item.label"
+              :src="item.thumbnail"
+              :size="16"
+              rounded-full
+            />
             <span class="max-w-[120px] truncate">{{ item.label }}</span>
             <Icon icon="i-lucide-x" class="size-3 shrink-0 text-n-slate-10" />
           </button>
@@ -510,7 +527,9 @@ defineExpose({ open, close });
       </div>
 
       <div class="flex min-h-0 flex-col gap-1">
-        <div class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-n-slate-11">
+        <div
+          class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-n-slate-11"
+        >
           <span>
             {{
               searchQuery.trim()
@@ -519,16 +538,19 @@ defineExpose({ open, close });
             }}
           </span>
           <span
-            v-if="searchQuery.trim() ? !isSearching && searchResults.length : recentOptions.length"
+            v-if="
+              searchQuery.trim()
+                ? !isSearching && searchResults.length
+                : recentOptions.length
+            "
             class="rounded-full bg-n-alpha-2 px-1.5 py-0.5 tabular-nums outline outline-1 outline-n-strong"
           >
-            {{ searchQuery.trim() ? searchResults.length : recentOptions.length }}
+            {{
+              searchQuery.trim() ? searchResults.length : recentOptions.length
+            }}
           </span>
         </div>
-        <div
-          class="thin-scrollbar max-h-72 overflow-y-auto"
-          role="listbox"
-        >
+        <div class="thin-scrollbar max-h-72 overflow-y-auto" role="listbox">
           <template v-if="searchQuery.trim()">
             <p v-if="isSearching" class="px-1 py-2 text-xs text-n-slate-11">
               {{ t('CONVERSATION.FORWARD.SEARCHING') }}

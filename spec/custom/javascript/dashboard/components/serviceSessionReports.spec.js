@@ -38,7 +38,12 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('dashboard/api/serviceSessionReports', () => ({
-  default: { summary: vi.fn(), byAgent: vi.fn(), open: vi.fn(), closed: vi.fn() },
+  default: {
+    summary: vi.fn(),
+    byAgent: vi.fn(),
+    open: vi.fn(),
+    closed: vi.fn(),
+  },
 }));
 vi.mock('dashboard/helper/downloadHelper', () => ({
   downloadCsvFile: vi.fn(),

@@ -50,12 +50,11 @@ describe('usePageCommands', () => {
 
   it('withdraws the page actions while the page is kept alive but hidden', async () => {
     const show = ref(true);
-    const wrapper = mount(
-      defineComponent({
-        setup: () => () =>
-          h(KeepAlive, null, { default: () => (show.value ? h(Page) : null) }),
-      })
-    );
+    // FORK: mount the KeepAlive host directly as Vue options.
+    const wrapper = mount({
+      setup: () => () =>
+        h(KeepAlive, null, { default: () => (show.value ? h(Page) : null) }),
+    });
 
     show.value = false;
     await nextTick();

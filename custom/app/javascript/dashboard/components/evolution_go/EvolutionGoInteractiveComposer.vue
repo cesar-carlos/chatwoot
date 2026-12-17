@@ -121,4 +121,5 @@ async function send() {
       </fieldset>
     </Dialog>
   </div>
+  <template v-else />
 </template>

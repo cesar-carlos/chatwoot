@@ -21,12 +21,9 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 
-vi.mock(
-  'customDashboard/lib/evolution_go/evolutionGoCableRegistry',
-  () => ({
-    subscribeEvolutionGoConnection: vi.fn(() => vi.fn()),
-  })
-);
+vi.mock('customDashboard/lib/evolution_go/evolutionGoCableRegistry', () => ({
+  subscribeEvolutionGoConnection: vi.fn(() => vi.fn()),
+}));
 
 import { useEvolutionGoHealthConnection } from 'customDashboard/composables/evolution_go/useEvolutionGoHealthConnection';
 

@@ -48,9 +48,7 @@ export function createMessageForwardSelection({
   }
 
   function addMessages(messages) {
-    const next = new Map(
-      selected.value.map(item => [Number(item.id), item])
-    );
+    const next = new Map(selected.value.map(item => [Number(item.id), item]));
     let hitMax = false;
 
     messages.forEach(message => {

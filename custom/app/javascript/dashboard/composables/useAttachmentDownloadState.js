@@ -86,7 +86,10 @@ const flashMarked = attachmentId => {
 // Single store watcher — not tied to any component lifecycle.
 if (typeof store.watch === 'function') {
   store.watch(
-    (_state, getters) => [getters.getCurrentAccountId, getters.getCurrentUserID],
+    (_state, getters) => [
+      getters.getCurrentAccountId,
+      getters.getCurrentUserID,
+    ],
     () => {
       currentScopeKey = null;
       ensureLoaded();
