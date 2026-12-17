@@ -2,6 +2,12 @@
 
 Revisão de 17/dez/2026 para o Chatwoot 4.21.0 (`upstream/develop` em `6c6f47b47`). Para as evidências de publicação, consulte o [README](./README.md#estado).
 
+## Identificação da versão
+
+O fork registra a versão da PWA em [`custom/PWA_VERSION`](../../../custom/PWA_VERSION) e descreve as mudanças no [histórico](./README.md#histórico-de-versões). A identificação é manual, pelo arquivo no commit da imagem. O smoke confere o SHA do dashboard e o conteúdo dos arquivos publicados. Ele não lê a versão semântica nem identifica o worker ativo em cada aparelho.
+
+O manifesto mantém `id: "/"`. O navegador verifica o worker registrado em `/sw.js` com `updateViaCache: 'none'`. Mudar só o número no arquivo não ativa um novo worker. A [exibição da versão e o aviso de atualização](./improvements-backlog.md#versão-no-aparelho) ainda estão pendentes.
+
 ## Manifesto e HTML
 
 | Peça | Comportamento |

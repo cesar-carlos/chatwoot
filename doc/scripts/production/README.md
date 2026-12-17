@@ -144,6 +144,9 @@ diretamente nesse host.
 - Construir a imagem do fork a partir de um `git archive` do SHA revisado,
   nunca a partir do diretório de produção com `.env`, storage e backups.
   O Dockerfile aceita `--build-arg GIT_SHA=<sha>` e respeita o lockfile pnpm.
+- Fazer a [conferência da versão da PWA](../../feature/pwa/implementation-plan.md#conferência-da-versão)
+  no commit aprovado, no ensaio, na troca e em caso de rollback. Registrar
+  as versões do Chatwoot e da PWA junto com o SHA completo e o ID da imagem.
 - Fixar `CHATWOOT_IMAGE`, `CHATWOOT_POSTGRES_IMAGE` e `CHATWOOT_REDIS_IMAGE`
   no `.env` operacional privado. Fixar imagens de dados por digest.
 - O Compose exige suporte a `env_file.format: raw`. Os valores de `app.env`

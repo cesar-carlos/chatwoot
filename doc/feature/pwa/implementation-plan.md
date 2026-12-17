@@ -12,6 +12,7 @@ Caminhos a partir da raiz do repositório.
 
 | Responsabilidade | Arquivos a preservar |
 |---|---|
+| Versionamento | `custom/PWA_VERSION`, histórico em `doc/feature/pwa/README.md` e regra em `.cursor/rules/fork-workflow.mdc` |
 | Manifesto, configuração de marca e entrega do worker | `custom/app/builders/custom/web_app_manifest_builder.rb`, `custom/app/controllers/custom/{web_app_manifests,notification_workers}_controller.rb`, `custom/app/controllers/custom/super_admin/app_configs_controller.rb` |
 | Captura dos eventos antes de montar o Vue | `app/views/layouts/_pwa_install_events.html.erb` |
 | Ícones e compatibilidade com atalhos anteriores | `public/apple-touch-icon.png`, `public/brand-assets/pwa-icon-se7e-{192,512}.png`, `public/brand-assets/pwa-se7e-v2-{192,512,192-maskable,512-maskable,apple-touch-180}.png`, `public/brand-assets/pwa-se7e-v2-favicon.ico` |
@@ -204,11 +205,28 @@ Evidências por release e dos candidatos anteriores: [relatório de validação]
 
 </details>
 
+## Conferência da versão
+
+1. **Na revisão**, compare com a `origin/main` atualizada e [classifique o impacto](./implementation-decision-tree.md#como-classificar-uma-mudança). Confira também os arquivos compartilhados que o Git integrou sem conflito. Sem impacto, mantenha a versão e justifique na revisão.
+2. **Ao incrementar**, altere [`custom/PWA_VERSION`](../../../custom/PWA_VERSION) e acrescente a entrada correspondente ao [histórico](./README.md#histórico-de-versões) na mesma mudança. Confira uma única linha `MAJOR.MINOR.PATCH`, sem prefixo, sufixo ou zeros à esquerda. Para MAJOR, documente a transição dos clientes antigos, a migração dos dados e como voltar com segurança.
+3. **Antes do build**, confira o arquivo no commit aprovado. Compare com a primeira entrada do histórico desse mesmo commit. A versão do Chatwoot vem de `package.json`. Guarde o SHA completo nas evidências externas ao commit.
+
+   ```bash
+   # Na cópia limpa do commit aprovado para a imagem
+   sha=$(git rev-parse --verify HEAD)
+   printf '%s\n' "$sha"
+   git show "${sha}:custom/PWA_VERSION"
+   git show "${sha}:doc/feature/pwa/README.md" | grep -A 8 '^## Histórico de versões'
+   ```
+
+4. **No ensaio e na troca autorizada**, compare `/app/.git_sha` e `/app/custom/PWA_VERSION` nas imagens de Rails e Sidekiq com os valores aprovados. Registre data, ambiente, versão do Chatwoot, versão da PWA, SHA completo, ID da imagem e resultado dos testes. Se algum valor divergir, interrompa a promoção e reconcilie a imagem. O [smoke](#smoke-público) continua obrigatório.
+5. **No retorno à imagem anterior**, repita a conferência pelo SHA restaurado e valide a instalação existente. Preserve o histórico. Para commits anteriores à adoção da regra, registre “sem versão própria” e o SHA. Nunca deduza a versão da PWA pelo número do Chatwoot ou dos ícones.
+
 ## Publicação
 
 O host do fork usa Docker Compose desde 29/nov/2026. Siga o [procedimento de produção e rollback](../../scripts/production/README.md#migração-do-fork-para-containers), o [Compose do fork](../../../docker-compose.fork-migration.yaml) e o [Dockerfile](../../../docker/Dockerfile). Integração, publicação, migrações, deploy e reinício dependem de autorização para cada ação.
 
-1. Identifique o SHA aprovado e a imagem anterior. Construa a imagem a partir de `git archive` do commit, passando o SHA completo em `--build-arg GIT_SHA`. Use a mesma imagem imutável para Rails e Sidekiq.
+1. Faça a [conferência da versão](#conferência-da-versão) e identifique a imagem anterior. Construa a imagem a partir de `git archive` do commit aprovado, passando o SHA completo em `--build-arg GIT_SHA`. Use a mesma imagem imutável para Rails e Sidekiq.
 2. Confira as migrações em uma restauração isolada antes da troca. A de `20261024120000` adiciona `last_synced_at`, `last_push_at`, `last_push_status` e `last_push_error`. A de `20261209160001` adiciona `push_retention_at` e copia `last_push_at` das inscrições browser com estado `accepted` ou `failed` e data conhecida. Confira o histórico de migrações e aplique apenas as pendentes, com backup validado.
 3. Preserve o ambiente privado do Compose, VAPID, `DISPLAY_MANIFEST`, os nomes e as [seis URLs de marca](./current-state.md#ícones). O bind mount padrão liga `/root/chatwoot/storage` a `/app/storage`. Confirme o mesmo armazenamento no rollback. Evite sobrescrever URLs antigas de ícones em cache.
 4. Na janela autorizada, siga o [procedimento de manutenção](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). Retenha os webhooks, bloqueie escritas, aguarde os jobs ativos e valide o backup final antes das migrações e da troca. Confira o SHA de Rails e Sidekiq, a saúde da API, as filas, a limpeza das inscrições e a revalidação de HTML, manifestos e workers no proxy.
@@ -249,6 +267,7 @@ A verificação compara o `GIT_SHA` do dashboard, o link do manifesto, os metada
 
 A matriz abaixo se aplica à PWA. O teste do aplicativo nativo está fora do escopo. As [confirmações de 17/dez](./README.md#entrega-observada-em-android) são da 4.20.2. Separe as evidências por SHA.
 
+- **Atualização sem reinstalar.** Em Android e iOS, comece com a versão anterior instalada. Registre a escolha de Push e os eventos por conta. Atualize na mesma origem, preserve o `id` e o escopo, reabra pelo ícone e confira o worker ativo. Valide a entrega no perfil inscrito sem duplicar inscrições. Em outro perfil, confirme que a recusa explícita continua valendo. Não limpe os dados do site para fazer o teste passar.
 - Android Chrome/PWA em primeiro plano, segundo plano e encerrada; tela desbloqueada e bloqueada; categorias de notificação diferentes.
 - iOS/iPadOS 16.4+ instalado pelo Safari, aberto pelo ícone, fechado e com tela bloqueada; Banners, Foco e Resumo Agendado.
 - iOS no Safari ou navegador embutido, confirmando instrução em vez de falso sucesso.
@@ -266,4 +285,4 @@ Atalhos antigos podem precisar ser removidos e instalados de novo. No Chrome And
 
 ## Condição para encerrar o rollout
 
-Registre o SHA da imagem, o smoke público, os resultados das suítes e as evidências em Android e iOS para o mesmo release. Até a conclusão dessas etapas, mantenha as [pendências](./improvements-backlog.md) abertas. O aceite do provedor e o retorno HTTP do painel não demonstram a exibição do banner.
+Registre as versões do Chatwoot e da PWA, o SHA da imagem, o smoke público, os resultados das suítes e as evidências em Android e iOS para o mesmo release. Até a conclusão dessas etapas, mantenha as [pendências](./improvements-backlog.md) abertas. O aceite do provedor e o retorno HTTP do painel não demonstram a exibição do banner.

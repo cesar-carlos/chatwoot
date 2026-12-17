@@ -1,5 +1,5 @@
 ---
-description: Fork branches, custom overlay, Enterprise extension via Custom, specs, FORK markers, merge workflow
+description: Fork branches, custom overlay, Enterprise extension via Custom, specs, FORK markers, merge workflow, PWA versioning
 alwaysApply: true
 ---
 
@@ -39,6 +39,23 @@ In the review worktree, merge `upstream/develop`, resolve conflicts, run relevan
 `bin/fork-inventory` records sorted `FORK:` locations in `doc/fork-divergences.txt` without a changing timestamp. This generated file is Git-ignored: save a copy before merging, rerun the script afterward, and compare the two files with `diff -u`. Review marker identities and behavior, not just the count.
 
 Git hooks use **Husky**: `pnpm install` (or `pnpm exec husky install`) activates `.husky/pre-commit` and `.husky/pre-push`. The pre-commit hook blocks commits on `develop`; the pre-push hook checks destination remote/ref, permits only the fork `origin`, and accepts `develop` only as an exact fast-forward mirror of `upstream/develop`. Do **not** set `core.hooksPath` to `.githooks`, which disables the pre-push hook. Hooks are defense in depth; keep GitHub branch protection enabled.
+
+## PWA versioning
+
+[custom/PWA_VERSION](../../custom/PWA_VERSION) is the sole source of the fork's PWA version. Store one line of stable SemVer (`MAJOR.MINOR.PATCH`, decimal integers without leading zeros or a `v` prefix). Keep Chatwoot's version, the build Git SHA and icon URL revisions independent.
+
+For each integration into fork `main`, including upstream syncs, review the [PWA inventory](../../doc/feature/pwa/implementation-plan.md#preservação-na-sincronização) and the effect on existing installations. Include shared backend, worker, push payloads, permissions, preferences and navigation. Apply the highest impact once against the latest `origin/main`. Increment the selected component by one and reset lower components to zero.
+
+| Impact | Action | Example |
+|---|---|---|
+| Breaks compatibility with existing installations, stored preferences or worker/API contracts | MAJOR | Remove support for a payload still used by installed workers |
+| Adds a backward-compatible capability | MINOR | Add an optional notification action |
+| Fixes behavior while preserving compatibility | PATCH | Restore the correct conversation on click |
+| No PWA impact | Keep version | Docs, tests, internal refactor or upstream sync with unchanged PWA behavior |
+
+Update the version and [history](../../doc/feature/pwa/README.md#histórico-de-versões) together with the change. Record date, impact, user-visible effect and migration needs. For MAJOR, document migration and rollback before integration. For unchanged versions, record the rationale in the review. Resolve concurrent bumps against the latest fork history without dropping entries or reusing a version for a different PWA change.
+
+Follow the [release checks](../../doc/feature/pwa/implementation-plan.md#conferência-da-versão). Record the full SHA separately in release evidence once built. Keep installed identity, subscriptions and user choices across upgrades. Never change the manifest ID or force a reinstall to signal a new version. A version bump grants no publication or deployment authority.
 
 ## Change priority (best → worst merge safety)
 

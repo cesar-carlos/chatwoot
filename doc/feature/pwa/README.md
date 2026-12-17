@@ -2,6 +2,20 @@
 
 O painel pode ser instalado como PWA white-label e receber notificações do sistema com a página suspensa ou fechada. A implementação não tenta manter o Action Cable ativo em segundo plano: celulares podem suspender o WebSocket, e o painel reconecta e sincroniza ao voltar.
 
+## Versionamento
+
+A versão da PWA fica em [`custom/PWA_VERSION`](../../../custom/PWA_VERSION). Ela identifica o comportamento oferecido pelo fork aos aparelhos instalados. O Chatwoot tem sua própria versão, o SHA identifica o código da imagem e o sufixo `v2` identifica os ícones.
+
+Antes de integrar uma mudança, inclusive uma sincronização oficial, aplique a [regra do fork](../../../.cursor/rules/fork-workflow.mdc#pwa-versioning) e consulte os [exemplos de classificação](./implementation-decision-tree.md#como-classificar-uma-mudança). Para identificar a versão de um ambiente, use o [SHA da imagem em execução](./implementation-plan.md#conferência-da-versão).
+
+## Histórico de versões
+
+Registre a mudança mais recente no topo. A data indica quando a versão foi definida no código. A seção [Estado](#estado) registra separadamente a publicação e a homologação.
+
+| Versão PWA | Data | Impacto | O que muda para quem já instalou | Migração |
+|---|---|---|---|---|
+| `1.0.0` | 17/dez/2026 | Base inicial na candidata Chatwoot 4.21.0 | Documenta a instalação, o Web Push, as preferências por conta e as ações de notificação já existentes. A numeração não altera esses recursos. | Nenhuma pela adoção da versão. |
+
 ## Estado
 
 Em 17/dez/2026, a [main do fork em `51f47f118`](https://github.com/cesar-carlos/chatwoot/commit/51f47f1189699b608aec18404eb7109a884e5633) incorporava a [develop oficial `6c6f47b47`](https://github.com/chatwoot/chatwoot/commit/6c6f47b476cb0bcb61e5244548f7fd57dd6a5fdf). A Se7e usa **somente a PWA** nos celulares. Em Android e iOS, validar Web Push com VAPID. Aplicativos nativos, credenciais próprias do Firebase e entrega pelo relay ficam fora dos critérios de homologação da PWA.
@@ -10,7 +24,7 @@ Em 17/dez/2026, a [main do fork em `51f47f118`](https://github.com/cesar-carlos/
 |---|---|
 | Código integrado | A `main` inclui reinstalação, retomada do teste por conta, navegação após login, leitura por destinatário, retenção de inscrições renovadas e compatibilidade com o logout FCM/VoIP. |
 | Produção 4.20.2 | Rails e Sidekiq em `315ceb93f`. O [smoke público](./implementation-plan.md#smoke-público) passou para esse SHA, incluindo manifesto, marca, ícones e workers. |
-| Candidata 4.21.0 | Imagem de `51f47f118` validada em rede interna com banco restaurado. [Ensaio e pendências do deploy](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). |
+| Candidata 4.21.0 | Imagem de `51f47f118` validada em rede interna com banco restaurado. Essa imagem e a produção em `315ceb93f` antecedem o primeiro registro de versão da PWA. [Ensaio e pendências do deploy](../../scripts/production/README.md#pré-deploy-de-17-dez-2026). |
 | Homologação | Recebimento confirmado em um Android na 4.20.2. Faltam os testes do release 4.21.0 no domínio e nos aparelhos, inclusive a PWA no iOS. |
 
 ### Entrega observada em Android

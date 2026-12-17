@@ -14,7 +14,7 @@ Use these detailed rules together with the cross-agent [AGENTS.md](../../AGENTS.
 | `chatwoot-core.mdc` | Scope, risk-based tests, naming, errors, commits, i18n (EN + fork pt_BR), branding |
 | `chatwoot-dev-commands.mdc` | Setup, run, seed, lint, test, worktrees, hooks |
 | `architecture.mdc` | Layers, access-control surfaces, anti-patterns, composition |
-| `fork-workflow.mdc` | Branches, safe upstream sync, `custom/`, Enterprise-via-Custom, specs, hooks, FORK markers |
+| `fork-workflow.mdc` | Branches, safe upstream sync, `custom/`, Enterprise-via-Custom, specs, hooks, FORK markers, [PWA versioning](fork-workflow.mdc#pwa-versioning) |
 
 ## File-scoped (3)
 

@@ -18,6 +18,19 @@ flowchart TD
 
 Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegador e worker, e pode funcionar com a página fechada. Pop-up usa a página ativa e a conexão em tempo real. Por isso, conceder permissão a Pop-up não cria inscrição Push, e a permissão do dispositivo não substitui a seleção de eventos por conta.
 
+## Como classificar uma mudança
+
+Compare a integração completa com a última `origin/main`, incluindo alterações herdadas do Chatwoot. Aplique a primeira condição atendida conforme a [regra do fork](../../../.cursor/rules/fork-workflow.mdc#pwa-versioning). Os exemplos partem da mesma versão hipotética.
+
+| Pergunta | Exemplo | Decisão |
+|---|---|---|
+| Uma instalação existente perde compatibilidade? | O servidor deixa de aceitar o formato de inscrição usado pela PWA anterior. | MAJOR, `1.2.3` → `2.0.0`. Planejar migração e retorno. |
+| Há um recurso novo compatível? | Uma ação opcional permite abrir a caixa de entrada pela notificação. | MINOR, `1.2.3` → `1.3.0`. |
+| Há uma correção compatível? | O clique volta a abrir a conversa certa ou um ícone cortado é corrigido. | PATCH, `1.2.3` → `1.2.4`. |
+| O comportamento da PWA permanece igual? | Mudaram só documentação, testes, implementação interna ou funcionalidades alheias à PWA. | Manter `1.2.3` e registrar o motivo na revisão. |
+
+Uma correção junto com um recurso compatível resulta em um único MINOR. Em caso de conflito entre branches, preserve as entradas já integradas e recalcule a próxima versão. A revisão da URL de um ícone segue a política de cache abaixo, independentemente do incremento escolhido.
+
 ## Manifesto e identidade
 
 - O manifesto fica em `custom/` porque nome e ícones variam por instalação. `/manifest.webmanifest` é canônico; `/manifest.json` é só alias, sem arquivo estático concorrente.

@@ -9,7 +9,7 @@ This file is the cross-agent entry point. Use it **together with** the detailed 
 | Every task | [Core](.cursor/rules/chatwoot-core.mdc) | Scope, errors, tests, translations, branding |
 | Every task | [Architecture](.cursor/rules/architecture.mdc) | Rails/Vue layers and access-control surfaces |
 | Every task | [Dev commands](.cursor/rules/chatwoot-dev-commands.mdc) | Setup, worktrees, lint and tests |
-| Every task | [Fork workflow](.cursor/rules/fork-workflow.mdc) | Branches, overlays, upstream sync, hooks and markers |
+| Every task | [Fork workflow](.cursor/rules/fork-workflow.mdc) | Branches, overlays, upstream sync, hooks, markers and PWA versioning |
 | Ruby/Rails files | [Ruby conventions](.cursor/rules/ruby-conventions.mdc) | Models, controllers, migrations and specs |
 | Vue/JS/TS files | [Frontend conventions](.cursor/rules/vue-frontend.mdc) | Composition API, i18n, design system and Tailwind |
 | OSS, Enterprise or Custom behavior | [Enterprise overlay](.cursor/rules/enterprise-edition.mdc) | Extension points and API compatibility |
@@ -25,6 +25,7 @@ The [rules index](.cursor/rules/README.mdc) describes which files Cursor loads a
 - Prefer config/data, then `custom/`, then existing extension points, then the smallest upstream edit marked `FORK:`. Keep OSS and Enterprise contracts compatible.
 - `bin/fork-sync-upstream` publishes the `origin/develop` mirror and prepares an isolated integration branch; run it only when that publication is authorized. For local-only review, follow `fork-workflow.mdc`. It must not reset or rebase published `main`; review conflicts, tests and marker inventory before integrating into the fork.
 - Production deployment, migrations, restarts, and publication are separate actions. Do them only when the user authorizes that scope.
+- For PWA changes and upstream merges, apply the [PWA versioning rule](.cursor/rules/fork-workflow.mdc#pwa-versioning). Keep [PWA_VERSION](custom/PWA_VERSION) and the [PWA history](doc/feature/pwa/README.md#histórico-de-versões) aligned.
 
 ## Implementation and verification
 
