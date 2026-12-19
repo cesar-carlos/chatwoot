@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 module Custom::AsyncDispatcher
+  # Only ActionCable consumes these events. Deduplication can delete the record before a queued job loads it.
+  SYNC_ONLY_EVENTS = [Events::Types::NOTIFICATION_CREATED, Events::Types::NOTIFICATION_UPDATED].freeze
+
   def dispatch(event_name, ...)
-    # Only ActionCable handles updates. Deduplication can delete the notification before a queued job loads it.
-    return if event_name == Events::Types::NOTIFICATION_UPDATED
+    return if SYNC_ONLY_EVENTS.include?(event_name)
 
     super
   end
