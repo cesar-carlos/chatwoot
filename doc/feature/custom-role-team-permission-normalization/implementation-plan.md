@@ -87,7 +87,9 @@ Estado atual validado no projeto:
   - `conversation_team_unassigned_manage`
   - `conversation_participating_manage`
 - `ConversationPolicy` delega `permits_team_unassigned_manage?` com gate obrigatório de inbox.
-- Eventos de conversa no ActionCable filtram destinatários de custom roles pelo mesmo escopo de policy/lista antes do broadcast.
+- O Action Cable verifica as permissões antes de enfileirar o evento e na entrega. A verificação inclui a caixa, o time, a atribuição a agente ou bot e a participação. O filtro do fork considera também o escopo de time que o Enterprise desconhece.
+- Ao perder acesso por mudança de responsável ou time, o agente recebe apenas `conversation.access_revoked` com `account_id` e `id` de exibição. O painel remove a conversa localmente, fecha a seleção correspondente e atualiza contadores. Se o acesso voltar antes da entrega, a fila descarta o aviso.
+- Menções privadas registram os participantes válidos da caixa antes do envio. A participação só concede visibilidade a quem tem a permissão correspondente. O conteúdo da nota passa pelo mesmo filtro das demais mensagens.
 - Ações da integração Linear autorizam a conversa com `ConversationPolicy#show?` antes de criar, vincular, desvincular ou listar issues.
 - `conversation.routes.js` importa `CONVERSATION_PERMISSIONS` de `permissions.js` (fonte única; evita lista duplicada local).
 - Frontend (`permissions.js`, `getRoleFilterContext`, `applyRoleFilter`, i18n en/pt_BR) contempla a regra de time + inbox.
