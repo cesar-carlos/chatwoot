@@ -28,7 +28,22 @@ class Custom::Conversations::EventRecipientService
     end
   end
 
+  # Compare the same inbox, participant and permission scopes on either side of the transfer.
+  def revoked_tokens(changes)
+    current = assignment
+    previous = current.merge(changes.slice(*current.keys).transform_values(&:first))
+    return [] if current == previous
+
+    candidate_account_users.filter_map do |member|
+      member.user.pubsub_token if allowed?(member, previous) && !allowed?(member, current)
+    end
+  end
+
   private
+
+  def assignment
+    @assignment ||= conversation.slice('assignee_id', 'assignee_agent_bot_id', 'team_id')
+  end
 
   def candidate_account_users
     @candidate_account_users ||= account.account_users
@@ -39,41 +54,41 @@ class Custom::Conversations::EventRecipientService
                                         .references(:user)
   end
 
-  def allowed?(account_user)
+  def allowed?(account_user, state = assignment)
     return false unless inbox_member_user_ids.include?(account_user.user_id)
 
-    conversation_allowed?(account_user.user_id, account_user.custom_role.permissions)
+    conversation_allowed?(account_user.user_id, account_user.custom_role.permissions, state)
   end
 
-  def conversation_allowed?(user_id, permissions)
+  def conversation_allowed?(user_id, permissions, state)
     permissions.include?(MANAGE_ALL_PERMISSION) ||
-      assigned_to_user_with_conversation_permission?(user_id, permissions) ||
-      unassigned_permission?(permissions) ||
-      team_unassigned_permission?(user_id, permissions) ||
+      assigned_to_user_with_conversation_permission?(user_id, permissions, state) ||
+      unassigned_permission?(permissions, state) ||
+      team_unassigned_permission?(user_id, permissions, state) ||
       participating_permission?(user_id, permissions)
   end
 
-  def assigned_to_user_with_conversation_permission?(user_id, permissions)
-    conversation.assignee_id == user_id && permissions.intersect?(CONVERSATION_PERMISSIONS)
+  def assigned_to_user_with_conversation_permission?(user_id, permissions, state)
+    state['assignee_id'] == user_id && permissions.intersect?(CONVERSATION_PERMISSIONS)
   end
 
   def participating_permission?(user_id, permissions)
     permissions.include?(PARTICIPATING_PERMISSION) && participant_user_ids.include?(user_id)
   end
 
-  def unassigned_permission?(permissions)
-    unassigned? && permissions.include?(UNASSIGNED_PERMISSION)
+  def unassigned_permission?(permissions, state)
+    unassigned?(state) && permissions.include?(UNASSIGNED_PERMISSION)
   end
 
-  def team_unassigned_permission?(user_id, permissions)
-    unassigned? &&
+  def team_unassigned_permission?(user_id, permissions, state)
+    unassigned?(state) &&
       permissions.include?(TEAM_UNASSIGNED_PERMISSION) &&
-      conversation.team_id.present? &&
-      team_member_user_ids.include?(user_id)
+      state['team_id'].present? &&
+      team_member_user_ids(state['team_id']).include?(user_id)
   end
 
-  def unassigned?
-    conversation.assignee_id.nil? && conversation.assignee_agent_bot_id.nil?
+  def unassigned?(state)
+    state['assignee_id'].nil? && state['assignee_agent_bot_id'].nil?
   end
 
   def inbox_member_user_ids
@@ -84,8 +99,9 @@ class Custom::Conversations::EventRecipientService
     @participant_user_ids ||= conversation.conversation_participants.where(user_id: candidate_user_ids).pluck(:user_id)
   end
 
-  def team_member_user_ids
-    @team_member_user_ids ||= TeamMember.where(team_id: conversation.team_id, user_id: candidate_user_ids).pluck(:user_id)
+  def team_member_user_ids(team_id)
+    @team_member_user_ids ||= {}
+    @team_member_user_ids[team_id] ||= TeamMember.where(team_id: team_id, user_id: candidate_user_ids).pluck(:user_id)
   end
 
   def candidate_user_ids

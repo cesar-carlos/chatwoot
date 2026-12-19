@@ -1,4 +1,5 @@
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
+import types from 'dashboard/store/mutation-types';
 import ActionCableConnector from '../actionCable';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
@@ -55,6 +56,31 @@ describe('ActionCableConnector - Copilot Tests', () => {
     };
 
     actionCable = ActionCableConnector.init(store.$store, 'test-token');
+  });
+
+  // FORK: a targeted revocation can only evict local state in the active account.
+  it('evicts a revoked conversation and refreshes counts only in the matching account', () => {
+    const commit = vi.fn();
+    store.$store.commit = commit;
+    const refresh = vi
+      .spyOn(actionCable, 'refreshConversationUnreadCountsWithFilteredRetry')
+      .mockImplementation(() => {});
+    const revoke = accountId =>
+      actionCable.onReceived({
+        event: 'conversation.access_revoked',
+        data: { account_id: accountId, id: 42 },
+      });
+
+    revoke(2);
+    expect(commit).not.toHaveBeenCalled();
+    revoke(1);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      types.DELETE_CONVERSATION,
+      42
+    );
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(emitter.emit).toHaveBeenCalledWith('fetch_conversation_stats');
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   describe('notification popup delivery', () => {

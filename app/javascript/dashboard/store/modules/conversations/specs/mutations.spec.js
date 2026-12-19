@@ -7,6 +7,30 @@ import { mutations } from '../index';
 import types from '../../../mutation-types';
 
 describe('#mutations', () => {
+  // FORK: transfers can revoke access to either the active conversation or a background one.
+  it.each([1, 2])(
+    'evicts only the revoked conversation when chat %i is open',
+    selectedChatId => {
+      const state = {
+        selectedChatId,
+        allConversations: [{ id: 1 }, { id: 2 }],
+        attachments: { 1: ['private'], 2: ['other'] },
+        searchInjectedByConversationId: { 1: [11], 2: [22] },
+        syncConversationsMessages: { 1: 11, 2: 22 },
+        contextMenuChatId: 1,
+      };
+
+      mutations[types.DELETE_CONVERSATION](state, 1);
+
+      expect(state.allConversations).toEqual([{ id: 2 }]);
+      expect(state.selectedChatId).toBe(selectedChatId === 1 ? null : 2);
+      expect(state.attachments).toEqual({ 2: ['other'] });
+      expect(state.searchInjectedByConversationId).toEqual({ 2: [22] });
+      expect(state.syncConversationsMessages).toEqual({ 2: 22 });
+      expect(state.contextMenuChatId).toBeNull();
+    }
+  );
+
   describe('#UPDATE_MESSAGE_CALL_STATUS', () => {
     it('does nothing if conversation is not found', () => {
       const state = { allConversations: [] };

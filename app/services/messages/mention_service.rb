@@ -2,14 +2,20 @@ class Messages::MentionService
   pattr_initialize [:message!]
 
   def perform
-    return unless valid_mention_message?(message)
-
-    validated_mentioned_ids = filter_mentioned_ids_by_inbox
+    validated_mentioned_ids = register_participants
     return if validated_mentioned_ids.blank?
 
     Conversations::UserMentionJob.perform_later(validated_mentioned_ids, message.conversation.id, message.account.id)
-    add_mentioned_users_as_participants(validated_mentioned_ids)
     generate_notifications_for_mentions(validated_mentioned_ids)
+  end
+
+  # FORK: Action Cable and the mention job require persisted participation before delivery.
+  def register_participants
+    return unless valid_mention_message?(message)
+
+    validated_mentioned_ids = filter_mentioned_ids_by_inbox
+    add_mentioned_users_as_participants(validated_mentioned_ids)
+    validated_mentioned_ids
   end
 
   private

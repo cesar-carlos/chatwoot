@@ -3,21 +3,25 @@
 module Custom::ActionCableListener
   include Events::Types
 
-  CONVERSATION_EVENTS = [
-    MESSAGE_CREATED,
-    MESSAGE_UPDATED,
-    FIRST_REPLY_CREATED,
-    CONVERSATION_CREATED,
-    CONVERSATION_READ,
-    CONVERSATION_STATUS_CHANGED,
-    CONVERSATION_UPDATED,
-    CONVERSATION_TYPING_ON,
-    CONVERSATION_TYPING_OFF,
-    ASSIGNEE_CHANGED,
-    TEAM_CHANGED,
-    CONVERSATION_CONTACT_CHANGED,
-    CONVERSATION_MENTIONED
-  ].freeze
+  # Enterprise assumes a mention grants access and sends a second copy of the note.
+  # Persist valid participants first, then use a single, permission-filtered broadcast.
+  def message_created(event)
+    message = event.data[:message]
+    Messages::MentionService.new(message: message).register_participants if message.private?
+    broadcast_message_event(message, MESSAGE_CREATED)
+  end
+
+  def assignee_changed(event)
+    broadcast_to_inbox_members(event, ASSIGNEE_CHANGED, automatic_assignment: automatic_assignment?(event))
+    broadcast_revocations(event)
+  end
+
+  def team_changed(event)
+    super
+    # A combined transfer already emitted the removal on assignee.changed.
+    changes = event.data[:changed_attributes].to_h.stringify_keys
+    broadcast_revocations(event) unless changes.key?('assignee_id') || changes.key?('assignee_agent_bot_id')
+  end
 
   def notification_created(event)
     return unless notification_visible?(event.data[:notification])
@@ -33,44 +37,34 @@ module Custom::ActionCableListener
 
   private
 
+  # The Enterprise prefilter does not know the fork's team scope. Apply all scopes together in broadcast.
+  def inbox_user_tokens(conversation)
+    user_tokens(conversation.account, conversation.inbox.members)
+  end
+
+  def broadcast_revocations(event)
+    changes = event.data[:changed_attributes].to_h.stringify_keys
+    # No previous viewer exists when the conversation is created with an assignment.
+    return if changes.empty? || changes.key?('id')
+
+    conversation, account = extract_conversation_and_account(event)
+    recipients = Custom::Conversations::EventRecipientService.new(
+      account: account, conversation: conversation, tokens: inbox_user_tokens(conversation)
+    )
+    revoked = recipients.revoked_tokens(changes)
+    return if revoked.empty?
+
+    # Bypass broadcast_payload: even the performer is private after access is lost.
+    ActionCableBroadcastJob.perform_later(revoked, Custom::Conversations::CableRecipients::ACCESS_REVOKED,
+                                          { account_id: account.id, id: conversation.display_id })
+  end
+
   def broadcast(account, tokens, event_name, data, contact: {})
-    if CONVERSATION_EVENTS.include?(event_name)
-      conversation = conversation_for_event(account, event_name, data)
-      tokens = if conversation.present?
-                 authorized_tokens(account, conversation, tokens)
-               else
-                 contact_only_tokens(account, tokens)
-               end
+    if Custom::Conversations::CableRecipients::CONVERSATION_EVENTS.include?(event_name)
+      tokens = Custom::Conversations::CableRecipients.new(account, tokens, event_name, data).perform
     end
 
     super(account, tokens, event_name, data, contact: contact)
-  end
-
-  def conversation_for_event(account, event_name, data)
-    display_id =
-      case event_name
-      when MESSAGE_CREATED, MESSAGE_UPDATED, FIRST_REPLY_CREATED
-        data[:conversation_id]
-      when CONVERSATION_TYPING_ON, CONVERSATION_TYPING_OFF
-        data.dig(:conversation, :id)
-      else
-        data[:id]
-      end
-
-    account.conversations.find_by(display_id: display_id)
-  end
-
-  def authorized_tokens(account, conversation, tokens)
-    Custom::Conversations::EventRecipientService.new(
-      account: account,
-      conversation: conversation,
-      tokens: tokens
-    ).perform
-  end
-
-  def contact_only_tokens(account, tokens)
-    account_user_tokens = account.users.where(pubsub_token: tokens).pluck(:pubsub_token)
-    tokens - account_user_tokens
   end
 
   def notification_visible?(notification)

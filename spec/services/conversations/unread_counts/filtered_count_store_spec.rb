@@ -231,13 +231,16 @@ RSpec.describe Conversations::UnreadCounts::FilteredCountStore do
 
   describe 'Redis access pattern' do
     it 'does not scan Redis keys' do
-      expect(Redis::Alfred).not_to receive(:scan_each)
+      # FORK: measure the store before Evolution's after hook scans its own keys.
+      allow(Redis::Alfred).to receive(:scan_each).and_call_original
 
       described_class.bump_conversation_version!(account_id)
       described_class.write_folder_index!(account_id: account_id, user_id: user_id, folder_index_version: 0, filter_ids: [filter_id])
       described_class.folder_index_state(account_id: account_id, user_id: user_id)
       described_class.claim_filter_refresh!(account_id: account_id, filter_id: filter_id)
       described_class.delete_filter_count!(account_id: account_id, filter_id: filter_id)
+
+      expect(Redis::Alfred).not_to have_received(:scan_each)
     end
   end
 

@@ -16,6 +16,8 @@ class ActionCableBroadcastJob < ApplicationJob
     return if members.blank? && widget_members.blank?
 
     conversation = latest_conversation(event_name, data)
+    # FORK: recheck conversation access after queue delays, preserving widget recipients.
+    members = Custom::Conversations::CableRecipients.for_delivery(members, event_name, data, conversation)
     broadcast_to_members(members, event_name, conversation ? refreshed_data(conversation, event_name, data) : data)
     broadcast_to_members(widget_members, event_name, conversation ? refreshed_widget_data(conversation, data) : widget_data)
   end

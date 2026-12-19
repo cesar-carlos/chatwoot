@@ -1,3 +1,4 @@
+import types from 'dashboard/store/mutation-types';
 import AuthAPI from '../api/auth';
 import BaseActionCableConnector from '../../shared/helpers/BaseActionCableConnector';
 import DashboardAudioNotificationHelper from './AudioAlerts/DashboardAudioNotificationHelper';
@@ -66,6 +67,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'user:logout': this.onLogout,
       'page:reload': this.onReload,
       'assignee.changed': this.onAssigneeChanged,
+      'conversation.access_revoked': this.onConversationAccessRevoked,
       'conversation.typing_on': this.onTypingOn,
       'conversation.typing_off': this.onTypingOff,
       'conversation.contact_changed': this.onConversationContactChange,
@@ -162,6 +164,13 @@ class ActionCableConnector extends BaseActionCableConnector {
         ...sender,
       });
     }
+  };
+
+  // FORK: evict locally without dispatching the destructive deleteConversation action.
+  onConversationAccessRevoked = ({ id }) => {
+    this.app.$store.commit(types.DELETE_CONVERSATION, id);
+    this.fetchConversationStats();
+    this.refreshConversationUnreadCountsWithFilteredRetry();
   };
 
   onAssigneeChanged = payload => {

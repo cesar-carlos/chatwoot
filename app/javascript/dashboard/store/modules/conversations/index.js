@@ -428,6 +428,16 @@ export const mutations = {
   },
 
   [types.DELETE_CONVERSATION](_state, conversationId) {
+    // FORK: clear local data when a transfer revokes access, including the open thread.
+    delete _state.attachments[conversationId];
+    delete _state.searchInjectedByConversationId[conversationId];
+    delete _state.syncConversationsMessages[conversationId];
+    if (_state.contextMenuChatId === conversationId) {
+      _state.contextMenuChatId = null;
+    }
+    if (_state.selectedChatId === conversationId) {
+      _state.selectedChatId = null;
+    }
     _state.allConversations = _state.allConversations.filter(
       c => c.id !== conversationId
     );
