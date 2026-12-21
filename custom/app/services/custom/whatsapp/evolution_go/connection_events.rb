@@ -56,7 +56,6 @@ class Custom::Whatsapp::EvolutionGo::ConnectionEvents
     connection_service.update_connection_status(state)
     jid = dig_field(data.with_indifferent_access, 'jid', 'Jid', 'JID') if data.is_a?(Hash)
     connection_service.sync_phone_from_jid!(jid) if state == 'open' && jid.present?
-    connection_service.sync_phone_number! if state == 'open'
     broadcast({ connection_status: state, phone_number: channel.phone_number }.compact)
     notify_disconnection!(previous_status, state)
   end

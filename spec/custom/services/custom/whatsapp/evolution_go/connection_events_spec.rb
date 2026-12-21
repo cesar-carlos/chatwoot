@@ -49,6 +49,18 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::ConnectionEvents do
       expect(channel.reload.provider_config['connection_status']).to eq('open')
     end
 
+    it 'checks status once on reconnect and uses the event JID when status lacks the number' do
+      channel.update!(phone_number: '+550001234567', provider_config: channel.provider_config.merge('connection_status' => 'open'))
+      handler.handle_event(event: 'Disconnected', data: {})
+      expect(channel.reload.provider_config['connection_status']).to eq('close')
+
+      handler.handle_event(event: 'Connected', data: { status: 'open', jid: '5511999991111:5@s.whatsapp.net' })
+
+      expect(channel.reload.provider_config['connection_status']).to eq('open')
+      expect(channel.phone_number).to eq('+5511999991111')
+      expect(a_request(:get, 'https://go.example.com/instance/status')).to have_been_made.once
+    end
+
     it 'does not replace an active pairing code with a QR webhook' do
       channel.update!(
         provider_config: channel.provider_config.merge('last_qr_code' => 'ABCD1234')
