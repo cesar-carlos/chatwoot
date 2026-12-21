@@ -5,7 +5,7 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
   include Custom::Whatsapp::Webhooks::EvolutionGo::InteractiveInboundText
   include Custom::Whatsapp::Webhooks::EvolutionGo::StatusNormalizer
 
-  attr_reader :channel, :envelope
+  attr_reader :channel, :envelope, :skip_reason
 
   def initialize(channel, envelope)
     @channel = channel
@@ -18,7 +18,9 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
 
     data = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.canonicalize_data(envelope_data[:data])
     return if data.blank?
-    return if filtered?(data)
+
+    @skip_reason = filter_reason(data)
+    return if skip_reason
 
     normalize_message(data)
   end
@@ -29,21 +31,12 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
     channel.provider_config || Custom::Whatsapp::EvolutionGo::ProviderConfigDefaults::DEFAULTS
   end
 
-  def filtered?(data)
+  def filter_reason(data)
     key = data['key'] || data[:key] || {}
-    remote_jid = extract_remote_jid(key)
-    return true if echo_filtered?(key)
-    return true if group_filtered?(remote_jid)
+    return :echo_ignored if from_me?(key) && ignore_from_me_echo?
 
-    status_broadcast?(remote_jid)
-  end
-
-  def echo_filtered?(key)
-    from_me?(key) && ignore_from_me_echo?
-  end
-
-  def group_filtered?(remote_jid)
-    ignore_groups? && group_jid?(remote_jid)
+    kind = Custom::Whatsapp::EvolutionGo::ChatFilter.kind(key[:remoteJid] || key['remoteJid'] || extract_remote_jid(key))
+    Custom::Whatsapp::EvolutionGo::ChatFilter.ignored_reason(kind, config)
   end
 
   def normalize_message(data)
@@ -171,22 +164,8 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
     Custom::Whatsapp::EvolutionGo::ProviderConfig.enabled?(config, 'ignore_from_me_echo')
   end
 
-  def ignore_groups?
-    config['ignore_groups'] != false
-  end
-
   def group_jid?(remote_jid)
     Custom::Whatsapp::Evolution::GroupContactService.group_jid?(remote_jid)
-  end
-
-  def status_broadcast?(remote_jid)
-    return false unless ignore_status?
-
-    remote_jid.to_s == 'status@broadcast'
-  end
-
-  def ignore_status?
-    Custom::Whatsapp::EvolutionGo::ProviderConfig.enabled?(config, 'ignore_status')
   end
 
   def jid_resolver

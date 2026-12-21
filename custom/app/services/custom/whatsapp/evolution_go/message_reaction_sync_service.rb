@@ -10,7 +10,7 @@ class Custom::Whatsapp::EvolutionGo::MessageReactionSyncService
     key = (payload[:key] || {}).with_indifferent_access
     return if key[:id].blank?
 
-    message = channel.inbox.messages.find_by(source_id: key[:id])
+    message = Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, key[:id])
     if message.blank?
       Custom::Whatsapp::EvolutionGo::MutationStatsRecorder.record!(channel, 'inbound_reaction_skipped')
       return false

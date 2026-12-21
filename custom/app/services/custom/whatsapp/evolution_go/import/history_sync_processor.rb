@@ -63,7 +63,7 @@ class Custom::Whatsapp::EvolutionGo::Import::HistorySyncProcessor
 
   def apply_delete_mutation!(delete_key)
     source_id = (delete_key['id'] || delete_key[:id]).to_s
-    message = channel.inbox.messages.find_by(source_id: source_id)
+    message = Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, source_id)
     Custom::Whatsapp::EvolutionGo::MessageDeleteSyncService.new(
       channel: channel,
       data: { key: delete_key }
@@ -73,7 +73,7 @@ class Custom::Whatsapp::EvolutionGo::Import::HistorySyncProcessor
 
   def apply_edit_mutation!(edit_payload)
     key = (edit_payload[:key] || edit_payload['key'] || {}).with_indifferent_access
-    message = channel.inbox.messages.find_by(source_id: key[:id])
+    message = Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, key[:id])
     previous = message&.content
     Custom::Whatsapp::EvolutionGo::MessageEditSyncService.new(
       channel: channel,
@@ -126,7 +126,7 @@ class Custom::Whatsapp::EvolutionGo::Import::HistorySyncProcessor
   def stamp_imported_message!(source_id)
     return if source_id.blank?
 
-    message = channel.inbox.messages.find_by(source_id: source_id)
+    message = Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, source_id)
     return if message.blank?
 
     attrs = (message.content_attributes || {}).merge('history_import' => true)

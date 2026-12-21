@@ -29,6 +29,20 @@ RSpec.describe Custom::Whatsapp::Webhooks::EvolutionGoReadReceiptNormalizer do
     expect(result[:statuses].first[:recipient_id]).to eq('5511999999999')
   end
 
+  it 'ignores legacy self reads even when the type suggests an ordinary read' do
+    payload = { event: 'RECEIPT', state: 'ReadSelf', data: { key: { id: 'legacy' }, type: 'read' } }
+    normalizer = described_class.new(channel, payload)
+    expect(normalizer.perform).to be_nil
+    expect(normalizer.skip_reason).to eq(:read_self)
+  end
+
+  it 'preserves the chat kind and deduplicates IDs within a batch' do
+    fixture['data'].merge!('Chat' => 'status@broadcast', 'SenderAlt' => '5511999999999@s.whatsapp.net', 'MessageIDs' => %w[a a b])
+    statuses = described_class.new(channel, fixture).perform.fetch(:statuses)
+    expect(statuses.pluck(:id)).to eq(%w[a b])
+    expect(statuses.pluck(:chat_kind)).to eq(%w[status status])
+  end
+
   it 'maps Delivered receipts separately from Read' do
     payload = fixture.deep_dup
     payload['state'] = 'Delivered'

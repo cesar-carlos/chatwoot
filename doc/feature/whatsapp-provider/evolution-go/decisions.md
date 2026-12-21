@@ -106,7 +106,7 @@ Doc: [send-a-text-message](https://docs.evolutionfoundation.com.br/evolution-go/
 | **Campo primário** | `response.dig('data', 'Info', 'ID')` — struct whatsmeow PascalCase |
 | **Fallback** | `response.dig('data', 'messageId')` se presente |
 | **Não usar** | `key.id` (formato Baileys/Evolution API Node) |
-| **Claim** | `OutboundSourceClaim` grava o `source_id` e pega o lock por inbox **na resposta do send**, antes do eco `SEND_MESSAGE` |
+| **Claim** | `OutboundSourceClaim` grava o `source_id` na resposta do provedor. `OutboundSync` coordena a gravação com os ecos que chegam antes da resposta (§28). |
 
 ---
 
@@ -116,7 +116,7 @@ Doc: [send-a-text-message](https://docs.evolutionfoundation.com.br/evolution-go/
 |---------|-------|
 | **Default** | `ignore_from_me_echo: true` — drop echo events |
 | **Opt-in** | When `false`, `SEND_MESSAGE` and `MESSAGE` with `fromMe: true` → `PhoneOutgoingSyncService` (outgoing, `phone_sent: true` + `external_echo: true` for native-app UI) |
-| **Corrida com o agente** | Se o eco chegar antes do claim, `InflightAgentMessage` adota a outgoing pendente (sem `source_id`, janela de 2 min, mesmo texto / markdown / assinatura) em vez de criar outra bolha |
+| **Corrida com o agente** | Durante o envio, o eco aguarda nova tentativa. Sem envio ativo, `InflightAgentMessage` ainda pode associar uma única mensagem pendente sem `source_id`, com texto compatível, na janela de dois minutos. |
 | **Contact** | `PeerContactInboxResolver` reuses existing conversations |
 
 ---
@@ -405,7 +405,12 @@ end
 | **Service** | `PhoneOutgoingSyncService` + `PeerContactInboxResolver` |
 | **Setting** | `ignore_from_me_echo` (default `true`) |
 | **Dedup** | `source_id` + `MessageDedupLock` **por inbox** (`inbox-{id}-{source_id}` — §38); release lock on early exit |
-| **Claim do agente** | `OutboundSourceClaim` no `process_response` (§6). Eco que chega antes disso: `InflightAgentMessage` (janela 2 min) |
+| **Claim do agente** | O provedor grava o ID em `process_response` (§6). A associação por texto continua disponível para uma pendência inequívoca. |
+| **Concorrência** | `OutboundSync` usa um bloqueio consultivo compartilhado de sessão no PostgreSQL por `contact_inbox_id` durante o envio. A chamada HTTP ocorre sem abrir uma transação de banco. |
+| **Eco antecipado** | Antes de reservar o ID no Redis, o eco tenta o bloqueio exclusivo de transação do mesmo contato. Se houver envio em curso, o job repete o processamento do webhook. O envio ao WhatsApp não é repetido. |
+| **Após o envio** | O eco consulta novamente o ID primário e os secundários sem cache de consulta. Um envio genuíno pelo celular continua sendo sincronizado quando a caixa permite. |
+
+O bloqueio de sessão requer que a conexão permaneça na mesma sessão PostgreSQL durante o envio. Ao mudar a configuração do pool de conexões, valide essa propriedade e execute `spec/custom/services/custom/whatsapp/evolution_go/outbound_sync_spec.rb`.
 
 ---
 
@@ -593,7 +598,7 @@ Dois inboxes Evolution Go na **mesma conta** (dois WhatsApp conectados conversan
 | **Lock Evolution Go** | `Custom::Whatsapp::EvolutionGo::MessageDedupLock` — chave `inbox-{inbox_id}-{source_id}` |
 | **Onde** | `IncomingMessageEvolutionGo#lock_message_source_id!` e `PhoneOutgoingSyncService#acquire_dedup_lock!` |
 | **Por quê** | Lock global: o eco do remetente adquiria Redis (TTL 1 dia) e o inbound do outro inbox saía em ~20 ms **sem bolha e sem log** |
-| **Lookup de mensagem** | Continua **por inbox** (`inbox.messages.find_by(source_id:)`) — já era assim no Go |
+| **Lookup de mensagem** | `MessageLookup` busca pelo ID na mesma caixa. Em duplicações históricas, recibos, edições, exclusões e reações preferem o original ao registro `external_echo`. Um eco sem original continua elegível. Nenhum registro histórico é apagado. |
 | **Deploy** | Reenviar mensagem de teste; lock antigo `alfred:MESSAGE_SOURCE_KEY::{id}` TTL 1 dia pode ser apagado no Redis |
 
 Dois canais **não** compartilham o lock. Duplicata no **mesmo** inbox continua bloqueada.
@@ -607,7 +612,7 @@ Dois canais **não** compartilham o lock. Duplicata no **mesmo** inbox continua 
 | **Pairing vs QR** | `last_qr_code` com 8 caracteres (depois de tirar `\W`) é código de pareamento. O poll `include_qr` e o webhook `QRCODE` não substituem esse código. `pair!` zera `last_qr_base64`, e o payload de conexão omite a imagem enquanto o código está ativo. O modal não arma o refresh de QR de 45s com código na tela. **Reconnect** limpa o código e busca o QR |
 | **Import crash** | O lock Redis é o guard de concorrência. Status `running` com lock livre significa worker morto: o retry e o connect retomam. `running` com lock ocupado não enfileira outro job. `completed` não dispara de novo |
 | **Mensagens sem contatos** | `MessagesImporter` sem lista no Redis busca `GET /user/contacts` e os JIDs do inbox (`evolution_go_remote_jid`, identifier, grupo, `source_id`) e então chama `history-sync` |
-| **Claim do send** | `OutboundSourceClaim` grava `source_id` só depois de adquirir o lock do inbox. Lock ocupado pelo eco: não grava; o eco adota a mensagem do agente |
+| **Claim do send** | `OutboundSourceClaim` reserva o ID por caixa no Redis. A coordenação com o eco começa antes da chamada ao provedor (§28). |
 
 ---
 

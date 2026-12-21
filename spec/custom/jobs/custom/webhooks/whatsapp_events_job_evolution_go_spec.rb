@@ -26,6 +26,63 @@ RSpec.describe Custom::Webhooks::WhatsappEventsJobEvolutionGo do
   end
   let(:inbox) { channel.inbox }
 
+  describe 'receipt routing' do
+    let(:job) { Custom::Whatsapp::Evolution::DeferredStatusJob }
+    let(:payload) do
+      JSON.parse(Rails.root.join('spec/fixtures/evolution_go/read_receipt.json').read)
+          .merge('evolution_go_instance_name' => 'test-go-instance', 'channel_id' => channel.id)
+    end
+
+    def deliver_receipt(chat, ids)
+      payload['data'].merge!('Chat' => chat, 'MessageIDs' => ids, 'SenderAlt' => '5511999999999@s.whatsapp.net')
+      Webhooks::WhatsappEventsJob.perform_now(payload)
+    end
+
+    it 'does not defer missing receipts from ignored groups or status broadcasts' do
+      expect do
+        deliver_receipt('123@g.us', %w[group1 group2])
+        deliver_receipt('status@broadcast', ['story'])
+      end.not_to have_enqueued_job(job)
+    end
+
+    it 'still updates an existing row in a mixed batch after group settings change' do
+      existing = create(:message, inbox: inbox, account: account, source_id: 'known', status: :delivered, message_type: :outgoing)
+      expect { deliver_receipt('123@g.us', %w[unknown known]) }.not_to have_enqueued_job(job)
+      expect(existing.reload.status).to eq('read')
+    end
+
+    it 'defers allowed chats and direct receipts including those from linked devices' do
+      channel.update!(provider_config: channel.provider_config.merge('ignore_groups' => false, 'ignore_status' => false))
+      payload['data']['IsFromMe'] = true
+      expect do
+        deliver_receipt('123@g.us', ['group'])
+        deliver_receipt('status@broadcast', ['story'])
+        deliver_receipt('123@lid', ['direct'])
+      end.to have_enqueued_job(job).exactly(3).times
+    end
+
+    it 'filters an ignored inbound group on the fallback path without logging a warning' do
+      data = JSON.parse(Rails.root.join('spec/fixtures/evolution_go/message_inbound.json').read)
+      data['data']['Info']['Chat'] = '123@g.us'
+      allow(Rails.logger).to receive(:debug)
+      allow(Rails.logger).to receive(:warn)
+      Webhooks::WhatsappEventsJob.new.process_without_lock(payload.merge(data))
+      expect(Rails.logger).to have_received(:debug).with(a_string_including('reason=group_ignored'))
+      expect(Rails.logger).not_to have_received(:warn).with(a_string_including('[EVOLUTION_GO] skipped'))
+    end
+
+    it 'separates expected self reads from malformed receipts' do
+      allow(Rails.logger).to receive(:warn)
+      allow(Rails.logger).to receive(:debug)
+      payload['state'] = 'ReadSelf'
+      expect { deliver_receipt('123@lid', ['self']) }.not_to have_enqueued_job(job)
+      expect(Rails.logger).to have_received(:debug).with(a_string_including('reason=read_self'))
+      expect(Rails.logger).not_to have_received(:warn).with(a_string_including('[EVOLUTION_GO] skipped'))
+      deliver_receipt('123@lid', [])
+      expect(Rails.logger).to have_received(:warn).with(a_string_including('normalizer returned blank'))
+    end
+  end
+
   it 'dispatches MESSAGE events through the normalizer' do
     payload = JSON.parse(Rails.root.join('spec/fixtures/evolution_go/message_inbound.json').read)
     job_payload = payload.merge(

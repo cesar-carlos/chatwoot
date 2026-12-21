@@ -731,15 +731,19 @@ RSpec.describe Custom::Whatsapp::Webhooks::EvolutionGoNormalizer do
 
   it 'drops status@broadcast when ignore_status is absent' do
     channel.update!(provider_config: channel.provider_config.except('ignore_status'))
-    normalizer = described_class.new(channel.reload, { 'event' => 'MESSAGE' })
+    fixture['data']['Info'].merge!('Chat' => 'status@broadcast', 'AddressingMode' => 'lid')
+    normalizer = described_class.new(channel.reload, fixture)
 
-    expect(normalizer.send(:status_broadcast?, 'status@broadcast')).to be(true)
+    expect(normalizer.perform).to be_nil
+    expect(normalizer.skip_reason).to eq(:status_ignored)
   end
 
   it 'keeps status@broadcast eligible when ignore_status is false' do
     channel.update!(provider_config: channel.provider_config.merge('ignore_status' => false))
-    normalizer = described_class.new(channel.reload, { 'event' => 'MESSAGE' })
+    fixture['data']['Info'].merge!('Chat' => 'status@broadcast', 'AddressingMode' => 'lid')
+    normalizer = described_class.new(channel.reload, fixture)
 
-    expect(normalizer.send(:status_broadcast?, 'status@broadcast')).to be(false)
+    expect(normalizer.perform.fetch(:messages).first[:id]).to eq(fixture['data']['Info']['ID'])
+    expect(normalizer.skip_reason).to be_nil
   end
 end

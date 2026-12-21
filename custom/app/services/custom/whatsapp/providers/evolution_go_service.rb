@@ -5,6 +5,15 @@ class Custom::Whatsapp::Providers::EvolutionGoService < Whatsapp::Providers::Bas
   include Custom::Whatsapp::Providers::EvolutionGoInteractiveDelivery
 
   def send_message(phone_number, message)
+    Custom::Whatsapp::EvolutionGo::OutboundSync.sending(message.conversation.contact_inbox_id) do
+      dispatch_message(phone_number, message)
+    end
+  rescue Custom::Whatsapp::EvolutionGo::ApiError => e
+    fail_message_with_network_error!(message, e)
+    nil
+  end
+
+  def dispatch_message(phone_number, message)
     @message = message
     destination = outbound_destination(phone_number, message)
     if contact_attachment?(message)
@@ -20,10 +29,8 @@ class Custom::Whatsapp::Providers::EvolutionGoService < Whatsapp::Providers::Bas
     else
       send_text_message(destination, message)
     end
-  rescue Custom::Whatsapp::EvolutionGo::ApiError => e
-    fail_message_with_network_error!(message, e)
-    nil
   end
+  private :dispatch_message
 
   def send_template(phone_number, _template_info, message)
     return send_message(phone_number, message) if send_templates_as_text?

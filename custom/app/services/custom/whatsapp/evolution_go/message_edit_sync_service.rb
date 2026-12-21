@@ -13,7 +13,7 @@ class Custom::Whatsapp::EvolutionGo::MessageEditSyncService
     body = payload[:edited_body].presence || extract_edited_body(payload)
     return if key[:id].blank? || body.blank?
 
-    original = channel.inbox.messages.find_by(source_id: key[:id])
+    original = Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, key[:id])
     if original.blank?
       # Do not invent rows for unknown source_ids (edit-before-original / missing history).
       Custom::Whatsapp::EvolutionGo::MutationStatsRecorder.record!(channel, 'inbound_edit_skipped')

@@ -30,6 +30,12 @@ module Custom::Whatsapp::IncomingMessageEvolutionGo
   end
 
   def defer_evolution_go_status(status)
+    reason = Custom::Whatsapp::EvolutionGo::ChatFilter.ignored_reason(status[:chat_kind], inbox.channel.provider_config)
+    if reason
+      Custom::Whatsapp::EvolutionGo::EventDiagnostics.record(inbox.channel, :receipt, reason, status: status)
+      return
+    end
+
     Custom::Whatsapp::Evolution::DeferredStatusJob.set(
       wait: Custom::Whatsapp::Evolution::DeferredStatusJob::DEFER_WAIT
     ).perform_later(
@@ -37,10 +43,7 @@ module Custom::Whatsapp::IncomingMessageEvolutionGo
       status.deep_stringify_keys,
       1
     )
-    Rails.logger.info(
-      "[EVOLUTION_GO] status update deferred source_id=#{status[:id]} status=#{status[:status]} attempt=1/" \
-      "#{Custom::Whatsapp::Evolution::DeferredStatusJob::MAX_ATTEMPTS}"
-    )
+    Custom::Whatsapp::EvolutionGo::EventDiagnostics.record(inbox.channel, :receipt, :deferred, attempt: 1, status: status)
   end
 
   def update_message_with_status(message, status)
@@ -82,7 +85,7 @@ module Custom::Whatsapp::IncomingMessageEvolutionGo
 
     return unless source_id
 
-    @message = inbox.messages.find_by(source_id: source_id)
+    @message = Custom::Whatsapp::EvolutionGo::MessageLookup.find(inbox, source_id)
   end
 
   def lock_message_source_id!

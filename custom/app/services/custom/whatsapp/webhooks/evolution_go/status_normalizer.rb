@@ -12,27 +12,23 @@ module Custom::Whatsapp::Webhooks::EvolutionGo::StatusNormalizer
     status = map_receipt_status(data)
     return nil if status.blank?
 
-    remote_jid = extract_status_remote_jid(key)
-    timestamp = status_timestamp(data)
-    recipient_id = jid_resolver.recipient_id_for_status(remote_jid, key)
-
-    {
-      statuses: message_ids.map do |message_id|
-        {
-          id: message_id,
-          status: status,
-          timestamp: timestamp,
-          recipient_id: recipient_id
-        }
-      end
+    attributes = {
+      chat_kind: Custom::Whatsapp::EvolutionGo::ChatFilter.kind(key[:remoteJid]),
+      status: status,
+      timestamp: status_timestamp(data),
+      recipient_id: jid_resolver.recipient_id_for_status(extract_status_remote_jid(key), key)
     }
+    { statuses: message_ids.uniq.map { |message_id| attributes.merge(id: message_id) } }
   end
 
   def map_receipt_status(data) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
     state = (data[:receipt_state] || data[:state] || data[:State]).to_s
     type = (data[:receipt_type] || data[:Type] || data[:type]).to_s.downcase
 
-    return nil if state.casecmp('readself').zero?
+    if state.casecmp('readself').zero? || type == 'read-self'
+      @skip_reason = :read_self
+      return nil
+    end
 
     return 'delivered' if state.casecmp('delivered').zero?
     return 'read' if state.casecmp('read').zero? || type == 'read'

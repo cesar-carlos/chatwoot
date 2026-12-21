@@ -10,12 +10,7 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
   def perform
     canonical = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.canonicalize_data(data)
     key = canonical['key'] || canonical[:key] || {}
-    return if skip_sync?(key)
-
-    if protocol_only_message?(canonical)
-      release_dedup_lock!
-      return
-    end
+    return if skip_sync?(key) || protocol_only_message?(canonical)
 
     process_sync!(canonical, key)
   rescue StandardError
@@ -25,30 +20,32 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
 
   private
 
-  # rubocop:disable Metrics/CyclomaticComplexity -- duplicate, blank payload, and in-flight adopt branches
   def process_sync!(canonical, key)
-    source_id = (key['id'] || key[:id]).to_s
-    return release_dedup_lock! if duplicate_message?(source_id)
-
     message_data = normalize_outgoing_message(canonical)
     content = outgoing_content(canonical, message_data)
     return abort_blank_outgoing!(key) if content.blank? && !outgoing_media_message?(message_data)
 
     contact_inbox = find_or_create_contact_inbox(key)
-    return release_dedup_lock! if contact_inbox.blank?
+    return if contact_inbox.blank?
 
-    message = persisted_outgoing_message(contact_inbox, key, content, canonical)
+    message = Custom::Whatsapp::EvolutionGo::OutboundSync.receiving(contact_inbox.id) do
+      persisted_outgoing_message(contact_inbox, key, content, canonical)
+    end
     enqueue_outgoing_media_download!(message, message_data) if message.present? && message_data.present?
     message
   end
-  # rubocop:enable Metrics/CyclomaticComplexity
 
   def persisted_outgoing_message(contact_inbox, key, content, canonical)
+    source_id = key['id'].to_s
+    return if duplicate_message?(source_id)
+
+    acquire_dedup_lock!(source_id)
+    return release_dedup_lock! if inbox.messages.exists?(source_id: source_id)
+
     adopted = Custom::Whatsapp::EvolutionGo::InflightAgentMessage.adopt!(
       channel: channel, contact_inbox: contact_inbox, key: key, content: content
     )
     return adopted if adopted
-    return release_dedup_lock! if duplicate_message?((key['id'] || key[:id]).to_s)
 
     create_outgoing_message!(contact_inbox, key, content, canonical)
   end
@@ -66,7 +63,6 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
       "[EVOLUTION_GO] phone-outgoing blank content: source=#{key['id'] || key[:id]} " \
       "jid=#{key['remoteJid'] || key[:remoteJid]}"
     )
-    release_dedup_lock!
     nil
   end
 
@@ -87,22 +83,18 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
     return true if source_id.blank?
     return true if duplicate_message?(source_id)
 
-    if group_jid?(key['remoteJid'].to_s) && ignore_groups?
-      Rails.logger.info("[EVOLUTION_GO] phone-outgoing skipped: group ignored source=#{source_id}")
-      return true
-    end
-
-    return false if acquire_dedup_lock!(source_id)
-
-    raise MutexApplicationJob::LockAcquisitionError,
-          "Evolution Go phone outgoing dedup lock busy for source_id=#{source_id}"
+    kind = Custom::Whatsapp::EvolutionGo::ChatFilter.kind(key['remoteJid'])
+    Custom::Whatsapp::EvolutionGo::ChatFilter.ignored_reason(kind, config).present?
   end
 
   def duplicate_message?(source_id)
     return false if source_id.blank?
-    return true if inbox.messages.exists?(source_id: source_id)
 
-    Custom::Whatsapp::EvolutionGo::OutboundSourceClaim.secondary?(inbox, source_id)
+    primary = inbox.messages.exists?(source_id: source_id)
+    return false unless primary || Custom::Whatsapp::EvolutionGo::OutboundSourceClaim.secondary?(inbox, source_id)
+
+    Custom::Whatsapp::EvolutionGo::EventDiagnostics.record(channel, :echo, :duplicate)
+    true
   end
 
   def group_jid?(remote_jid)
@@ -115,7 +107,7 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
 
   def acquire_dedup_lock!(source_id)
     lock = Custom::Whatsapp::EvolutionGo::MessageDedupLock.build(inbox: inbox, source_id: source_id)
-    return false unless lock.acquire!
+    raise MutexApplicationJob::LockAcquisitionError, 'Evolution Go phone outgoing dedup lock busy' unless lock.acquire!
 
     @dedup_lock = lock
     @dedup_lock_acquired = true
@@ -126,6 +118,7 @@ class Custom::Whatsapp::EvolutionGo::PhoneOutgoingSyncService
 
     @dedup_lock.release!
     @dedup_lock_acquired = false
+    nil
   end
 
   def find_or_create_contact_inbox(key)

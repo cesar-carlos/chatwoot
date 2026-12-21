@@ -33,7 +33,7 @@ class Custom::Whatsapp::EvolutionGo::MessageDeleteSyncService
   end
 
   def find_message(source_id)
-    channel.inbox.messages.find_by(source_id: source_id)
+    Custom::Whatsapp::EvolutionGo::MessageLookup.find(channel.inbox, source_id)
   end
 
   def soft_delete!(message)

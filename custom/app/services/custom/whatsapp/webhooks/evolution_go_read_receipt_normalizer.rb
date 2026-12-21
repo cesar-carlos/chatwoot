@@ -3,7 +3,7 @@
 class Custom::Whatsapp::Webhooks::EvolutionGoReadReceiptNormalizer
   include Custom::Whatsapp::Webhooks::EvolutionGo::StatusNormalizer
 
-  attr_reader :channel, :envelope
+  attr_reader :channel, :envelope, :skip_reason
 
   def initialize(channel, envelope)
     @channel = channel
@@ -20,6 +20,8 @@ class Custom::Whatsapp::Webhooks::EvolutionGoReadReceiptNormalizer
     )
     return if data.blank?
 
+    # Older key-shaped payloads can carry the receipt state only on the envelope.
+    data[:receipt_state] ||= envelope_data[:state]
     normalize_read_receipt(data)
   end
 

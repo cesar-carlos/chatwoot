@@ -31,6 +31,59 @@ RSpec.describe Custom::Whatsapp::IncomingMessageEvolutionGo do
     )
   end
 
+  it 'routes reads, edits and deletes to the original even if an older echo has the same ID' do
+    echo = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing,
+                            content_attributes: { external_echo: true }, source_id: '3EB0READRECEIPT01', status: :delivered)
+    key = { id: message.source_id }
+    Whatsapp::IncomingMessageService.new(inbox: inbox, params: { statuses: [key.merge(status: 'read')] }).perform
+    Custom::Whatsapp::EvolutionGo::MessageEditSyncService.new(channel: channel, data: { key: key, edited_body: 'corrected' }).perform
+    Custom::Whatsapp::EvolutionGo::MessageDeleteSyncService.new(channel: channel, data: { key: key }).perform
+
+    expect(message.reload).to have_attributes(status: 'read', content: 'corrected')
+    expect(message.content_attributes['deleted']).to be(true)
+    expect(echo.reload.status).to eq('delivered')
+    expect(echo.content_attributes).not_to include('deleted', 'edited')
+  end
+
+  describe 'deferred receipts' do
+    let(:job) { Custom::Whatsapp::Evolution::DeferredStatusJob }
+    let(:receipt) { { 'id' => 'private-id', 'status' => 'read', 'chat_kind' => 'lid' } }
+
+    it 'stops queued retries when the group or status becomes ignored' do
+      expect do
+        job.perform_now(inbox.id, receipt.merge('chat_kind' => 'group'), 2)
+        job.perform_now(inbox.id, receipt.except('chat_kind').merge('remoteJid' => 'status@broadcast'), 3)
+      end.not_to have_enqueued_job(job)
+    end
+
+    it 'retains the retry budget and resolves a late direct receipt without regressing a read' do
+      expect { job.perform_now(inbox.id, receipt) }.to have_enqueued_job(job).with(inbox.id, receipt, 2)
+      message.update!(source_id: receipt['id'])
+      job.perform_now(inbox.id, receipt, 2)
+      job.perform_now(inbox.id, receipt.merge('status' => 'delivered'), 3)
+      expect(message.reload.status).to eq('read')
+    end
+
+    it 'reports unresolved private receipts without including their identifiers' do
+      allow(Rails.logger).to receive(:warn)
+      events = []
+      listener = ->(event) { events << event.payload }
+      ActiveSupport::Notifications.subscribed(listener, 'event.evolution_go') do
+        job.perform_now(inbox.id, receipt, job::MAX_ATTEMPTS)
+      end
+      expect(events).to contain_exactly(hash_including(reason: :message_not_found, chat: 'lid', status: 'read'))
+      expect(Rails.logger).to have_received(:warn).with(a_string_including('reason=message_not_found'))
+      expect(Rails.logger).not_to have_received(:warn).with(a_string_including('private-id'))
+    end
+  end
+
+  it 'keeps a genuine phone echo addressable and never selects an original from another inbox' do
+    other = create(:inbox, account: account)
+    create(:message, inbox: other, account: account, source_id: 'phone-only', message_type: :outgoing)
+    message.update!(source_id: 'phone-only', content_attributes: { external_echo: true })
+    expect(Custom::Whatsapp::EvolutionGo::MessageLookup.find(inbox, 'phone-only')).to eq(message)
+  end
+
   it 'updates message status without calling missing super method' do
     normalized = {
       statuses: [

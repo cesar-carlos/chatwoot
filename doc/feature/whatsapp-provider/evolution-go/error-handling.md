@@ -117,6 +117,17 @@ Evolution Go espera **200** rápido. Não retornar 401 após validar — logar e
 | 200 | OK — sem retry |
 | 4xx/5xx | Go retenta até 5 vezes |
 
+### Recibos recebidos e ecos
+
+O webhook `RECEIPT` ou `READ_RECEIPT` atualiza cada ID distinto do lote na própria caixa. A classificação da conversa usa o campo `Chat` antes da resolução de números alternativos. Uma leitura própria (`readself` ou `read-self`) não promove a mensagem a lida pelo destinatário.
+
+- Se a mensagem existe, o recibo pode avançar seu estado mesmo que a caixa tenha passado a ignorar grupos ou publicações do Status. Uma entrega atrasada preserva a leitura já confirmada.
+- Sem mensagem correspondente, `ignore_groups` e `ignore_status` evitam agendamentos para os tipos ignorados. Recibos privados, inclusive de endereços `@lid`, e conversas habilitadas mantêm até seis tentativas com intervalo programado de cinco segundos. O job reavalia as preferências ao repetir a busca. Jobs antigos sem indicação do tipo de conversa continuam elegíveis.
+- O evento `event.evolution_go` do ActiveSupport permite contar ocorrências por canal, evento e motivo. Os diagnósticos de recibos podem incluir tipo de conversa, estado e tentativa. Os campos dessas métricas excluem o ID da mensagem, o endereço e o conteúdo.
+- Filtros esperados (`group_ignored`, `status_ignored`, `read_self`, `echo_ignored`) e ecos duplicados (`duplicate`) usam `DEBUG`. Acompanhe as buscas por `deferred`, `retry` e `resolved`. O aviso `message_not_found` indica que a busca esgotou as tentativas. Verifique o tráfego e os envios da caixa antes de concluir que houve perda de mensagem. Payloads inesperados continuam gerando aviso.
+
+Para pares históricos com o mesmo ID, veja a [seleção do registro original](decisions.md#38-dedup-lock-por-inbox-27ago2026). A correção preserva os dois registros e seus anexos. Uma eventual limpeza exige análise separada dos vínculos.
+
 ### Marcação de leitura
 
 O `MarkReadJob` chama `POST /message/markread` na fila `default`. O cliente HTTP e o job não repetem automaticamente a chamada em caso de erro. A [seleção das mensagens](provider-config-mapping.md#marcação-de-leitura-no-whatsapp) ocorre antes do enfileiramento.

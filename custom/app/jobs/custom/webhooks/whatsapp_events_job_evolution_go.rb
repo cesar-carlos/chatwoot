@@ -25,6 +25,13 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     dispatch_evolution_go_event(channel, params)
   end
 
+  # The base fallback only understands Cloud webhooks. Never bypass the send lock.
+  def process_without_lock(params = {})
+    return super unless evolution_go_envelope?(params.with_indifferent_access)
+
+    perform(params)
+  end
+
   private
 
   def evolution_go_envelope?(params)
@@ -102,21 +109,21 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
 
     if from_me_message?(key)
       if ignore_from_me_echo?(channel)
-        log_blank_normalization(channel, params, reason: 'fromMe echo ignored')
+        record_ignored_event(channel, params, :echo_ignored)
         return
       end
 
       remote_jid = (key['remoteJid'] || key[:remoteJid]).to_s
-      if group_jid?(remote_jid) && ignore_groups?(channel)
-        log_blank_normalization(channel, params, reason: 'fromMe group ignored')
-        return
-      end
+      return if ignored_outgoing_chat?(channel, params, remote_jid)
 
       process_from_me_message(channel, params)
       return
     end
 
-    normalized = Custom::Whatsapp::Webhooks::EvolutionGoNormalizer.new(channel, params).perform
+    normalizer = Custom::Whatsapp::Webhooks::EvolutionGoNormalizer.new(channel, params)
+    normalized = normalizer.perform
+    return record_ignored_event(channel, params, normalizer.skip_reason) if normalizer.skip_reason
+
     if normalized.blank?
       log_blank_normalization(channel, params, reason: 'normalizer returned blank')
       return
@@ -126,7 +133,10 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
   end
 
   def process_read_receipt_event(channel, params)
-    normalized = Custom::Whatsapp::Webhooks::EvolutionGoReadReceiptNormalizer.new(channel, params).perform
+    normalizer = Custom::Whatsapp::Webhooks::EvolutionGoReadReceiptNormalizer.new(channel, params)
+    normalized = normalizer.perform
+    return record_ignored_event(channel, params, normalizer.skip_reason) if normalizer.skip_reason
+
     if normalized.blank?
       log_blank_normalization(channel, params, reason: 'read receipt normalizer returned blank')
       return
@@ -304,17 +314,14 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     end
 
     if ignore_from_me_echo?(channel)
-      Rails.logger.info("[EVOLUTION_GO] ignored outbound echo event=#{params[:event]} channel=#{channel.id}")
+      record_ignored_event(channel, params, :echo_ignored)
       return
     end
 
     canonical = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.canonicalize_data(params[:data])
     send_key = canonical['key'] || canonical[:key] || {}
     remote_jid = (send_key['remoteJid'] || send_key[:remoteJid]).to_s
-    if group_jid?(remote_jid) && ignore_groups?(channel)
-      log_blank_normalization(channel, params, reason: 'SEND_MESSAGE group ignored')
-      return
-    end
+    return if ignored_outgoing_chat?(channel, params, remote_jid)
 
     process_from_me_message(channel, params)
   end
@@ -342,13 +349,13 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     Custom::Whatsapp::EvolutionGo::ProviderConfig.enabled?(channel.provider_config, 'ignore_from_me_echo')
   end
 
-  def ignore_groups?(channel)
-    config = channel.provider_config || Custom::Whatsapp::EvolutionGo::ProviderConfigDefaults::DEFAULTS
-    config['ignore_groups'] != false
-  end
+  def ignored_outgoing_chat?(channel, params, remote_jid)
+    kind = Custom::Whatsapp::EvolutionGo::ChatFilter.kind(remote_jid)
+    reason = Custom::Whatsapp::EvolutionGo::ChatFilter.ignored_reason(kind, channel.provider_config)
+    return false unless reason
 
-  def group_jid?(remote_jid)
-    Custom::Whatsapp::Evolution::GroupContactService.group_jid?(remote_jid)
+    record_ignored_event(channel, params, reason)
+    true
   end
 
   def outgoing_sender_id(channel, data)
@@ -358,6 +365,10 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     return Custom::Whatsapp::Evolution::GroupContactService.source_id_for(jid) if Custom::Whatsapp::Evolution::GroupContactService.group_jid?(jid)
 
     Custom::Whatsapp::EvolutionGo::JidResolver.new(channel.provider_config).phone_from_jid(jid)
+  end
+
+  def record_ignored_event(channel, params, reason)
+    Custom::Whatsapp::EvolutionGo::EventDiagnostics.record(channel, params[:event], reason)
   end
 
   def log_blank_normalization(channel, params, reason:)
