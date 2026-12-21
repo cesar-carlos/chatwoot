@@ -14,6 +14,7 @@ Registre a mudança mais recente no topo. A data indica quando a versão foi def
 
 | Versão PWA | Data | Impacto | O que muda para quem já instalou | Migração |
 |---|---|---|---|---|
+| `1.0.2` | 21/dez/2026 | Correção compatível na atualização de contatos | O painel continua recebendo atualizações do contato durante a troca da foto do grupo, mesmo quando a imagem anterior já foi removida. As inscrições e preferências de Web Push continuam iguais. | Nenhuma. |
 | `1.0.1` | 19/dez/2026 | Correção compatível no painel em tempo real | O painel aberto retira conversas após perda de acesso e atualiza conversas do time e menções privadas conforme as permissões. Web Push e preferências permanecem iguais. | Nenhuma. Recarregue o painel após a publicação. |
 | `1.0.0` | 17/dez/2026 | Base inicial na candidata Chatwoot 4.21.0 | Documenta a instalação, o Web Push, as preferências por conta e as ações de notificação já existentes. A numeração não altera esses recursos. | Nenhuma pela adoção da versão. |
 
