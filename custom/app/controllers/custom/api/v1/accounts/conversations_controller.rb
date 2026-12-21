@@ -29,8 +29,13 @@ module Custom::Api::V1::Accounts::ConversationsController
   end
 
   def update_last_seen
+    previous_seen_at = @conversation.agent_last_seen_at
     super
-    mark_evolution_go_messages_read
+    return if @conversation.agent_last_seen_at == previous_seen_at
+
+    Custom::Whatsapp::EvolutionGo::MarkReadService.new(conversation: @conversation).perform(
+      since: previous_seen_at, through: @conversation.agent_last_seen_at
+    )
   end
 
   private
@@ -52,12 +57,6 @@ module Custom::Api::V1::Accounts::ConversationsController
       # toggle_status: open ↔ resolved; pending/snoozed → open
       !@conversation.open?
     end
-  end
-
-  def mark_evolution_go_messages_read
-    return if @conversation.blank?
-
-    Custom::Whatsapp::EvolutionGo::MarkReadService.new(conversation: @conversation).perform
   end
 end
 

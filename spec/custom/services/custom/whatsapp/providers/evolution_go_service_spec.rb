@@ -57,6 +57,34 @@ RSpec.describe Custom::Whatsapp::Providers::EvolutionGoService do
       )
     end
 
+    context 'when read on reply is enabled' do
+      let(:job) { Custom::Whatsapp::EvolutionGo::MarkReadJob }
+      let(:outgoing) { create(:message, account: account, conversation: conversation, message_type: :outgoing) }
+
+      before do
+        channel.update!(provider_config: channel.provider_config.merge('mark_read_on_reply' => true))
+        create(:message, account: account, conversation: conversation, source_id: 'OLDER', created_at: 2.minutes.ago)
+        create(:message, account: account, conversation: conversation, source_id: 'LATEST', created_at: 1.minute.ago)
+        create(:message, account: account, conversation: conversation, source_id: 'IMPORTED', content_attributes: { history_import: true })
+      end
+
+      it 'uses the latest eligible incoming message when no message is quoted' do
+        expect { service.send_message(contact_inbox.source_id, outgoing) }.to have_enqueued_job(job).with(channel.id, anything, ['LATEST'], anything)
+      end
+
+      it 'does not mark an unrelated message when the quoted incoming message was imported' do
+        outgoing.update!(content_attributes: { in_reply_to_external_id: 'IMPORTED' })
+        expect { service.send_message(contact_inbox.source_id, outgoing) }.not_to have_enqueued_job(job)
+      end
+
+      it 'prefers the quoted incoming message and avoids duplicating a pending open' do
+        outgoing.update!(content_attributes: { in_reply_to_external_id: 'OLDER' })
+        expect { service.send_message(contact_inbox.source_id, outgoing) }.to have_enqueued_job(job).with(channel.id, anything, ['OLDER'], anything)
+        expect { Custom::Whatsapp::EvolutionGo::MarkReadService.new(conversation: conversation).perform(since: nil) }
+          .to have_enqueued_job(job).with(channel.id, anything, ['LATEST'], anything)
+      end
+    end
+
     context 'when Evolution Go rejects a send' do
       let(:outgoing) { create(:message, account: account, conversation: conversation, message_type: :outgoing) }
 

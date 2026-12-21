@@ -105,8 +105,8 @@ Não persiste `webhook_url` separado — derivado de `instance_name` + `webhook_
 | `ignore_from_me_echo` | `true` | Filtrar `fromMe` no normalizer/job (re-sync webhook ao mudar; lista subscribe não muda) |
 | `convert_markdown_inbound` | `true` | WA → markdown no normalizer |
 | `convert_markdown_outbound` | `true` | markdown → WA no outbound |
-| `mark_read_on_reply` | `false` | `POST /message/markread` via `MarkReadJob` (fatias de 20; para no primeiro HTTP fora de 2xx) |
-| `mark_read_on_open` | `true` (nil/ausente = ligado) | Ao abrir, enfileira até 100 IDs não lidos; o request da conversa não espera o HTTP |
+| `mark_read_on_reply` | `false` | Após envio bem-sucedido, usa a mensagem recebida citada. Sem alvo recebido, usa a última entrada elegível |
+| `mark_read_on_open` | `true` (nil/ausente = ligado) | Ao avançar `agent_last_seen_at`, considera as 100 entradas elegíveis mais recentes do intervalo. O envio é assíncrono |
 | `send_random_delay` | `false` | Delay aleatório no send (campo `delay`) |
 | `notify_send_errors_private` | `true` | Nota privada no CW quando envio falha |
 | `mark_inbound_deleted` | `true` | Cliente **ou** agente (celular) apaga no WA → marca no CW (mantém texto + destaque deleted) |
@@ -117,6 +117,14 @@ Não persiste `webhook_url` separado — derivado de `instance_name` + `webhook_
 | `import_on_connect` | `false` | Disparar import ao conectar |
 | `import_messages` | `false` | Histórico via `HISTORY_SYNC` |
 | `days_limit_import_messages` | `100` | Message **count** for `POST /chat/history-sync` `count` (legacy key name; not a day window) |
+
+### Marcação de leitura no WhatsApp
+
+O horário compartilhado `agent_last_seen_at` delimita o que a equipe acabou de ver. A abertura considera mensagens criadas depois do horário anterior e até o novo horário, inclusive. Sem leitura anterior, vale apenas o limite das 100 entradas mais recentes. A consulta aplica o limite no banco, com desempate pelo maior ID interno. Uma visita sem avanço do horário não gera trabalho. O histórico excedente não é drenado em segundo plano.
+
+Ambas as opções consideram entradas públicas da mesma conta, caixa e conversa, com ID externo preenchido e estado `sent` ou `delivered`. Excluem registros importados (`history_import`) e os identificados pela chave `evolution_remote_jid` do outro provedor. O prefixo `wamid.` sozinho não comprova a origem. Uma resposta que cita uma entrada inelegível não marca outra no lugar.
+
+A abertura usa o JID da entrada mais recente do intervalo elegível e respeita as prioridades de grupos, LID e dados do contato. A resposta usa o destino do envio. Os dois caminhos compartilham a [deduplicação por canal, instância e ID](error-handling.md#marcação-de-leitura).
 
 ### Runtime import / diagnóstico (somente leitura na UI)
 

@@ -173,6 +173,9 @@ Enviar mensagem do celular para o número conectado.
 - [ ] Reply no WhatsApp → mensagem no CW com `in_reply_to_external_id` (contextInfo.stanzaId)
 - [ ] Button/list reply inbound → texto com label selecionado
 - [ ] Typing no dashboard → `POST /message/presence` (`composing` / `paused`); nota privada não envia
+- [ ] Ao abrir uma conversa com histórico já visto e entradas novas, confirmar um único job para as entradas novas, mesmo com consultas repetidas.
+- [ ] Simular 3.146 entradas sem leitura anterior e confirmar somente as 100 mais recentes, em cinco lotes de 20.
+- [ ] Sobrepor abertura e resposta, simular falha no segundo lote e verificar que o primeiro permanece aceito, sem mudança de `Message.status`.
 - [ ] Mark-read ao abrir conversa de grupo (`@g.us`) envia `/message/markread`
 - [ ] Contato 1:1 inbound enriquece avatar/perfil (`ContactEnrichmentJob`)
 - [ ] Inbound 1:1 `Chat=@lid` + SenderAlt PN → bolha criada; `wa_id` telefone; `evolution_go_remote_jid` = `@lid`; **não** duplica contato se já existe PN WITH-9

@@ -112,38 +112,15 @@ module Custom::Whatsapp::Providers::EvolutionGoServiceOutbound
   def mark_incoming_read_after_reply(phone_number, message)
     return unless mark_read_on_reply?
 
-    target = read_target_message(message)
-    return if target.blank? || target.source_id.blank?
-
-    Custom::Whatsapp::EvolutionGo::MarkReadJob.perform_later(
-      whatsapp_channel.id, phone_number, [target.source_id]
-    )
-  rescue StandardError => e
-    Rails.logger.warn "[EVOLUTION_GO] mark read on reply failed: #{e.message}"
-  end
-
-  def read_target_message(message)
-    replied = replied_to_incoming_message(message)
-    return replied if replied.present?
-
-    latest_unread_incoming_message(message)
-  end
-
-  def replied_to_incoming_message(message)
+    candidates = Custom::Whatsapp::EvolutionGo::MarkReadService.candidates(message.conversation)
     reply_id = message.content_attributes.with_indifferent_access[:in_reply_to_external_id]
-    return nil if reply_id.blank?
+    candidates = candidates.where(source_id: reply_id) if reply_id.present? && message.conversation.messages.incoming.exists?(source_id: reply_id)
+    target = candidates.pick(:source_id)
+    return unless target
 
-    message.conversation.messages.incoming.find_by(source_id: reply_id)
-  end
-
-  def latest_unread_incoming_message(message)
-    scope = message.conversation.messages
-                   .incoming
-                   .where(inbox_id: message.inbox_id)
-                   .where.not(source_id: [nil, ''])
-                   .order(created_at: :desc)
-
-    scope.where.not(status: Message.statuses[:read]).first || scope.first
+    Custom::Whatsapp::EvolutionGo::MarkReadJob.enqueue_once(whatsapp_channel, phone_number, [target])
+  rescue StandardError => e
+    Rails.logger.warn "[EVOLUTION_GO] mark read on reply failed channel=#{whatsapp_channel.id}: #{e.class}"
   end
 
   def create_send_error_private_note!(message)

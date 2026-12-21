@@ -5,29 +5,43 @@ class Custom::Whatsapp::EvolutionGo::MarkReadService
   # conversation request. Cap the backlog so one open cannot enqueue unbounded work.
   READ_BATCH_SIZE = 20
   MAX_UNREAD_IDS = 100
+  ATTRIBUTES_SQL = "(messages.content_attributes #>> '{}')::jsonb"
 
   pattr_initialize [:conversation!]
 
-  def perform
+  # Exclude imports and rows attributed to Evolution API after a provider
+  # change. An ID prefix alone does not establish the origin of a message.
+  def self.candidates(conversation)
+    conversation.messages.incoming
+                .where(account_id: conversation.account_id, inbox_id: conversation.inbox_id, private: false, status: %i[sent delivered])
+                .where("BTRIM(messages.source_id) <> ''")
+                .where("(#{ATTRIBUTES_SQL} ->> 'history_import') IS DISTINCT FROM 'true'")
+                .where("#{ATTRIBUTES_SQL} ->> 'evolution_remote_jid' IS NULL")
+                .reorder(created_at: :desc, id: :desc)
+  end
+
+  def perform(since: conversation.agent_last_seen_at, through: Time.current)
     return unless evolution_go_inbox?
     return unless mark_read_on_open?
 
-    peer = mark_read_peer
+    rows = messages_in_window(since, through)
+    return if rows.empty?
+
+    peer = mark_read_peer(rows.first.last.presence)
     return if peer.blank?
 
-    ids = capped_unread_ids
-    return if ids.blank?
-
-    Custom::Whatsapp::EvolutionGo::MarkReadJob.perform_later(
-      conversation.inbox.channel.id,
-      peer,
-      ids
-    )
+    Custom::Whatsapp::EvolutionGo::MarkReadJob.enqueue_once(conversation.inbox.channel, peer, rows.map(&:first))
   rescue StandardError => e
-    Rails.logger.warn "[EVOLUTION_GO] mark read on open failed conversation=#{conversation.id}: #{e.message}"
+    Rails.logger.warn "[EVOLUTION_GO] mark read on open failed conversation=#{conversation.id}: #{e.class}"
   end
 
   private
+
+  def messages_in_window(since, through)
+    scope = self.class.candidates(conversation).where(created_at: ..through)
+    scope = scope.created_since(since) if since
+    scope.limit(MAX_UNREAD_IDS).pluck(:source_id, Arel.sql("#{ATTRIBUTES_SQL} ->> 'evolution_go_remote_jid'"))
+  end
 
   def evolution_go_inbox?
     conversation.inbox.channel.is_a?(Channel::Whatsapp) &&
@@ -41,8 +55,8 @@ class Custom::Whatsapp::EvolutionGo::MarkReadService
   end
 
   # Prefer @lid / stored remote JID (WITHOUT-9 PN) over phone/source_id WITH-9.
-  def mark_read_peer
-    Custom::Whatsapp::EvolutionGo::ChatJid.for_conversation(conversation).presence ||
+  def mark_read_peer(incoming_jid)
+    Custom::Whatsapp::EvolutionGo::ChatJid.for_conversation(conversation, incoming_jid: incoming_jid).presence ||
       fallback_peer_from_source_id
   end
 
@@ -52,25 +66,5 @@ class Custom::Whatsapp::EvolutionGo::MarkReadService
 
     digits = source_id.gsub(/\D/, '')
     digits.presence || conversation.contact&.phone_number.to_s.gsub(/\D/, '').presence
-  end
-
-  def capped_unread_ids
-    ids = unread_incoming_source_ids
-    return ids if ids.size <= MAX_UNREAD_IDS
-
-    Rails.logger.warn(
-      "[EVOLUTION_GO] mark read on open truncated conversation=#{conversation.id} " \
-      "count=#{ids.size} kept=#{MAX_UNREAD_IDS}"
-    )
-    ids.first(MAX_UNREAD_IDS)
-  end
-
-  def unread_incoming_source_ids
-    conversation.messages
-                .incoming
-                .where.not(source_id: [nil, ''])
-                .where.not(status: Message.statuses[:read])
-                .order(created_at: :asc)
-                .pluck(:source_id)
   end
 end

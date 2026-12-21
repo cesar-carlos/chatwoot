@@ -19,12 +19,12 @@ module Custom::Whatsapp::EvolutionGo::ChatJid
       jid_from_contact_inbox(message)
   end
 
-  def for_conversation(conversation)
+  def for_conversation(conversation, incoming_jid: jid_from_latest_incoming_conversation(conversation))
     return if conversation.blank?
 
-    group_jid_from_conversation(conversation) ||
-      lid_from_conversation(conversation) ||
-      jid_from_latest_incoming_conversation(conversation) ||
+    group_jid_from_conversation(conversation, incoming_jid) ||
+      lid_from_conversation(conversation, incoming_jid) ||
+      incoming_jid ||
       jid_from_contact_record(conversation.contact) ||
       jid_from_contact_inbox_record(conversation.contact_inbox)
   end
@@ -40,12 +40,12 @@ module Custom::Whatsapp::EvolutionGo::ChatJid
     candidates.find { |jid| group_jid?(jid) }
   end
 
-  def group_jid_from_conversation(conversation)
+  def group_jid_from_conversation(conversation, incoming_jid)
     candidates = [
       conversation.contact_inbox&.source_id,
       conversation.contact&.identifier,
       jid_from_contact_record(conversation.contact),
-      jid_from_latest_incoming_conversation(conversation)
+      incoming_jid
     ]
     candidates.find { |jid| group_jid?(jid) }
   end
@@ -64,9 +64,9 @@ module Custom::Whatsapp::EvolutionGo::ChatJid
     candidates.find { |jid| jid.to_s.end_with?('@lid') }
   end
 
-  def lid_from_conversation(conversation)
+  def lid_from_conversation(conversation, incoming_jid)
     candidates = [
-      jid_from_latest_incoming_conversation(conversation),
+      incoming_jid,
       jid_from_contact_record(conversation.contact),
       conversation.contact&.identifier
     ]
@@ -89,7 +89,7 @@ module Custom::Whatsapp::EvolutionGo::ChatJid
   def jid_from_latest_incoming_conversation(conversation)
     return if conversation.blank?
 
-    latest = conversation.messages.incoming.order(created_at: :desc).limit(1).first
+    latest = conversation.messages.incoming.reorder(created_at: :desc, id: :desc).first
     jid_from_message_attrs(latest)
   end
 

@@ -152,6 +152,12 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::ApiClient do
   end
 
   describe '#mark_messages_read' do
+    it 'does not repeat a mark-read request on server failure' do
+      request = stub_request(:post, 'https://go.example.com/message/markread').to_return(status: 500)
+      expect(client.mark_messages_read(number: '5511999999999', ids: ['MSG1']).success?).to be(false)
+      expect(request).to have_been_requested.once
+    end
+
     it 'posts message ids to /message/markread' do
       stub_request(:post, 'https://go.example.com/message/markread')
         .with(body: { number: '5511999999999', id: %w[MSG1 MSG2] })

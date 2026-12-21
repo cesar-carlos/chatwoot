@@ -107,7 +107,7 @@ Evolution Go espera **200** rápido. Não retornar 401 após validar — logar e
 | `WhatsappEventsJob` (Evolution Go) | Sidekiq default — falha real re-enfileira |
 | `MediaDownloadJob` | 5 tentativas. Na última, grava `evolution_go_media_failed` se o anexo não existe. O webhook já entra no Sidekiq sem `base64` inline |
 | Inbound / `fromMe` echo (Evolution Go) | `MessageDedupLock` **por inbox** (`inbox-{id}-{source_id}`). Lock ocupado no inbound gera `LockAcquisitionError` e o `WhatsappEventsJob` tenta de novo. Lock solto se o contato não foi criado. Lock OSS global por `source_id` **não** vale entre dois canais Go da mesma conta ([decisions.md §38](./decisions.md)) |
-| `MarkReadJob` | **Sem** `retry_on` — best-effort; fatias de 20 IDs; HTTP fora de 2xx interrompe as fatias seguintes. No open, no máximo 100 IDs não lidos |
+| `MarkReadJob` | Até 100 entradas recentes por abertura. Envia lotes de 20 IDs e interrompe no primeiro erro. [Detalhes da marcação de leitura](#marcação-de-leitura) |
 | `ContactEnrichmentJob` | Sidekiq default; lock liberado só se adquirido |
 
 `ApiClient`: `follow_redirects: false` — redirect não contorna SSRF guard (ADR §31). `server_ok` falha fechado se o host não resolve e conecta no IP já validado (`PinnedHttpAdapter`), para um DNS que mude entre o check e o socket não apontar para link-local. Paths `/send/*` não são retentados: um 5xx depois que o Go aceitou a mensagem criaria uma segunda cópia. O agente reenvia pela bolha com falha. `GET` de status continua com uma retentativa.
@@ -116,3 +116,12 @@ Evolution Go espera **200** rápido. Não retornar 401 após validar — logar e
 |-------------|--------|
 | 200 | OK — sem retry |
 | 4xx/5xx | Go retenta até 5 vezes |
+
+### Marcação de leitura
+
+O `MarkReadJob` chama `POST /message/markread` na fila `default`. O cliente HTTP e o job não repetem automaticamente a chamada em caso de erro. A [seleção das mensagens](provider-config-mapping.md#marcação-de-leitura-no-whatsapp) ocorre antes do enfileiramento.
+
+- O Redis reserva cada ID por 15 minutos com `SET NX`, por canal e instância, compartilhando a reserva entre abertura e resposta. Um job atrasado ignora as reservas expiradas ou substituídas. Jobs antigos sem reserva tentam obtê-la ao executar.
+- Cada lote aceito por HTTP 2xx permanece registrado por 24 horas. Esse registro indica aceite da API. Ele não confirma leitura no aparelho nem modifica `Message.status`, o tratamento de `readself` ou as contagens do painel.
+- Se o enfileiramento falhar, a reserva é liberada. Se o HTTP falhar, o job libera os IDs do lote com falha e os ainda não enviados. Uma nova ação elegível pode selecioná-los novamente. Uma simples consulta sem mudança de leitura não faz reenvio.
+- Atingir o limite é esperado. Falhas registram o canal ou a conversa e o status HTTP ou a classe da exceção, sem incluir telefone, IDs de mensagens ou corpo da resposta.

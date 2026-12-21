@@ -92,37 +92,58 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::MarkReadService do
     perform_enqueued_jobs { described_class.new(conversation: conversation).perform }
   end
 
-  it 'sends unread ids in batches of 20 and stops when Evolution Go rejects a batch' do
-    contact = create(:contact, account: account, phone_number: '+5511999999999')
-    contact_inbox = create(:contact_inbox, inbox: inbox, contact: contact, source_id: '5511999999999')
-    conversation = create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox)
-    service = described_class.new(conversation: conversation)
-    ids = (1..25).map { |index| "MSG#{index}" }
-    allow(service).to receive(:unread_incoming_source_ids).and_return(ids)
+  describe 'read window' do
+    let(:contact) { create(:contact, account: account, phone_number: '+5511999999999') }
+    let(:contact_inbox) { create(:contact_inbox, inbox: inbox, contact: contact, source_id: '5511999999999') }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox) }
+    let(:service) { described_class.new(conversation: conversation) }
+    let(:job) { Custom::Whatsapp::EvolutionGo::MarkReadJob }
 
-    expect(api_client).to receive(:mark_messages_read).with(
-      number: '5511999999999@s.whatsapp.net',
-      ids: ids.first(20)
-    ).and_return(instance_double(HTTParty::Response, success?: false, code: 422)).once
-    expect(Rails.logger).to receive(:warn).with(/mark read failed/)
+    def incoming(id, **attrs)
+      create(:message, account: account, inbox: inbox, conversation: conversation, source_id: id, **attrs)
+    end
 
-    perform_enqueued_jobs { service.perform }
-  end
+    it 'only selects eligible inbound IDs in the interval, with no duplicates' do
+      cutoff = 1.minute.ago
+      incoming('OLD', created_at: 2.minutes.ago)
+      incoming('EDGE', created_at: cutoff)
+      incoming('NEW', created_at: 40.seconds.ago, status: :delivered)
+      incoming('NEW', created_at: 35.seconds.ago)
+      incoming('FUTURE', created_at: 1.minute.from_now)
+      incoming('IMPORT', content_attributes: { history_import: true })
+      incoming('OTHER', content_attributes: { evolution_remote_jid: '123@lid' })
+      incoming('FAILED', status: :failed)
+      incoming('READ', status: :read)
+      incoming('PRIVATE', private: true)
+      incoming('OUT', message_type: :outgoing)
+      incoming('   ')
+      incoming(nil)
+      incoming('wamid.current', content_attributes: { evolution_go_remote_jid: '123@lid' })
 
-  it 'enqueues at most 100 unread ids' do
-    contact = create(:contact, account: account, phone_number: '+5511999999999')
-    contact_inbox = create(:contact_inbox, inbox: inbox, contact: contact, source_id: '5511999999999')
-    conversation = create(:conversation, account: account, inbox: inbox, contact: contact, contact_inbox: contact_inbox)
-    service = described_class.new(conversation: conversation)
-    ids = (1..120).map { |index| "M#{index}" }
-    allow(service).to receive(:unread_incoming_source_ids).and_return(ids)
+      expect { service.perform(since: cutoff, through: Time.current) }.to have_enqueued_job(job)
+        .with(channel.id, '123@lid', %w[wamid.current NEW], anything).once
+    end
 
-    expect(Custom::Whatsapp::EvolutionGo::MarkReadJob).to receive(:perform_later).with(
-      channel.id,
-      '5511999999999@s.whatsapp.net',
-      ids.first(100)
-    )
+    it 'limits the first open in SQL and selects the latest 100 rows even for tied timestamps' do
+      rows = (1..3146).map do |id|
+        { conversation_id: conversation.id, account_id: account.id, inbox_id: inbox.id, source_id: "M#{id}",
+          created_at: conversation.created_at, message_type: :incoming }
+      end
+      Message.insert_all!(rows) # rubocop:disable Rails/SkipsModelValidations
+      ids = 3146.downto(3047).map { |id| "M#{id}" }
 
-    service.perform
+      expect(Rails.logger).not_to receive(:warn).with(/mark read/)
+      expect { service.perform(since: nil) }.to have_enqueued_job(job).with(channel.id, anything, ids, anything).once
+      ids.each_slice(20) do |batch|
+        expect(api_client).to receive(:mark_messages_read).with(number: anything, ids: batch).ordered.and_return(mark_read_response)
+      end
+      perform_enqueued_jobs(only: job)
+    end
+
+    it 'respects the disabled open setting' do
+      channel.update!(provider_config: channel.provider_config.merge('mark_read_on_open' => false))
+      incoming('MSG1')
+      expect { service.perform(since: nil) }.not_to have_enqueued_job(job)
+    end
   end
 end

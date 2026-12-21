@@ -23,6 +23,13 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::ChatJid do
     )
   end
 
+  it 'uses the newest inbound JID when opening the conversation' do
+    message
+    create(:message, account: account, conversation: conversation, inbox: inbox, content_attributes: { evolution_go_remote_jid: '123@lid' })
+
+    expect(described_class.for_conversation(conversation)).to eq('123@lid')
+  end
+
   it 'prefers contact @lid identifier over a stale PN remote_jid' do
     contact.update!(identifier: '123456789012345@lid')
 
