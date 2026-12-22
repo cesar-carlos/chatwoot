@@ -26,6 +26,72 @@ RSpec.describe Custom::Webhooks::WhatsappEventsJobEvolutionGo do
   end
   let(:inbox) { channel.inbox }
 
+  describe 'album and HD companion routing' do
+    let(:job) { Custom::Whatsapp::EvolutionGo::HdImageJob }
+    let(:payload) do
+      { evolution_go_instance_name: 'test-go-instance', channel_id: channel.id, event: 'Message',
+        data: { Info: { ID: 'child', Chat: '5511999999999@s.whatsapp.net', SenderAlt: '1234@lid', IsFromMe: false },
+                Message: body } }
+    end
+    let(:body) do
+      { associatedChildMessage: { message: { imageMessage: { fileSHA256: 'digest', mediaKey: 'key', JPEGThumbnail: 'preview' } } },
+        base64: 'large inline data',
+        messageContextInfo: { messageAssociation: { associationType: 10, parentMessageKey: { ID: 'original', fromMe: true } } } }
+    end
+
+    it 'only enqueues a compact upgrade for the parent without opening a conversation' do
+      expect { Webhooks::WhatsappEventsJob.perform_now(payload) }.to have_enqueued_job(job)
+        .with(channel.id, 'original', hash_including('remoteJidAlt' => '1234@lid'), { 'fileSHA256' => 'digest', 'mediaKey' => 'key' })
+      expect(inbox.conversations).to be_empty
+      expect(inbox.messages).to be_empty
+    end
+
+    it 'delivers a real album member with its caption and schedules its regular download only once' do
+      payload[:data][:Info].merge!(ID: 'original', Timestamp: Time.current.to_i)
+      payload[:data][:Message] = { imageMessage: { caption: 'Photo', mimetype: 'image/jpeg' },
+                                   messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { ID: 'album' } } } }
+      expect { 2.times { Webhooks::WhatsappEventsJob.perform_now(payload) } }
+        .to have_enqueued_job(Custom::Whatsapp::EvolutionGo::MediaDownloadJob).once
+      expect(inbox.messages.pluck(:source_id, :content)).to eq([%w[original Photo]])
+    end
+
+    it 'upgrades the album member in place through both real media jobs, including redelivery' do
+      original = payload.deep_dup
+      original[:data][:Info].merge!(ID: 'original', Timestamp: Time.current.to_i)
+      original[:data][:Message] = { imageMessage: { caption: 'Photo', mimetype: 'image/png', width: 64, height: 42 },
+                                    messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { ID: 'album' } } } }
+      hd = Rails.root.join('spec/assets/sample.png').binread
+      body[:associatedChildMessage][:message][:imageMessage].merge!(fileSHA256: Digest::SHA256.base64digest(hd), mimetype: 'image/png')
+      client = instance_double(Custom::Whatsapp::EvolutionGo::ApiClient)
+      allow(Custom::Whatsapp::EvolutionGo::ApiClient).to receive(:for_channel).and_return(client)
+      allow(client).to receive(:download_media) do |envelope|
+        bytes = envelope.dig(:message, :imageMessage, :mediaKey) ? hd : Rails.root.join('spec/assets/avatar.png').binread
+        instance_double(HTTParty::Response, success?: true, parsed_response: { 'base64' => Base64.strict_encode64(bytes) })
+      end
+
+      perform_enqueued_jobs(only: [Custom::Whatsapp::EvolutionGo::MediaDownloadJob, job]) do
+        [original, payload, payload].each { |event| Webhooks::WhatsappEventsJob.perform_now(event) }
+      end
+
+      expect(inbox.messages.pluck(:source_id, :content)).to eq([%w[original Photo]])
+      expect(inbox.messages.first.attachments.sole.file.download).to eq(hd)
+      expect(client).to have_received(:download_media).twice
+    end
+
+    it 'consumes album headers without opening a conversation or scheduling an upgrade' do
+      payload[:data][:Message] = { albumMessage: { expectedImageCount: 2 }, messageContextInfo: {} }
+      expect { Webhooks::WhatsappEventsJob.perform_now(payload) }.not_to have_enqueued_job(job)
+      expect(inbox.conversations).to be_empty
+      expect(inbox.messages).to be_empty
+    end
+
+    it 'does not guess a parent for a malformed HD companion' do
+      body[:messageContextInfo][:messageAssociation].delete(:parentMessageKey)
+      expect { Webhooks::WhatsappEventsJob.perform_now(payload) }.not_to have_enqueued_job(job)
+      expect(inbox.messages).to be_empty
+    end
+  end
+
   describe 'receipt routing' do
     let(:job) { Custom::Whatsapp::Evolution::DeferredStatusJob }
     let(:payload) do

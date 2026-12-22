@@ -24,6 +24,22 @@ class Custom::Whatsapp::EvolutionGo::MediaAttachmentService
     raise
   end
 
+  # Fetch without changing the parent message or its fallback media flags.
+  def download_tempfile_from_api(envelope)
+    api_envelope = envelope.deep_dup.with_indifferent_access
+    api_envelope[:message]&.delete(:base64)
+    response = api_client.download_media(api_envelope)
+    unless response.success?
+      raise Custom::Whatsapp::EvolutionGo::ApiError.new(
+        'Failed to download Evolution Go media',
+        status: response.code,
+        body: response.parsed_response
+      )
+    end
+
+    build_tempfile(response.parsed_response)
+  end
+
   private
 
   def attach_from_go_message!(evolution_go_message)
@@ -42,26 +58,6 @@ class Custom::Whatsapp::EvolutionGo::MediaAttachmentService
     ensure
       tempfile.close!
     end
-  end
-
-  def download_tempfile_from_api(envelope)
-    # downloadmedia expects the Baileys message body without the webhook inline base64.
-    api_envelope = envelope.deep_dup
-    message_body = api_envelope[:message] || api_envelope['message']
-    message_body = message_body.with_indifferent_access if message_body.is_a?(Hash)
-    message_body&.delete(:base64)
-    message_body&.delete('base64')
-
-    response = api_client.download_media(api_envelope)
-    unless response.success?
-      raise Custom::Whatsapp::EvolutionGo::ApiError.new(
-        'Failed to download Evolution Go media',
-        status: response.code,
-        body: response.parsed_response
-      )
-    end
-
-    build_tempfile(response.parsed_response)
   end
 
   def build_tempfile_from_inline_base64(envelope)

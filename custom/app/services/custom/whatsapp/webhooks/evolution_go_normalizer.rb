@@ -5,7 +5,7 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
   include Custom::Whatsapp::Webhooks::EvolutionGo::InteractiveInboundText
   include Custom::Whatsapp::Webhooks::EvolutionGo::StatusNormalizer
 
-  attr_reader :channel, :envelope, :skip_reason
+  attr_reader :channel, :envelope, :skip_reason, :media_association
 
   def initialize(channel, envelope)
     @channel = channel
@@ -41,10 +41,11 @@ class Custom::Whatsapp::Webhooks::EvolutionGoNormalizer
 
   def normalize_message(data)
     key = data['key'] || data[:key] || {}
-    message_body = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.unwrap_nested_message(
-      data['message'] || data[:message] || {}
-    )
+    message_body = Custom::Whatsapp::Webhooks::EvolutionGoPayloadAdapter.unwrap_nested_message(data[:message])
     return if secret_encrypted_only?(message_body)
+
+    @media_association = Custom::Whatsapp::EvolutionGo::MediaAssociation.new(key, message_body)
+    return if @media_association.control_event?
 
     wa_id = resolve_wa_id(key)
     message_hash = build_inbound_message_hash(data, key, wa_id, message_body)

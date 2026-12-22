@@ -14,6 +14,14 @@
 
 Status geral do domínio: [../STATUS.md](../STATUS.md)
 
+## Álbuns e fotos HD recebidas
+
+O cabeçalho `albumMessage` identifica o álbum. Cada foto normal continua sendo uma mensagem independente com sua legenda. O evento `associatedChildMessage` com associação `HD_IMAGE_DUAL_UPLOAD` (10) aponta para a foto pelo campo `parentMessageKey.ID`. Esses dois eventos auxiliares não criam conversas ou mensagens.
+
+Para eventos recebidos em tempo real, o `HdImageJob` aguarda o anexo original com tentativas limitadas. O serviço confere a caixa, a conversa pelo JID do evento e o participante em grupos. A versão HD só substitui o arquivo após download, validação do SHA-256, leitura do formato e comparação da resolução. O ID do anexo e a legenda permanecem iguais. A atualização emite `message.updated`. Integrações que acompanham atualizações devem usar o ID da mensagem para evitar duplicações. Se o processamento falhar, a foto normal continua disponível.
+
+A correção não reprocessa conversas antigas. Para avaliar uma recuperação, vincule cada evento ao original na mesma caixa e valide o arquivo pelo `fileSHA256` sem expor a mídia, chaves ou tokens. A substituição em produção exige autorização própria. O aviso de Coexistência da Meta não explica formatos desconhecidos no Evolution Go.
+
 ## Decisão principal
 
 `evolution_go` é um provider **separado** de `evolution`.

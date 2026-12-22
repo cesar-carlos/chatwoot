@@ -15,13 +15,18 @@ const {
   isAFacebookInbox,
   isAnInstagramChannel,
   isATiktokChannel,
-  isAWhatsAppChannel,
+  // FORK: Only Cloud messages can use the Meta coexistence notice.
+  isAWhatsAppCloudChannel,
+  isEvolutionGoWhatsAppChannel,
 } = useInbox(inboxId.value);
 
 const unsupportedMessageKey = computed(() => {
   // FORK: Evolution Go view-once unavailable media notice
   if (contentAttributes.value?.unavailableType === 'view_once') {
     return 'CONVERSATION.VIEW_ONCE_MEDIA_UNAVAILABLE';
+  }
+  if (isEvolutionGoWhatsAppChannel.value) {
+    return 'CONVERSATION.UNSUPPORTED_MESSAGE_EVOLUTION_GO';
   }
   if (isAFacebookInbox.value)
     return 'CONVERSATION.UNSUPPORTED_MESSAGE_FACEBOOK';
@@ -36,7 +41,8 @@ const unsupportedMessageKey = computed(() => {
   <BaseBubble class="px-4 py-3 text-sm" data-bubble-name="unsupported">
     <template
       v-if="
-        isAWhatsAppChannel && contentAttributes?.unavailableType !== 'view_once'
+        isAWhatsAppCloudChannel &&
+        contentAttributes?.unavailableType !== 'view_once'
       "
     >
       <p class="m-0 font-semibold">

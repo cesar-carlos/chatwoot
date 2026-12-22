@@ -273,6 +273,7 @@
     "UNSUPPORTED_MESSAGE_WHATSAPP": "Não foi possível exibir esta mensagem porque a Meta não forneceu seu conteúdo. Isso pode acontecer em configurações de Coexistência do WhatsApp. Para visualizar a mensagem, por favor verifique-a no aplicativo WhatsApp Business.",
     "UNSUPPORTED_MESSAGE_WHATSAPP_DETAILS": "Para mais detalhes, consulte {documentation}.",
     "UNSUPPORTED_MESSAGE_WHATSAPP_LEARN_MORE": "Documentação da Meta",
+    "UNSUPPORTED_MESSAGE_EVOLUTION_GO": "Este formato de mensagem ainda não é exibido na integração com o Evolution Go. Consulte a conversa no WhatsApp.",
     "VIEW_ONCE_MEDIA_UNAVAILABLE": "Mídia de visualização única indisponível. Abra no WhatsApp do contato, se necessário.",
     "DELETED_MESSAGE_NOTICE": "Esta mensagem foi excluída",
     "DELETED_BY_CONTACT_NOTICE": "Excluída pelo contato no WhatsApp",

@@ -124,6 +124,11 @@ module Custom::Webhooks::WhatsappEventsJobEvolutionGo
     normalized = normalizer.perform
     return record_ignored_event(channel, params, normalizer.skip_reason) if normalizer.skip_reason
 
+    if normalizer.media_association&.control_event?
+      normalizer.media_association.enqueue_upgrade(channel)
+      return
+    end
+
     if normalized.blank?
       log_blank_normalization(channel, params, reason: 'normalizer returned blank')
       return
