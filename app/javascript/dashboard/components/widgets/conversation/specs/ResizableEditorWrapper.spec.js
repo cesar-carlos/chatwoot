@@ -63,6 +63,17 @@ describe('ResizableEditorWrapper', () => {
     expect(wrapper.emitted('collapse')).toBeUndefined();
   });
 
+  // FORK: restore the previous height when the mobile keyboard closes.
+  it('only lowers the editor floor in a short mobile conversation', async () => {
+    await releaseDrag();
+    await wrapper.setProps({ containerHeight: 190 });
+    expect(editorHeight(wrapper)).toBe(MIN_HEIGHT);
+    await wrapper.setProps({ compact: true });
+    expect(editorHeight(wrapper)).toBe(48);
+    await wrapper.setProps({ containerHeight: CONTAINER_HEIGHT });
+    expect(editorHeight(wrapper)).toBe(DEFAULT_HEIGHT);
+  });
+
   it('fades the editor as the handle is pulled past the minimum', async () => {
     await dragBy(wrapper, DEFAULT_HEIGHT - MIN_HEIGHT + COLLAPSE_DISTANCE / 2);
 

@@ -35,6 +35,7 @@ Caminhos relativos a `custom/app/javascript/dashboard/`.
 |---|---|
 | Instalação e promoção mobile | `components/pwa/{PwaInstallationCard,PwaInstallationHelp,PwaMobileInstallPromotion}.vue`, `composables/{usePwaInstallation,usePwaInstallPromotion}.js` |
 | Layout móvel do cabeçalho e da barra de envio, gesto para voltar à lista de origem | `composables/useConversationSwipeBack.js` |
+| Altura visível e deslocamento da conversa com o teclado móvel | `composables/useConversationViewport.js` |
 | Ações de status no menu de três pontos | `helper/conversationStatusMenu.js` |
 | Preferências, convite e diagnóstico | `components/pwa/{PwaDeviceSettings,PwaPushInvitation,PushDeviceDiagnostics,PushPermissionHelp}.vue`, `composables/{usePushDevice,usePwaPushInvitation}.js`, `helper/{pendingPushTest,pushDiagnostic,pushPermissionHelp}.js` |
 | Cadastro, VAPID, sessão, retomada e logout | `api/notificationSubscription.js`, `helper/{pushHelper,pushSession,pushResume,pushLogout,serviceWorker}.js` |
@@ -55,6 +56,7 @@ Caminhos a partir da raiz. Incluem arquivos que carregam o overlay e contratos h
 | Cabeçalho compacto, retorno por gesto e acesso por teclado na PWA móvel | `app/javascript/dashboard/components/widgets/conversation/{ConversationBox,ConversationHeader,MessagesView}.vue`, `app/javascript/dashboard/composables/useConversationRoutePath.js`, `spec/custom/javascript/dashboard/composables/useConversationSwipeBack.spec.js`, `tests/playwright/tests/e2e/ui/mobile-conversation.spec.ts` |
 | Ações de status da conversa, validação de atributos e atalhos | `app/javascript/dashboard/components/widgets/conversation/MoreActions.vue`, `app/javascript/dashboard/components/buttons/ResolveAction.vue`, `spec/custom/javascript/dashboard/helper/conversationStatusMenu.spec.js` |
 | Barra de envio em telas pequenas da PWA, modos de resposta e atalhos do desktop | `app/javascript/dashboard/components/widgets/conversation/ReplyBox.vue`, `app/javascript/dashboard/components/widgets/WootWriter/{EditorModeToggle,ReplyBottomPanel,ReplyTopPanel}.vue`, tradução `CONVERSATION.MESSAGE_SEARCH.PRIVATE_NOTE` e `tests/playwright/tests/e2e/ui/mobile-composer.spec.ts` |
+| Teclado virtual, rolagem e atalhos da conversa | `app/javascript/dashboard/components/widgets/conversation/{ConversationBox,MessagesView,ResizableEditorWrapper}.vue`, `app/javascript/dashboard/components-next/Conversation/SidepanelSwitch.vue`, `spec/custom/javascript/dashboard/composables/useConversationViewport.spec.js`, `app/javascript/dashboard/components/widgets/conversation/specs/ResizableEditorWrapper.spec.js` e `tests/playwright/tests/e2e/ui/mobile-composer.spec.ts` |
 | Modo do editor por conversa, rascunhos separados e restrições de resposta | `app/javascript/dashboard/components/widgets/conversation/ReplyBox.vue` e `app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js` |
 | Menções, nova verificação na fila e remoção local da conversa | `app/services/messages/mention_service.rb`, `app/jobs/action_cable_broadcast_job.rb`, `app/javascript/dashboard/helper/actionCable.js`, `app/javascript/dashboard/store/modules/conversations/index.js` |
 | Recibos pelo Action Cable, contadores, eventos e ícone do time | `app/javascript/dashboard/helper/actionCable.js`, `app/javascript/dashboard/store/modules/notifications/{actions,mutations}.js`, `app/javascript/dashboard/store/modules/userNotificationSettings.js`, `app/javascript/dashboard/routes/dashboard/inbox/helpers/InboxViewHelpers.js` |
@@ -289,6 +291,7 @@ A matriz abaixo se aplica à PWA. O teste do aplicativo nativo está fora do esc
 - Iniciar teste sem permissão, reabrir a PWA dentro de dez minutos na mesma conta e confirmar envio único. Repetir com conexão interrompida, cancelamento em outra janela, pedido expirado e outra conta. Verificar o aviso de zero eventos.
 - Abrir avisos de contas diferentes com a sessão expirada. Confirmar que o login do destinatário retoma o último toque permitido. Verificar que a ação de leitura expirada não gera escrita e que um recibo encerra o aviso correspondente sem afetar os demais.
 - Teclado, foco e leitor de tela nos diálogos e cartões; rolagem em telas pequenas.
+- Na PWA instalada em um celular, abra o teclado no primeiro toque em Responder e em Nota privada. Confira se o editor e Enviar ficam acima do teclado sem arrastar a página. Repita no fim da conversa e durante a leitura do histórico. Verifique se os atalhos voltam ao fechar o teclado. O Playwright simula a área visível e o deslocamento da tela. A animação do teclado do sistema requer conferência no aparelho.
 
 Atalhos antigos podem precisar ser removidos e instalados de novo. No Chrome Android, confirme também que o site não está instalado e que houve interação com a origem.
 

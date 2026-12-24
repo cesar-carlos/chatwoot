@@ -13,12 +13,16 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 
 const props = defineProps({
   containerHeight: { type: Number, default: 0 },
+  // FORK: allow the mobile editor to use its existing single-row floor.
+  compact: Boolean,
 });
 
 const emit = defineEmits(['collapse']);
 
 const DEFAULT_HEIGHT = 120;
 const MIN_HEIGHT = 80;
+// FORK: match the 3rem editor mount when the keyboard leaves little space.
+const COMPACT_MIN_HEIGHT = 48;
 const MIN_MESSAGES_HEIGHT = 200;
 const EXPAND_RATIO = 0.5;
 const RESET_DELAY_MS = 120;
@@ -41,13 +45,19 @@ const isContainerReady = computed(() => props.containerHeight > 0);
 const sizeBounds = computed(() => {
   const h = props.containerHeight;
   const s = surroundingHeight.value;
-  const max = Math.max(MIN_HEIGHT, h - MIN_MESSAGES_HEIGHT - s);
-  const expanded = clamp(Math.floor(h * EXPAND_RATIO - s / 2), MIN_HEIGHT, max);
+  // FORK: keep normal drag bounds unless the mobile viewport needs less.
+  const available = h - MIN_MESSAGES_HEIGHT - s;
+  const min =
+    props.compact && isContainerReady.value
+      ? clamp(available, COMPACT_MIN_HEIGHT, MIN_HEIGHT)
+      : MIN_HEIGHT;
+  const max = Math.max(min, available);
+  const expanded = clamp(Math.floor(h * EXPAND_RATIO - s / 2), min, max);
   return {
-    min: MIN_HEIGHT,
+    min,
     max: isContainerReady.value ? max : DEFAULT_HEIGHT,
     expanded,
-    default: clamp(DEFAULT_HEIGHT, MIN_HEIGHT, max),
+    default: clamp(DEFAULT_HEIGHT, min, max),
   };
 });
 

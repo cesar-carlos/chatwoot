@@ -47,6 +47,8 @@ import {
 import { MAX_FORWARD_MESSAGES } from 'customDashboard/composables/useMessageForward';
 // FORK: handle swipe navigation within the message list.
 import { useConversationSwipeBack } from 'customDashboard/composables/useConversationSwipeBack';
+// FORK: adapt the floating controls and overflow to the mobile viewport.
+import { useMobileTimeline } from 'customDashboard/composables/useConversationViewport';
 
 // stores and apis
 import { mapGetters } from 'vuex';
@@ -114,6 +116,15 @@ export default {
     const topBannerRef = useTemplateRef('topBannerRef');
     const { height: containerHeight } = useElementSize(messagesViewRef);
     const { height: topBannerHeight } = useElementSize(topBannerRef);
+    // FORK: reuse the list measurement for mobile shortcuts and channel tools.
+    const timelineHeight = ref(0);
+    const { shortcutLayout, composerOverflows } = useMobileTimeline({
+      enabled: () => props.swipeBackEnabled,
+      timelineHeight,
+      composer: resizableEditorWrapperRef,
+      containerHeight,
+      topBannerHeight,
+    });
 
     const {
       olderConversation,
@@ -169,12 +180,14 @@ export default {
     // A shrinking list keeps its scrollTop, so a list resting at its end would
     // slide under the composer. A growing one is clamped by the browser.
     const { proxy } = getCurrentInstance();
-    let listHeight = 0;
+    // FORK: remember the end before a simultaneous history and keyboard resize.
     useResizeObserver(conversationPanelRef, ([{ target }]) => {
-      const shrink = listHeight - target.clientHeight;
-      listHeight = target.clientHeight;
+      const shrink = timelineHeight.value - target.clientHeight;
+      timelineHeight.value = target.clientHeight;
       const { scrollTop, scrollHeight, clientHeight } = target;
-      const wasAtEnd = scrollHeight - scrollTop - clientHeight <= shrink + 1;
+      const wasAtEnd =
+        scrollHeight - scrollTop - clientHeight <= shrink + 1 ||
+        (props.swipeBackEnabled && proxy.mobileEndPosition === scrollTop);
       if (shrink <= 0 || !wasAtEnd) return;
       proxy.isProgrammaticScroll = true;
       target.scrollTop = scrollHeight - clientHeight;
@@ -250,6 +263,9 @@ export default {
       topBannerRef,
       containerHeight,
       topBannerHeight,
+      // FORK: fall back to internal scrolling for oversized mobile replies.
+      composerOverflows,
+      shortcutLayout,
       messagesToForward,
       forwardModalRef,
       isForwardSelecting: forwardSelection.isSelecting,
@@ -263,6 +279,8 @@ export default {
       conversationPanel: null,
       hasUserScrolled: false,
       isProgrammaticScroll: false,
+      // FORK: the end position is valid only while the user stays there.
+      mobileEndPosition: null,
     };
   },
 
@@ -461,6 +479,8 @@ export default {
         return;
       }
       this.fetchAllAttachmentsFromCurrentChat();
+      // FORK: do not carry a pinned position into another conversation.
+      this.mobileEndPosition = null;
       this.resetReplyEditorHeight();
     },
     // The link is appended once the neighbours arrive, below an already scrolled list.
@@ -544,6 +564,12 @@ export default {
       }
 
       // otherwise scroll to the last message in the timeline
+      // FORK: the keyboard can leave less than half the view for messages.
+      if (this.swipeBackEnabled) {
+        this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
+        this.mobileEndPosition = this.conversationPanel.scrollTop;
+        return;
+      }
       this.conversationPanel.scrollTop = calculateScrollTop(
         this.conversationPanel.scrollHeight,
         this.$el.scrollHeight,
@@ -587,7 +613,13 @@ export default {
     },
 
     handleScroll(e) {
-      if (this.isProgrammaticScroll) {
+      // FORK: a viewport resize can clamp the list without a scripted scroll.
+      if (this.swipeBackEnabled) {
+        const { scrollTop, scrollHeight, clientHeight } = e.target;
+        this.hasUserScrolled = scrollHeight - clientHeight - scrollTop > 1;
+        this.mobileEndPosition = this.hasUserScrolled ? null : scrollTop;
+        this.isProgrammaticScroll = false;
+      } else if (this.isProgrammaticScroll) {
         // Reset the flag
         this.isProgrammaticScroll = false;
         this.hasUserScrolled = false;
@@ -617,8 +649,10 @@ export default {
 </script>
 
 <template>
+  <!-- FORK: keep the floating actions clear of the mobile composer. -->
   <div
     ref="messagesViewRef"
+    :class="shortcutLayout"
     class="flex flex-col justify-between flex-grow h-full min-w-0 m-0"
   >
     <div ref="topBannerRef">
@@ -651,10 +685,15 @@ export default {
         :banner-message="$t('CONVERSATION.OLD_INSTAGRAM_INBOX_REPLY_BANNER')"
       />
     </div>
+    <!-- FORK: keep vertical flings inside the mobile timeline. -->
     <MessageList
       ref="conversationPanelRef"
       class="conversation-panel flex-shrink flex-grow basis-px flex flex-col overflow-y-auto relative h-full m-0 transition-[padding]"
-      :class="[foldMotion, isReplyFolded ? 'pb-16' : 'pb-4']"
+      :class="[
+        foldMotion,
+        isReplyFolded ? 'pb-16' : 'pb-4',
+        { 'overscroll-y-contain': swipeBackEnabled },
+      ]"
       :current-user-id="currentUserId"
       :first-unread-id="unReadMessages[0]?.id"
       :is-an-email-channel="isAnEmailChannel"
@@ -720,7 +759,14 @@ export default {
         />
       </template>
     </MessageList>
-    <div class="flex relative flex-col bg-n-surface-1">
+    <!-- FORK: keep oversized mobile replies reachable without scrolling the page. -->
+    <div
+      class="flex relative flex-col bg-n-surface-1"
+      :class="{
+        'overflow-y-auto overscroll-y-contain':
+          composerOverflows && !isReplyFolded,
+      }"
+    >
       <div
         v-if="isAnyoneTyping"
         class="absolute flex items-center w-full h-0"
@@ -770,8 +816,10 @@ export default {
           class="grid grid-rows-[var(--fold-rows,1fr)]"
         >
           <div class="min-h-0 min-w-0">
+            <!-- FORK: allow a smaller input when the keyboard is open. -->
             <ResizableEditorWrapper
               ref="resizableEditorWrapperRef"
+              :compact="swipeBackEnabled"
               :container-height="Math.max(0, containerHeight - topBannerHeight)"
               @collapse="collapseReplyBox"
             >

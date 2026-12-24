@@ -7,6 +7,9 @@ import MessagesView from './MessagesView.vue';
 import WavoipConversationDeviceBanner from 'customDashboard/components/wavoip/WavoipConversationDeviceBanner.vue';
 // FORK: limit swipe navigation to the installed mobile dashboard.
 import { useMobileConversationLayout } from 'customDashboard/composables/useConversationSwipeBack';
+// FORK: fit the conversation to the visible area above the mobile keyboard.
+import { useTemplateRef } from 'vue';
+import { useConversationViewport } from 'customDashboard/composables/useConversationViewport';
 
 export default {
   components: {
@@ -36,8 +39,14 @@ export default {
     },
   },
   // FORK: share one mobile layout decision across the header and thread.
-  setup() {
-    return { mobileLayout: useMobileConversationLayout() };
+  setup(props) {
+    const mobileLayout = useMobileConversationLayout();
+    const conversationRoot = useTemplateRef('conversationRoot');
+    useConversationViewport(
+      conversationRoot,
+      () => mobileLayout.value && props.isOnExpandedLayout && !props.isInboxView
+    );
+    return { mobileLayout, conversationRoot };
   },
   data() {
     return { activeIndex: 0 };
@@ -110,9 +119,12 @@ export default {
 </script>
 
 <template>
+  <!-- FORK: scope visual viewport adjustments to this conversation. -->
   <div
+    ref="conversationRoot"
     class="conversation-details-wrap flex flex-col min-w-0 w-full bg-n-surface-1 relative"
     :class="{
+      '[margin-block:var(--conversation-insets)]': mobileLayout,
       'border-l rtl:border-l-0 rtl:border-r border-n-weak': !isOnExpandedLayout,
     }"
   >
