@@ -671,11 +671,11 @@ export default {
         this.subject = '';
         // Reset Copilot editor state (includes cancelling ongoing generation)
         this.copilot.reset();
-        // Default to a note on calls so a reply is not sent as SMS by accident.
-        // Only on open, so an agent who switches to reply keeps it.
-        if (this.isVoiceCallConversation) {
-          this.replyType = REPLY_EDITOR_MODES.NOTE;
-        }
+        // FORK: reset the manual choice per conversation. Calls still start
+        // on a note to prevent accidental SMS replies.
+        this.replyType = this.isVoiceCallConversation
+          ? REPLY_EDITOR_MODES.NOTE
+          : REPLY_EDITOR_MODES.REPLY;
       }
 
       if (this.isInstagramReplyRestricted || this.isAWavoipChannel) {

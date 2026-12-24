@@ -367,6 +367,73 @@ describe('ReplyBox', () => {
   });
 
   describe('on selecting a conversation', () => {
+    // FORK: manual notes belong to the current thread, not the next one.
+    it('resets to reply only on a different conversation and isolates both drafts', async () => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::Whatsapp' },
+        drafts: {
+          'draft-1-REPLY': 'first public draft',
+          'draft-2-REPLY': 'second public draft',
+          'draft-2-NOTE': 'second internal draft',
+        },
+      });
+      await nextTick();
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      await wrapper.setData({ message: 'first internal draft' });
+      store.commit('selectChat', { ...REPLIABLE, unread_count: 1 });
+      await nextTick();
+      expect(editor(wrapper)).toMatchObject({
+        editorId: 'draft-1-NOTE',
+        modelValue: 'first internal draft',
+      });
+
+      store.commit('selectChat', { ...REPLIABLE, id: 2 });
+      await nextTick();
+      expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.REPLY);
+      expect(bottomPanel(wrapper).isOnPrivateNote).toBe(false);
+      expect(store.getters['draftMessages/getReplyEditorMode']).toBe(
+        REPLY_EDITOR_MODES.REPLY
+      );
+      expect(editor(wrapper)).toMatchObject({
+        editorId: 'draft-2-REPLY',
+        modelValue: 'second public draft',
+      });
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      expect(editor(wrapper).modelValue).toBe('second internal draft');
+
+      store.commit('selectChat', { ...REPLIABLE });
+      await nextTick();
+      expect(editor(wrapper).modelValue).toBe('first public draft');
+      wrapper.vm.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+      expect(editor(wrapper).modelValue).toBe('first internal draft');
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['Wavoip', 'Channel::Wavoip', {}],
+      [
+        'voice calls',
+        'Channel::TwilioSms',
+        { messages: [{ content_type: 'voice_call' }] },
+      ],
+      ['closed messaging windows', 'Channel::Telegram', { can_reply: false }],
+    ])('keeps the note default for %s', async (_, channelType, chat) => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        inboxes: { 2: { channel_type: channelType } },
+      });
+      store.commit('selectChat', { ...REPLIABLE, id: 2, inbox_id: 2, ...chat });
+      await nextTick();
+      expect(editor(wrapper).editorId).toBe('draft-2-NOTE');
+      store.commit('selectChat', { ...REPLIABLE });
+      await nextTick();
+      expect(editor(wrapper).editorId).toBe('draft-1-REPLY');
+      wrapper.unmount();
+    });
+
     const selectChat = async chat => {
       const { wrapper, store } = mountWith({
         inbox: { channel_type: 'Channel::WebWidget' },
