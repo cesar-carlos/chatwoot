@@ -10,15 +10,15 @@ const password = process.env.TEST_USER_PASSWORD || 'Password123@#';
 // Simulate the granted permission and subscription; exercise the real dashboard and worker.
 // Run on demand: PWA_E2E=1 pnpm exec playwright test tests/e2e/pwa-push.spec.ts
 test.describe('PWA browser push reinstall', () => {
-  test.skip(
-    process.env.PWA_E2E !== '1',
-    'On-demand only. Real device delivery is still checked by hand.'
-  );
-
+  // FORK: keep opt-in runs visible in the report without touching the dashboard.
   test('activates, signs out and subscribes again without an opt-out', async ({
     page,
     context,
-  }) => {
+  }, testInfo) => {
+    testInfo.skip(
+      process.env.PWA_E2E !== '1',
+      'Set PWA_E2E=1 to test simulated push. Phone delivery is checked manually.'
+    );
     await context.addInitScript(() => {
       Object.defineProperty(Notification, 'permission', {
         get: () => 'granted',
