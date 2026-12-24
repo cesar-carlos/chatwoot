@@ -64,6 +64,7 @@ describe('customRoleConversationScope', () => {
       'inbox_manage',
       'conversation_reply_assigned_only',
       'contact_manage',
+      'label_manage', // FORK: label catalog access is independent of conversation scope.
       'report_manage',
       'knowledge_base_manage',
     ]);
