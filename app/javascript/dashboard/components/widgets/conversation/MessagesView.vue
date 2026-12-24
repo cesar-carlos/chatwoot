@@ -45,6 +45,8 @@ import {
   createMessageForwardSelection,
 } from 'customDashboard/composables/useMessageForwardSelection';
 import { MAX_FORWARD_MESSAGES } from 'customDashboard/composables/useMessageForward';
+// FORK: handle swipe navigation within the message list.
+import { useConversationSwipeBack } from 'customDashboard/composables/useConversationSwipeBack';
 
 // stores and apis
 import { mapGetters } from 'vuex';
@@ -102,7 +104,9 @@ export default {
     MessageForwardSelectionBar,
   },
   mixins: [inboxMixin],
-  setup() {
+  // FORK: opt in from the expanded mobile conversation layout only.
+  props: { swipeBackEnabled: Boolean },
+  setup(props) {
     const conversationPanelRef = ref(null);
     const resizableEditorWrapperRef = ref(null);
     const replyBoxRef = ref(null);
@@ -199,6 +203,11 @@ export default {
       },
     });
     provide(MessageForwardSelectionKey, forwardSelection);
+    // FORK: do not leave the conversation while selecting messages.
+    useConversationSwipeBack(
+      conversationPanelRef,
+      () => props.swipeBackEnabled && !forwardSelection.isSelecting.value
+    );
 
     watch(
       () => currentChatRef.value?.id,

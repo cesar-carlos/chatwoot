@@ -5,6 +5,8 @@ import DashboardAppFrame from '../DashboardApp/Frame.vue';
 import EmptyState from './EmptyState/EmptyState.vue';
 import MessagesView from './MessagesView.vue';
 import WavoipConversationDeviceBanner from 'customDashboard/components/wavoip/WavoipConversationDeviceBanner.vue';
+// FORK: limit swipe navigation to the installed mobile dashboard.
+import { useMobileConversationLayout } from 'customDashboard/composables/useConversationSwipeBack';
 
 export default {
   components: {
@@ -33,10 +35,23 @@ export default {
       default: true,
     },
   },
+  // FORK: share one mobile layout decision across the header and thread.
+  setup() {
+    return { mobileLayout: useMobileConversationLayout() };
+  },
   data() {
     return { activeIndex: 0 };
   },
   computed: {
+    // FORK: embedded app tabs and the inbox view keep their own navigation.
+    swipeBackEnabled() {
+      return (
+        this.mobileLayout &&
+        this.isOnExpandedLayout &&
+        !this.isInboxView &&
+        !this.activeIndex
+      );
+    },
     ...mapGetters({
       currentChat: 'getSelectedChat',
       dashboardApps: 'dashboardApps/getRecords',
@@ -101,9 +116,11 @@ export default {
       'border-l rtl:border-l-0 rtl:border-r border-n-weak': !isOnExpandedLayout,
     }"
   >
+    <!-- FORK: keep the back control accessible when swipe is enabled. -->
     <ConversationHeader
       v-if="currentChat.id"
       :chat="currentChat"
+      :swipe-back-enabled="swipeBackEnabled"
       :show-back-button="isOnExpandedLayout && !isInboxView"
       :class="{
         'border-b border-b-n-weak !pt-2': !dashboardApps.length,
@@ -129,8 +146,10 @@ export default {
       />
     </woot-tabs>
     <div v-show="!activeIndex" class="flex h-full min-h-0 m-0">
+      <!-- FORK: only the message timeline handles the swipe. -->
       <MessagesView
         v-if="currentChat.id"
+        :swipe-back-enabled="swipeBackEnabled"
         :inbox-id="inboxId"
         :is-inbox-view="isInboxView"
       />

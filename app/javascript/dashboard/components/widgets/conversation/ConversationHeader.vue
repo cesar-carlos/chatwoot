@@ -27,6 +27,8 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // FORK: reclaim header space on touch devices with swipe navigation.
+  swipeBackEnabled: Boolean,
 });
 
 const { t } = useI18n();
@@ -98,17 +100,25 @@ const hasSlaPolicyId = computed(
 </script>
 
 <template>
+  <!-- FORK: reserve one row for the contact and actions in the mobile PWA. -->
   <div
     ref="conversationHeader"
-    class="flex flex-col gap-3 items-center justify-between flex-1 w-full min-w-0 xl:flex-row px-3 pt-3 pb-2 h-24 xl:h-12"
+    class="flex items-center justify-between w-full min-w-0 px-3 pt-3 pb-2"
+    :class="
+      swipeBackEnabled
+        ? 'flex-none gap-2'
+        : 'flex-col gap-3 flex-1 xl:flex-row h-24 xl:h-12'
+    "
   >
     <div
-      class="flex items-center justify-start w-full xl:w-auto max-w-full min-w-0 xl:flex-1"
+      class="flex items-center justify-start max-w-full min-w-0"
+      :class="swipeBackEnabled ? 'flex-1' : 'w-full xl:w-auto xl:flex-1'"
     >
+      <!-- FORK: preserve keyboard and screen reader navigation. -->
       <BackButton
         v-if="showBackButton"
         :back-url="backButtonUrl"
-        class="me-2"
+        :class="swipeBackEnabled ? 'sr-only focus:not-sr-only' : 'me-2'"
       />
       <Avatar
         :name="currentContact.name ?? ''"
@@ -150,8 +160,10 @@ const hasSlaPolicyId = computed(
         </div>
       </div>
     </div>
+    <!-- FORK: move status actions into the mobile overflow menu. -->
     <div
-      class="flex flex-row items-center justify-start xl:justify-end flex-shrink-0 gap-2 w-full xl:w-auto header-actions-wrap"
+      class="flex flex-row items-center justify-start xl:justify-end flex-shrink-0 gap-2 header-actions-wrap"
+      :class="{ 'w-full xl:w-auto': !swipeBackEnabled }"
     >
       <SLACardLabel
         v-if="hasSlaPolicyId"
@@ -161,7 +173,10 @@ const hasSlaPolicyId = computed(
         class="hidden md:flex"
       />
       <ConversationCallButton :inbox="inbox" :chat="currentChat" />
-      <MoreActions :conversation-id="currentChat.id" />
+      <MoreActions
+        :conversation-id="currentChat.id"
+        :compact="swipeBackEnabled"
+      />
     </div>
   </div>
 </template>

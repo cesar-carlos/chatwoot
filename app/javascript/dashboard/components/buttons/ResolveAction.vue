@@ -21,6 +21,11 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import ConversationResolveAttributesModal from 'dashboard/components-next/ConversationWorkflow/ConversationResolveAttributesModal.vue';
 import { useCommandBar } from '@chatwoot/jumpbar';
 import { SNOOZE_CONVERSATION_PAGE } from 'dashboard/modules/command-bar/commands';
+// FORK: mobile menu uses the existing status handlers and validation.
+import { conversationStatusMenu } from 'customDashboard/helper/conversationStatusMenu';
+
+const props = defineProps({ inMenu: Boolean });
+const emit = defineEmits(['openStatusMenu']);
 
 const store = useStore();
 const getters = useStoreGetters();
@@ -139,9 +144,26 @@ const onCmdResolveConversation = () => {
   }
 };
 
+// FORK: keep the modal and status transitions owned by ResolveAction.
+defineExpose({
+  statusItems: computed(() =>
+    conversationStatusMenu(t, currentChat.value.status, {
+      loading: isLoading.value,
+      resolve: onCmdResolveConversation,
+      open: onCmdOpenConversation,
+      snooze: openSnoozeModal,
+      pending: () => toggleStatus(wootConstants.STATUS_TYPE.PENDING),
+    })
+  ),
+});
+
 const keyboardEvents = {
   'Alt+KeyM': {
-    action: () => arrowDownButtonRef.value?.$el.click(),
+    // FORK: open the menu that actually contains status actions.
+    action: () => {
+      if (props.inMenu) emit('openStatusMenu');
+      else arrowDownButtonRef.value?.$el.click();
+    },
     allowOnFocusedInput: true,
   },
   'Alt+KeyE': {
@@ -178,7 +200,9 @@ useEmitter(CMD_RESOLVE_CONVERSATION, onCmdResolveConversation);
 
 <template>
   <div class="flex relative justify-end items-center resolve-actions">
+    <!-- FORK: keep the attributes dialog mounted in mobile menu mode. -->
     <ButtonGroup
+      v-if="!inMenu"
       class="flex-shrink-0 rounded-lg shadow outline-1 outline"
       :class="!showOpenButton ? 'outline-n-container' : 'outline-transparent'"
     >
@@ -225,7 +249,7 @@ useEmitter(CMD_RESOLVE_CONVERSATION, onCmdResolveConversation);
       />
     </ButtonGroup>
     <div
-      v-if="showActionsDropdown"
+      v-if="showActionsDropdown && !inMenu"
       v-on-clickaway="closeDropdown"
       class="border rounded-lg shadow-lg border-n-strong dark:border-n-strong box-content p-2 w-fit z-10 bg-n-alpha-3 backdrop-blur-[100px] absolute block left-auto top-full mt-0.5 start-0 xl:start-auto xl:end-0 max-w-[12.5rem] min-w-[9.75rem] [&_ul>li]:mb-0"
     >

@@ -1,6 +1,6 @@
 <script setup>
 // FORK: in-conversation message search
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { useToggle } from '@vueuse/core';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
@@ -24,7 +24,9 @@ import {
   CMD_SEARCH_IN_CONVERSATION,
 } from 'dashboard/helper/commandbar/events';
 
-// No props needed as we're getting currentChat from the store directly
+// FORK: use a separate status section in the compact conversation header.
+const props = defineProps({ compact: Boolean });
+const resolveAction = useTemplateRef('resolveAction');
 const store = useStore();
 const { t } = useI18n();
 const { open: openSearchPanel } = useConversationMessageSearchPanel();
@@ -155,8 +157,22 @@ const toggleAutoTranslate = async () => {
   }
 };
 
-const handleActionClick = ({ action }) => {
+// FORK: reuse status controls without duplicating the resolution workflow.
+const mobileSections = computed(() =>
+  props.compact
+    ? [
+        { items: resolveAction.value.statusItems },
+        { items: actionMenuItems.value },
+      ]
+    : []
+);
+
+const handleActionClick = ({ action, run }) => {
   toggleDropdown(false);
+  if (run) {
+    run();
+    return;
+  }
 
   if (action === 'mute') {
     store.dispatch('muteConversation', currentChat.value.id);
@@ -218,10 +234,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative flex items-center gap-2 actions--container">
+  <!-- FORK: collect status actions in the mobile menu only. -->
+  <div
+    class="relative flex items-center actions--container"
+    :class="{ 'gap-2': !compact }"
+  >
     <ResolveAction
+      ref="resolveAction"
+      :in-menu="compact"
       :conversation-id="currentChat.id"
       :status="currentChat.status"
+      @open-status-menu="toggleDropdown(true)"
     />
     <div
       v-on-clickaway="() => toggleDropdown(false)"
@@ -229,17 +252,25 @@ onUnmounted(() => {
     >
       <ButtonV4
         v-tooltip="$t('CONVERSATION.HEADER.MORE_ACTIONS')"
+        :aria-label="$t('CONVERSATION.HEADER.MORE_ACTIONS')"
+        :aria-expanded="showActionsDropdown"
         size="sm"
         variant="ghost"
         color="slate"
         icon="i-lucide-more-vertical"
         class="rounded-md group-hover:bg-n-alpha-2"
+        :class="{ '!size-10': compact }"
         @click="toggleDropdown()"
       />
       <DropdownMenu
         v-if="showActionsDropdown"
         :menu-items="actionMenuItems"
+        :menu-sections="mobileSections"
         class="mt-1 ltr:right-0 rtl:left-0 top-full"
+        :class="{
+          'max-h-[calc(100dvh-4rem)] w-[min(18rem,calc(100vw-1.5rem))] [&_button]:h-11':
+            compact,
+        }"
         @action="handleActionClick"
       >
         <template #trailing-icon="{ item }">
