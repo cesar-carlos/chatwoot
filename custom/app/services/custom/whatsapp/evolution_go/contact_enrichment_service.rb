@@ -393,6 +393,8 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
     return attached_avatar_short_circuit unless attached_avatar_short_circuit.nil?
 
     return true if attach_from_picture_url!(picture_url, picture_id)
+    # A push name or address change can enqueue profile enrichment during avatar backoff.
+    return false unless force || self.class.can_retry_missing_avatar?(contact)
 
     fetch_avatar_from_candidates!(picture_id)
   end
@@ -425,11 +427,9 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
 
     last_outcome = false
     candidates.first(avatar_candidate_limit(candidates.size)).each do |candidate|
-      outcome = request_and_attach_avatar!(candidate, picture_id: picture_id)
-      return true if outcome == true
-      return :rate_limited if outcome == :rate_limited
-
-      last_outcome = outcome
+      last_outcome = request_and_attach_avatar!(candidate, picture_id: picture_id)
+      return last_outcome if last_outcome == true || last_outcome == :rate_limited
+      break if last_outcome == :private
     end
 
     finalize_avatar_miss!(last_outcome)
@@ -440,13 +440,12 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
     force ? total : INBOUND_AVATAR_CANDIDATE_LIMIT
   end
 
-  # Defer cooldowns until all avatar query candidates are exhausted — otherwise an empty
-  # LID response would stamp 6h before the PN fallback runs.
+  # A privacy denial applies to the contact. A missing LID photo still allows a PN fallback.
   def finalize_avatar_miss!(last_outcome)
     case last_outcome
     when :timeout
       mark_avatar_timeout!
-    when false
+    when false, :private
       mark_avatar_attempted!
     end
   end
@@ -457,8 +456,7 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
     last_outcome = false
     avatar_attempt_limit.times do |index|
       last_outcome = request_avatar_once!(number, picture_id: picture_id)
-      return last_outcome if last_outcome == true || last_outcome == :rate_limited
-      break if last_outcome == false
+      return last_outcome unless last_outcome == :timeout
 
       # Timeout only — brief pause then retry (manual Sync / Refresh).
       wait_before_avatar_retry if force && index < avatar_attempt_limit - 1
@@ -480,9 +478,7 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
     return handle_avatar_success_response!(response, picture_id) if response.success?
     return :rate_limited if rate_limited_response?(response)
 
-    # HTTP miss without marking — finalize_avatar_miss! decides after fallbacks.
-    log_avatar_http_failure!(response)
-    false
+    avatar_http_failure(response)
   rescue Custom::Whatsapp::EvolutionGo::ApiError, *Custom::Whatsapp::EvolutionGo::ApiClient::NETWORK_ERRORS => e
     handle_avatar_request_error!(e)
   end
@@ -494,7 +490,7 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
   end
 
   def handle_avatar_request_error!(error)
-    Rails.logger.warn("[EVOLUTION_GO] user/avatar error for contact #{contact.id}: #{error.message}")
+    Rails.logger.warn("[EVOLUTION_GO] user/avatar error for contact #{contact.id}: #{error.class}")
     return :rate_limited if rate_limited_error?(error)
     return :timeout if network_timeout_error?(error)
 
@@ -520,11 +516,20 @@ class Custom::Whatsapp::EvolutionGo::ContactEnrichmentService
     contact.update!(additional_attributes: additional)
   end
 
-  def log_avatar_http_failure!(response)
-    detail = Custom::Whatsapp::EvolutionGo::ApiError.extract_message(response.parsed_response)
-    Rails.logger.warn(
-      "[EVOLUTION_GO] user/avatar failed for contact #{contact.id}: HTTP #{response.code} #{detail}"
-    )
+  def avatar_http_failure(response)
+    body = response.parsed_response
+    error = body['error'] if body.is_a?(Hash)
+    case [response.code.to_i, error]
+    when [403, 'profile picture unavailable']
+      Rails.logger.debug('[EVOLUTION_GO] user/avatar restricted by privacy')
+      :private
+    when [404, 'profile picture not set']
+      Rails.logger.debug('[EVOLUTION_GO] user/avatar not set')
+      false
+    else
+      Rails.logger.warn("[EVOLUTION_GO] user/avatar failed for contact #{contact.id}: HTTP #{response.code}")
+      false
+    end
   end
 
   def attach_avatar_from_url!(url)

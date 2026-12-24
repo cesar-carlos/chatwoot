@@ -558,7 +558,7 @@ O bloqueio de sessão requer que a conexão permaneça na mesma sessão PostgreS
 |---------|-------|
 | **Query `/user/avatar`** | Mesma prioridade do info: `@lid` → PN `@s.whatsapp.net` → dígitos do JID; **um** fallback se a 1ª falhar |
 | **Timeout de rede** | `Net::ReadTimeout` / `OpenTimeout` → **não** gravar `evolution_go_avatar_attempted_at` (6h); grava `evolution_go_avatar_timeout_at` com backoff **30 min** |
-| **Cooldown deferred** | `finalize_avatar_miss!` só após esgotar candidatos (evita 6h prematuro se LID vazio e PN ainda pode responder) |
+| **Espera entre consultas** | `finalize_avatar_miss!` aguarda os demais candidatos quando o LID não tem foto. Desde 24/dez/2026, [403 de privacidade confirmado](./api-reference.md#fotos-de-contatos-individuais) encerra a busca imediatamente, inclusive no modo manual. |
 | **Cooldown 6h** | Apenas ausência de foto / privacidade (HTTP sem URL/base64), não falha transitória da Go |
 | **Relatório prod** | [avatar-failures-report.md](./avatar-failures-report.md) (account 12) |
 

@@ -170,6 +170,87 @@ RSpec.describe Custom::Whatsapp::EvolutionGo::ContactEnrichmentService do
     expect(described_class.should_enqueue?(contact: contact)).to be(true)
   end
 
+  context 'when Evolution Go classifies the avatar response' do
+    let(:api_client) { Custom::Whatsapp::EvolutionGo::ApiClient.new(base_url: 'https://go.example.com', instance_token: 'test') }
+    let(:lid) { '279224615219224@lid' }
+
+    def avatar_failure(code, error)
+      instance_double(HTTParty::Response, success?: false, code: code, parsed_response: { 'error' => error })
+    end
+
+    before do
+      contact.update!(identifier: lid)
+      allow(api_client).to receive(:user_info).and_return(
+        instance_double(HTTParty::Response, success?: true, parsed_response: { 'Users' => { lid => { 'Status' => 'Hello' } } })
+      )
+      allow(Rails.logger).to receive(:warn).and_call_original
+    end
+
+    it 'stops at a privacy denial and respects the cooldown even when the push name changes' do
+      contact.update!(name: contact.phone_number)
+      avatar = stub_request(:post, 'https://go.example.com/user/avatar')
+               .with(body: { number: lid, preview: true })
+               .to_return(status: 403, body: { error: 'profile picture unavailable' }.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      job = Custom::Whatsapp::EvolutionGo::ContactEnrichmentJob
+      job.perform_now(channel.id, contact.id, remote_jid: lid)
+      job.perform_now(channel.id, contact.id, remote_jid: lid, push_name: 'New name')
+
+      expect(avatar).to have_been_requested.once
+      expect(contact.reload.name).to eq('New name')
+      expect(contact.custom_attributes['whatsapp_status']).to eq('Hello')
+      travel 5.hours + 59.minutes do
+        expect(described_class.should_enqueue?(contact: contact)).to be(false)
+      end
+      travel 6.hours + 1.second do
+        expect(described_class.should_enqueue?(contact: contact)).to be(true)
+      end
+      expect(Rails.logger).not_to have_received(:warn).with(%r{user/avatar})
+    end
+
+    it 'allows manual refresh but keeps the existing photo and stops on the first privacy denial' do
+      contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
+      contact.update!(additional_attributes: { 'evolution_go_avatar_attempted_at' => Time.current.utc.iso8601(3) })
+      expect(api_client).to receive(:user_avatar).with(number: lid, preview: true).once.and_return(avatar_failure(403, 'profile picture unavailable'))
+
+      expect do
+        described_class.new(channel: channel, contact: contact, remote_jid: lid, force: true).perform
+      end.not_to(change { contact.reload.avatar.blob.id })
+    end
+
+    it 'still tries the phone number when the LID has no picture set' do
+      url = 'https://cdn.example.com/avatar.jpg'
+      expect(api_client).to receive(:user_avatar).with(number: lid, preview: true).ordered.and_return(avatar_failure(404, 'profile picture not set'))
+      expect(api_client).to receive(:user_avatar).with(number: '5511999999999', preview: true).ordered.and_return(
+        instance_double(HTTParty::Response, success?: true, parsed_response: { 'data' => { 'url' => url } })
+      )
+      expect(Avatar::AvatarFromUrlJob).to receive(:perform_later).with(contact, url)
+
+      described_class.new(channel: channel, contact: contact, remote_jid: lid).perform
+
+      expect(contact.reload.additional_attributes['evolution_go_avatar_attempted_at']).to be_blank
+      expect(Rails.logger).not_to have_received(:warn).with(%r{user/avatar})
+    end
+
+    it 'keeps unexpected authorization errors visible without logging the provider body' do
+      allow(api_client).to receive(:user_avatar).and_return(avatar_failure(403, 'wrong instance key: sensitive'))
+
+      described_class.new(channel: channel, contact: contact, remote_jid: lid).perform
+
+      expect(Rails.logger).to have_received(:warn).with(%r{user/avatar.*HTTP 403}).at_least(:once)
+      expect(Rails.logger).not_to have_received(:warn).with(/sensitive/)
+    end
+
+    it 'does not try another identifier or start a cooldown after HTTP 429' do
+      expect(api_client).to receive(:user_avatar).once.and_return(avatar_failure(429, 'WhatsApp rate limit'))
+
+      described_class.new(channel: channel, contact: contact, remote_jid: lid).perform
+
+      expect(contact.reload.additional_attributes['evolution_go_avatar_attempted_at']).to be_blank
+      expect(contact.additional_attributes['evolution_go_enriched_at']).to be_blank
+    end
+  end
+
   it 'queries /user/avatar with LID before phone digits' do
     contact.update!(
       identifier: '279224615219224@lid',

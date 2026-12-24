@@ -450,6 +450,19 @@ Usados pelo import e enriquecimento de contatos:
 
 > `POST /user/profilePicture` no Swagger é **set** da foto do perfil da instância, não get de avatar de contato.
 
+### Fotos de contatos individuais
+
+O Chatwoot usa a URL de `/user/info` quando disponível. Para `/user/avatar`, a decisão depende do código HTTP e do valor exato de `error` devolvido pelo Evolution Go (F-030).
+
+| Resposta | Comportamento |
+|---|---|
+| 403 · `profile picture unavailable` | Respeita a restrição de privacidade e encerra a busca sem consultar outro identificador, inclusive na atualização manual. Mantém a foto já salva. |
+| 404 · `profile picture not set` | Permite tentar o próximo identificador disponível, como o telefone após o LID. |
+| Outros 403 e 404 | Mantém o aviso com código HTTP, sem copiar o corpo da resposta para o log. |
+| 429 | Interrompe a busca sem iniciar a espera por foto ausente nem marcar o perfil como atualizado. |
+
+Os dois resultados esperados de foto restrita ou ausente ficam em `DEBUG`. Quando a busca termina por privacidade ou sem foto, a próxima consulta automática a `/user/avatar` aguarda seis horas. Para timeout de rede, a espera é de 30 minutos. Alterações do nome ou endereço ainda podem atualizar o perfil durante a espera. A atualização manual pode consultar a foto antes do prazo.
+
 Labels: fora do escopo inbox Chatwoot MVP — ver [documentation-links.md](./documentation-links.md).
 
 ---
