@@ -14,6 +14,7 @@ Registre a mudança mais recente no topo. A data indica quando a versão foi def
 
 | Versão PWA | Data | Impacto | O que muda para quem já instalou | Migração |
 |---|---|---|---|---|
+| `1.1.0` | 24/dez/2026 | Navegação móvel e editor de conversas | O menu lateral móvel fecha ao escolher um destino. Na PWA instalada em telas pequenas com toque, deslize para a direita sobre as mensagens para voltar à lista. O menu de três pontos reúne as ações de status. A barra de envio exibe “Enviar” e “Nota privada”. No navegador e na PWA, outra conversa abre em “Responder” quando permitido, com rascunhos públicos e privados separados. | Nenhuma. Recarregue o painel após a publicação. |
 | `1.0.3` | 22/dez/2026 | Correção compatível na exibição de fotos | O painel evita avisos e notificações extras de álbuns e fotos HD do Evolution Go. A foto normal continua disponível se a atualização para HD falhar. | Nenhuma. Recarregue o painel após a publicação. |
 | `1.0.2` | 21/dez/2026 | Correção compatível na atualização de contatos | O painel continua recebendo atualizações do contato durante a troca da foto do grupo, mesmo quando a imagem anterior já foi removida. As inscrições e preferências de Web Push continuam iguais. | Nenhuma. |
 | `1.0.1` | 19/dez/2026 | Correção compatível no painel em tempo real | O painel aberto retira conversas após perda de acesso e atualiza conversas do time e menções privadas conforme as permissões. Web Push e preferências permanecem iguais. | Nenhuma. Recarregue o painel após a publicação. |
