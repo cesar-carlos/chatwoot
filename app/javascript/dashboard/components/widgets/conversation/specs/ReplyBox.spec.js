@@ -7,6 +7,8 @@ import WhatsappTemplates from '../WhatsappTemplates/Modal.vue';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { appendSignature } from 'dashboard/helper/editorHelper';
+// FORK: exercise the installed dashboard reload guard with the real composer.
+import { PWA_UPDATES } from 'customDashboard/composables/usePwaUpdateGuard';
 
 const CHANNELS = [
   { name: 'WhatsApp Cloud', inbox: { channel_type: 'Channel::Whatsapp' } },
@@ -95,6 +97,8 @@ const buildStore = ({
   });
 
 const mountWith = ({
+  // FORK: optional installed PWA context.
+  updates,
   inbox,
   chat,
   templates = [{ name: 'greeting' }],
@@ -118,6 +122,8 @@ const mountWith = ({
   });
   const wrapper = shallowMount(ReplyBox, {
     global: {
+      // FORK: ordinary browser tests keep the default context.
+      provide: updates ? { [PWA_UPDATES]: updates } : {},
       plugins: [store],
       mocks: { $t: key => key },
       // The bottom panel sits inside a <Transition>, which shallowMount stubs
@@ -136,6 +142,32 @@ const editor = wrapper =>
   wrapper.findComponent({ name: 'WootMessageEditor' }).props();
 
 describe('ReplyBox', () => {
+  // FORK: protect local-only work even after recording stops or the editor clears.
+  it('blocks PWA reload during drafts, recordings, attachments and pending sends', async () => {
+    const guards = new Set();
+    const { wrapper } = mountWith({
+      inbox: { channel_type: 'Channel::WebWidget' },
+      updates: { guards },
+    });
+    await nextTick();
+    const [busy] = guards;
+    expect(busy()).toBeFalsy();
+    await wrapper.setData({ message: 'unsent' });
+    expect(busy()).toBeTruthy();
+    await wrapper.setData({ message: '', isRecordingAudio: true });
+    expect(busy()).toBeTruthy();
+    await wrapper.setData({ isRecordingAudio: false, hasRecordedAudio: true });
+    expect(busy()).toBeTruthy();
+    await wrapper.setData({ hasRecordedAudio: false, attachedFiles: [{}] });
+    expect(busy()).toBeTruthy();
+    await wrapper.setData({ attachedFiles: [], pendingSends: 1 });
+    expect(busy()).toBeTruthy();
+    await wrapper.setData({ pendingSends: 0 });
+    expect(busy()).toBeFalsy();
+    wrapper.unmount();
+    expect(guards.size).toBe(0);
+  });
+
   describe('Instagram incident restriction', () => {
     it('opens in note mode and restores only the private-note draft', async () => {
       const { wrapper, store } = mountWith({

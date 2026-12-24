@@ -28,6 +28,9 @@ import { initializePwaInstallation } from 'customDashboard/composables/usePwaIns
 import PwaPushInvitation from 'customDashboard/components/pwa/PwaPushInvitation.vue';
 // FORK: shared mobile installation guidance, independent of push permission
 import PwaMobileInstallPromotion from 'customDashboard/components/pwa/PwaMobileInstallPromotion.vue';
+// FORK: share installed PWA update state with preferences and reply editors.
+import PwaUpdateNotice from 'customDashboard/components/pwa/PwaUpdateNotice.vue';
+import { providePwaUpdates } from 'customDashboard/composables/usePwaUpdates';
 // FORK: recipient-validated notification actions and normalized route detection
 import { startNotificationActions } from 'customDashboard/helper/notificationActions';
 import ReconnectService from 'dashboard/helper/ReconnectService';
@@ -50,11 +53,15 @@ export default {
     PwaPushInvitation,
     // FORK: implementation and per-user dismissal live in Custom
     PwaMobileInstallPromotion,
+    // FORK: installed PWA release notice
+    PwaUpdateNotice,
     FeatureAnnouncement,
   },
   setup() {
     const router = useRouter();
     const store = useStore();
+    // FORK: scope checks and deferrals to the signed-in user.
+    providePwaUpdates(() => store.getters.getCurrentUser?.id);
     const { accountId } = useAccount();
     // Use the font size composable (it automatically sets up the watcher)
     const { currentFontSize } = useFontSize();
@@ -166,6 +173,10 @@ export default {
     <UpdateBanner :latest-chatwoot-version="latestChatwootVersion" />
     <StatusBanner />
     <template v-if="currentAccountId">
+      <!-- FORK: preferences have their own inline update controls. -->
+      <PwaUpdateNotice
+        v-if="hideOnOnboardingView && $route.name !== 'profile_settings_index'"
+      />
       <PendingEmailVerificationBanner v-if="hideOnOnboardingView" />
       <PaymentPendingBanner v-if="hideOnOnboardingView" />
       <LowBackupCodesBanner v-if="hideOnOnboardingView" />

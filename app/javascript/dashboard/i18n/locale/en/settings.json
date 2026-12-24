@@ -202,6 +202,18 @@
           "VOICE_CALL_MISSED": "You miss a call"
         },
         "BROWSER_PERMISSION": "Enable push notifications on this device",
+        "PWA_UPDATE": {
+          "TITLE": "App update",
+          "CURRENT": "Current PWA {version}",
+          "UNKNOWN": "PWA version unavailable",
+          "AVAILABLE": "New version available · {version}",
+          "SERVER": "Server version {version}",
+          "ERROR": "Could not check the version. Try again.",
+          "BUSY": "Finish your call, recording or message before updating.",
+          "LATER": "Not now",
+          "APPLY": "Update now",
+          "CHECK": "Check for updates"
+        },
         "PWA_INSTALL_TITLE": "Install the app on this device",
         "PWA_INSTALL_ACTION": "Install",
         "PWA_RECHECK_ACTION": "Check installation again",

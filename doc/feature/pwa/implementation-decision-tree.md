@@ -9,12 +9,20 @@ flowchart TD
   A[Página do painel] --> B[Manifesto dinâmico white-label]
   A --> C[Instalação guiada]
   A --> D[Preferências]
+  A --> J[Versão do painel instalado]
+  J --> K[Atualizar ou adiar]
   D --> E[Push do sistema]
   D --> F[Pop-up com painel aberto]
   E --> G[Service worker]
   G --> H[Notificação e navegação da mesma origem]
   F --> I[Notification API e sessão ativa]
 ```
+
+### Quando oferecer uma atualização
+
+- No modo instalado, compare versões SemVer estáveis. Ignore mudança isolada de SHA, versão igual, regressão e resposta inválida.
+- Adie o aviso durante chamadas, gravações, anexos, rascunhos, uso do Copilot e envio de mensagens. O editor mantém seus dados e as regras de rascunho por conversa e modo.
+- Antes de recarregar, valide de novo a versão escolhida e o estado do trabalho. Se o servidor mudar ou a pessoa começar outra tarefa, aguarde uma nova escolha. A consulta periódica nunca inicia uma recarga.
 
 Push e Pop-up não são equivalentes. Push usa inscrição, serviço do navegador e worker, e pode funcionar com a página fechada. Pop-up usa a página ativa e a conexão em tempo real. Por isso, conceder permissão a Pop-up não cria inscrição Push, e a permissão do dispositivo não substitui a seleção de eventos por conta.
 

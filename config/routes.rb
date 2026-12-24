@@ -17,6 +17,8 @@ Rails.application.routes.draw do
   # FORK: White-label PWA manifest with legacy URL compatibility
   get '/manifest.webmanifest', to: 'custom/web_app_manifests#show'
   get '/manifest.json', to: 'custom/web_app_manifests#show'
+  # FORK: let installed dashboards check the deployed PWA version.
+  get '/pwa-version', to: 'custom/pwa_versions#show'
   # FORK: classic service worker imports the notification overlay without an asset build
   get '/notification-worker.js', to: 'custom/notification_workers#show'
 

@@ -198,6 +198,18 @@
           "VOICE_CALL_MISSED": "Você perdeu uma chamada"
         },
         "BROWSER_PERMISSION": "Ativar notificações push neste dispositivo",
+        "PWA_UPDATE": {
+          "TITLE": "Atualização do aplicativo",
+          "CURRENT": "PWA em uso {version}",
+          "UNKNOWN": "Versão do PWA indisponível",
+          "AVAILABLE": "Nova versão disponível · {version}",
+          "SERVER": "Versão no servidor {version}",
+          "ERROR": "Não foi possível verificar a versão. Tente novamente.",
+          "BUSY": "Conclua a chamada, gravação ou mensagem antes de atualizar.",
+          "LATER": "Agora não",
+          "APPLY": "Atualizar agora",
+          "CHECK": "Verificar atualização"
+        },
         "PWA_INSTALL_TITLE": "Instalar o aplicativo neste dispositivo",
         "PWA_INSTALL_ACTION": "Instalar",
         "PWA_RECHECK_ACTION": "Verificar instalação novamente",

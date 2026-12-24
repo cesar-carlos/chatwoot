@@ -4,9 +4,13 @@ Revisão de 17/dez/2026 para o Chatwoot 4.21.0 (`upstream/develop` em `6c6f47b47
 
 ## Identificação da versão
 
-O fork registra a versão da PWA em [`custom/PWA_VERSION`](../../../custom/PWA_VERSION) e descreve as mudanças no [histórico](./README.md#histórico-de-versões). A identificação é manual, pelo arquivo no commit da imagem. O smoke confere o SHA do dashboard e o conteúdo dos arquivos publicados. Ele não lê a versão semântica nem identifica o worker ativo em cada aparelho.
+O Vite incorpora [`custom/PWA_VERSION`](../../../custom/PWA_VERSION) ao painel durante o build. A partir da 1.2.0, a PWA instalada mostra a versão em uso e o SHA abreviado, quando disponível, em **Preferências → Notificações**. O número consultado no servidor aparece separadamente. O [histórico](./README.md#histórico-de-versões) registra as mudanças.
 
-O manifesto mantém `id: "/"`. O navegador verifica o worker registrado em `/sw.js` com `updateViaCache: 'none'`. Mudar só o número no arquivo não ativa um novo worker. A [exibição da versão e o aviso de atualização](./improvements-backlog.md#versão-no-aparelho) ainda estão pendentes.
+O painel autenticado e visível consulta `GET /pwa-version` ao iniciar, retomar, recuperar a conexão e a cada 15 minutos. A rota pública retorna apenas a versão da imagem, sem cache nem credenciais. A consulta expira em 10 segundos. Em caso de falha, é possível tentar novamente nas preferências. O navegador comum não exibe o aviso.
+
+**Agora não** adia a versão por quatro horas na sessão atual. A pessoa ainda pode atualizar nas preferências. **Atualizar agora** consulta novamente o servidor e só recarrega a página se a versão continuar disponível e o trabalho estiver protegido. A PWA mantém o endereço atual. Não há recarga automática. Uma versão anterior à 1.2.0 precisa ser recarregada uma vez após o deploy inicial.
+
+O manifesto mantém `id: "/"`. O navegador verifica o worker registrado em `/sw.js` com `updateViaCache: 'none'`. Mudar só o número no arquivo não ativa um novo worker. O aviso não limpa dados, não altera a inscrição Web Push e não força a ativação do worker em outras janelas.
 
 ## Manifesto e HTML
 

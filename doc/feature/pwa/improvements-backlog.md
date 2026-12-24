@@ -17,12 +17,11 @@ Em 17/dez/2026, o escopo móvel da Se7e passou a considerar somente a PWA. [Resu
 
 ## Versão no aparelho
 
-A [regra de versão](../../../.cursor/rules/fork-workflow.mdc#pwa-versioning) já orienta a revisão do código. As melhorias abaixo ainda dependem de implementação e testes.
+A 1.2.0 implementa a [consulta de versão e o aviso](./current-state.md#identificação-da-versão) no código do fork. A homologação em aparelhos físicos continua pendente.
 
 | Prioridade | Ação | Evidência para encerrar |
 |---|---|---|
-| P1 | Mostrar a versão em Preferências | Android e iOS exibem a versão do painel carregado e o SHA abreviado a partir do build. A tela diferencia a versão em uso da disponível no servidor e trata builds antigos sem versão. |
-| P1 | Avisar quando houver nova versão | Ao abrir ou retomar a PWA, detectar uma versão mais recente, permitir atualizar ou adiar e preservar trabalho em andamento. Evitar recargas em ciclo e avisos por simples mudança de SHA com a mesma versão. |
+| P1 | Homologar em Android e iOS | Conferir versão carregada, SHA e versão do servidor. Testar a retomada com rascunho, chamada, gravação e envio em andamento. Conferir adiamento, retomada pelas preferências e ausência de aviso por troca isolada de SHA. |
 | P1 | Validar a atualização pelo aviso | Testar duas versões em sequência e o retorno à anterior. Conferir o worker ativo, o opt-out, os eventos por conta e a entrega Web Push sem reinstalação ou inscrições duplicadas. |
 
 ## Descartado

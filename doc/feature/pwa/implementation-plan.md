@@ -13,6 +13,8 @@ Caminhos a partir da raiz do repositório.
 | Responsabilidade | Arquivos a preservar |
 |---|---|
 | Versionamento | `custom/PWA_VERSION`, histórico em `doc/feature/pwa/README.md` e regra em `.cursor/rules/fork-workflow.mdc` |
+| Consulta de versão sem cache | `config/routes.rb`, `custom/app/controllers/custom/pwa_versions_controller.rb` e `spec/custom/controllers/custom/pwa_versions_controller_spec.rb` |
+| Atualização e proteção do editor | `app/javascript/dashboard/{App.vue,components/widgets/conversation/ReplyBox.vue,components/widgets/conversation/specs/ReplyBox.spec.js,i18n/locale/{en,pt_BR}/settings.json}`, `custom/app/javascript/dashboard/{components/pwa/{PwaUpdateNotice,PwaDeviceSettings}.vue,composables/{usePwaUpdates,usePwaUpdateGuard}.js}`, `spec/custom/javascript/dashboard/composables/usePwaUpdates.spec.js` e `tests/playwright/tests/e2e/pwa-update.spec.ts` |
 | Manifesto, configuração de marca e entrega do worker | `custom/app/builders/custom/web_app_manifest_builder.rb`, `custom/app/controllers/custom/{web_app_manifests,notification_workers}_controller.rb`, `custom/app/controllers/custom/super_admin/app_configs_controller.rb` |
 | Captura dos eventos antes de montar o Vue | `app/views/layouts/_pwa_install_events.html.erb` |
 | Ícones e compatibilidade com atalhos anteriores | `public/apple-touch-icon.png`, `public/brand-assets/pwa-icon-se7e-{192,512}.png`, `public/brand-assets/pwa-se7e-v2-{192,512,192-maskable,512-maskable,apple-touch-180}.png`, `public/brand-assets/pwa-se7e-v2-favicon.ico` |
@@ -130,7 +132,7 @@ bundle exec rspec \
   spec/custom/builders/custom/{web_app_manifest,notification}_builder_spec.rb \
   spec/custom/builders/notification_subscription_builder_spec.rb \
   spec/custom/controllers/dashboard_controller_spec.rb \
-  spec/custom/controllers/custom/{web_app_manifests,notification_workers}_controller_spec.rb \
+  spec/custom/controllers/custom/{web_app_manifests,notification_workers,pwa_versions}_controller_spec.rb \
   spec/custom/controllers/custom/super_admin/app_configs_controller_spec.rb \
   spec/custom/controllers/custom/api/v1/notification_subscriptions_controller_spec.rb \
   spec/custom/controllers/custom/api/v1/accounts/{notification_history_access,team_notification_settings}_spec.rb \
@@ -161,7 +163,8 @@ pnpm exec vitest run --config custom/vitest.pwa.config.ts \
   custom/app/javascript/dashboard/helper/specs \
   custom/app/javascript/dashboard/store/specs/notificationSettingsActions.spec.js \
   spec/custom/javascript/dashboard/components/{pwa,notifications} \
-  spec/custom/javascript/dashboard/composables/{installationValidation,mobileInstallation,usePushDevice,usePwaPushInvitation}.spec.js \
+  spec/custom/javascript/dashboard/composables/{installationValidation,mobileInstallation,usePushDevice,usePwaPushInvitation,usePwaUpdates}.spec.js \
+  app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js \
   spec/custom/javascript/dashboard/helper/{notificationClickRoute,notificationPermission,notificationWorkerRecovery,pushEnvironment,pushPermissionHelp,teamNotificationPreferences}.spec.js \
   spec/custom/javascript/dashboard/store/notificationReadActions.spec.js \
   app/javascript/dashboard/helper/specs/actionCable.spec.js \
@@ -172,9 +175,11 @@ pnpm exec vitest run --config custom/vitest.pwa.config.ts \
 Com o painel de teste disponível, dependências do Playwright instaladas e usuário de teste configurado, execute o cenário de reinstalação sob demanda. O teste registra o worker e usa o painel real, mas simula permissão, `PushManager` e respostas de cadastro e exclusão. A entrega física requer homologação.
 
 ```bash
-(cd tests/playwright && BASE_URL=http://localhost:3000 PWA_E2E=1 pnpm exec playwright test tests/e2e/pwa-push.spec.ts)
+(cd tests/playwright && BASE_URL=http://localhost:3000 PWA_E2E=1 pnpm exec playwright test tests/e2e/pwa-push.spec.ts tests/e2e/pwa-update.spec.ts)
 git diff --check origin/main
 ```
+
+Use uma conversa de teste vazia para digitação em `TEST_CONVERSATION_ID`. O cenário de atualização simula versões distintas no navegador e confere o valor real da rota antes da simulação. Na homologação, confira duas imagens consecutivas na mesma origem e o retorno à anterior.
 
 Registre SHA, ambiente, testes ignorados e resultados da execução atual. No merge, rode também RuboCop e ESLint nos arquivos alterados e compare o inventário de marcadores.
 

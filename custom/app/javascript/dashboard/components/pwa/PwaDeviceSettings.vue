@@ -7,6 +7,7 @@ import ToggleSwitch from 'dashboard/components-next/switch/Switch.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import PushPermissionHelp from './PushPermissionHelp.vue';
 import PwaInstallationCard from './PwaInstallationCard.vue';
+import PwaUpdateNotice from './PwaUpdateNotice.vue';
 import PushDeviceDiagnostics from './PushDeviceDiagnostics.vue';
 import { usePushDevice } from 'customDashboard/composables/usePushDevice';
 
@@ -60,6 +61,7 @@ watch(permission, value => emit('permissionChange', value), {
 <template>
   <div class="flex flex-col gap-3">
     <PwaInstallationCard />
+    <PwaUpdateNotice settings />
     <div class="flex w-full flex-col gap-3 rounded-xl border border-n-weak p-4">
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-start gap-2">

@@ -10,6 +10,8 @@ import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useTrack } from 'dashboard/composables';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
+// FORK: keep unsent replies and recordings safe during PWA updates.
+import { usePwaUpdateGuard } from 'customDashboard/composables/usePwaUpdateGuard';
 
 import ReplyToMessage from './ReplyToMessage.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -139,6 +141,16 @@ export default {
 
     // Options API state and methods live on the instance proxy
     const { proxy } = getCurrentInstance();
+    // FORK: read live editor state again immediately before an update.
+    usePwaUpdateGuard(
+      () =>
+        proxy.hasMeaningfulEditorContent ||
+        proxy.hasAttachments ||
+        proxy.isRecordingAudio ||
+        proxy.hasRecordedAudio ||
+        proxy.pendingSends > 0 ||
+        copilot.isActive.value
+    );
     useKeyboardEvents({
       Escape: {
         action: e => {
@@ -217,6 +229,8 @@ export default {
     return {
       message: '',
       inReplyTo: {},
+      // FORK: a cleared editor can still have messages in flight.
+      pendingSends: 0,
       isFocused: false,
       showEmojiPicker: false,
       attachedFiles: [],
@@ -1232,6 +1246,8 @@ export default {
       copilotAcceptedMessage = null,
       hasReplyTo = false
     ) {
+      // FORK: defer PWA reload until all pending sends have settled.
+      this.pendingSends += 1;
       try {
         await this.$store.dispatch(
           'createPendingMessageAndSend',
@@ -1250,6 +1266,8 @@ export default {
         const errorMessage =
           error?.response?.data?.error || this.$t('CONVERSATION.MESSAGE_ERROR');
         useAlert(errorMessage);
+      } finally {
+        this.pendingSends -= 1;
       }
     },
     async onSendWhatsAppReply(messagePayload) {
