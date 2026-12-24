@@ -16,17 +16,34 @@ export class EvolutionInbox {
     );
   }
 
-  async fillForm(data: EvolutionFormData) {
-    await this.page.getByLabel('Inbox Name').fill(data.inboxName);
-    await this.page.getByLabel('Evolution API URL').fill(data.baseUrl);
-    await this.page.getByLabel('API Key').fill(data.apiKey);
-    await this.page.getByLabel('Instance name').fill(data.instanceName);
+  // FORK: use the same accessible labels in English and Brazilian Portuguese.
+  get inboxName() {
+    return this.page.getByLabel(/^(Inbox Name|Nome da caixa de entrada)$/);
   }
 
-  async submit() {
-    await this.page
-      .getByRole('button', { name: 'Create and show QR code' })
-      .click();
+  get baseUrl() {
+    return this.page.getByLabel(/^(Evolution API URL|URL da Evolution API)$/);
+  }
+
+  get apiKey() {
+    return this.page.getByLabel(/^(API Key|Chave da API)$/);
+  }
+
+  get instanceName() {
+    return this.page.getByLabel(/^(Instance name|Nome da instância)$/);
+  }
+
+  get submitButton() {
+    return this.page.getByRole('button', {
+      name: /^(Create and show QR code|Criar e exibir QR code)$/,
+    });
+  }
+
+  async fillForm(data: EvolutionFormData) {
+    await this.inboxName.fill(data.inboxName);
+    await this.baseUrl.fill(data.baseUrl);
+    await this.apiKey.fill(data.apiKey);
+    await this.instanceName.fill(data.instanceName);
   }
 
   getPageTitle() {
@@ -34,11 +51,13 @@ export class EvolutionInbox {
   }
 
   getQrTitle() {
-    return this.page.getByRole('heading', { name: 'Scan QR code' });
+    return this.page.getByRole('heading', {
+      name: /^(Scan QR code|Escanear QR code)$/,
+    });
   }
 
-  getQrLoadingMessage() {
-    return this.page.getByText('Generating QR code…');
+  getQrImage() {
+    return this.page.getByAltText(/^(WhatsApp QR code|QR code do WhatsApp)$/);
   }
 
   getErrorToast(message: string | RegExp) {
