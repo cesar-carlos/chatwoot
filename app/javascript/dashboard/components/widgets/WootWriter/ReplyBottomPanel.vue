@@ -23,6 +23,8 @@ export default {
   },
   mixins: [inboxMixin],
   props: {
+    // FORK: touch layout for the installed mobile PWA.
+    compact: Boolean,
     isNote: {
       type: Boolean,
       default: false,
@@ -285,8 +287,18 @@ export default {
 </script>
 
 <template>
-  <div class="flex justify-between p-3" :class="wrapClass">
-    <div class="left-wrap">
+  <!-- FORK: keep Send reachable as each channel adds its own tools. -->
+  <div
+    class="flex justify-between"
+    :class="[wrapClass, compact ? 'items-end gap-1 p-2' : 'p-3']"
+  >
+    <div
+      class="left-wrap"
+      :class="{
+        'min-w-0 flex-wrap !gap-1 [&_button]:!h-10 [&_button]:!min-w-10 [&_button]:shrink-0':
+          compact,
+      }"
+    >
       <NextButton
         v-if="!isEditorDisabled"
         v-tooltip.top-end="$t('CONVERSATION.REPLYBOX.TIP_EMOJI_ICON')"
@@ -425,7 +437,8 @@ export default {
         @click="toggleInsertArticle"
       />
     </div>
-    <div class="right-wrap">
+    <!-- FORK: never compress the translated action or its touch target. -->
+    <div class="right-wrap" :class="{ 'shrink-0': compact }">
       <NextButton
         :label="sendButtonText"
         type="submit"
@@ -433,6 +446,7 @@ export default {
         :color="isNote ? 'amber' : 'blue'"
         :disabled="isSendDisabled"
         class="flex-shrink-0"
+        :class="{ '!h-10 !px-2.5': compact }"
         @click="onSend"
       />
     </div>

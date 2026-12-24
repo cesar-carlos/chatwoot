@@ -41,6 +41,8 @@ import { isComposing } from 'shared/helpers/KeyboardHelpers';
 import inboxMixin, { INBOX_FEATURES } from 'shared/mixins/inboxMixin';
 import { trimContent, debounce, getRecipients } from '@chatwoot/utils';
 import wootConstants from 'dashboard/constants/globals';
+// FORK: compact reply controls only in the installed touch PWA.
+import { useMobileConversationLayout } from 'customDashboard/composables/useConversationSwipeBack';
 import {
   extractQuotedEmailText,
   buildQuotedEmailHeader,
@@ -197,6 +199,8 @@ export default {
     });
 
     return {
+      // FORK: share the mobile layout decision with the conversation header.
+      compactReply: useMobileConversationLayout(),
       uiSettings,
       isEditorHotKeyEnabled,
       fetchSignatureFlagFromUISettings,
@@ -489,6 +493,8 @@ export default {
       if (this.isPrivate) {
         sendMessageText = this.$t('CONVERSATION.REPLYBOX.CREATE');
       }
+      // FORK: reserve the keyboard hint for the regular layout.
+      if (this.compactReply) return sendMessageText;
       const keyLabel = this.isEditorHotKeyEnabled('cmd_enter')
         ? `(${this.shortcutKey})`
         : '(↵)';
@@ -1647,7 +1653,9 @@ export default {
 <template>
   <ReplyBoxBanner :message="message" :is-on-private-note="isOnPrivateNote" />
   <div class="reply-box" :class="replyBoxClass">
+    <!-- FORK: keep the mode picker and tools inside the mobile editor. -->
     <ReplyTopPanel
+      :compact="compactReply"
       :mode="replyType"
       :conversation-id="conversationId"
       :is-reply-restricted="!canSendPublicReply"
@@ -1842,9 +1850,11 @@ export default {
         @submit="onSubmitCopilotReply"
         @cancel="() => copilot.reset()"
       />
+      <!-- FORK: allow extra channel tools to wrap alongside the send button. -->
       <ReplyBottomPanel
         v-else
         key="reply-bottom-panel"
+        :compact="compactReply"
         :conversation-id="conversationId"
         :enable-multiple-file-upload="enableMultipleFileUpload"
         :enable-whats-app-templates="showWhatsappTemplates"

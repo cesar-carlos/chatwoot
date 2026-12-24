@@ -21,6 +21,8 @@ export default {
     OnClickOutside: vOnClickOutside,
   },
   props: {
+    // FORK: compact controls for the installed mobile PWA.
+    compact: Boolean,
     mode: {
       type: String,
       default: REPLY_EDITOR_MODES.REPLY,
@@ -155,8 +157,14 @@ export default {
 </script>
 
 <template>
+  <!-- FORK: avoid reserving space for an empty counter on small screens. -->
   <div
-    class="flex justify-between gap-2 h-[3.25rem] items-center ltr:pl-3 ltr:pr-2 rtl:pr-3 rtl:pl-2"
+    class="flex justify-between items-center"
+    :class="
+      compact
+        ? 'flex-wrap gap-1 min-h-12 px-2 py-1'
+        : 'gap-2 h-[3.25rem] ltr:pl-3 ltr:pr-2 rtl:pr-3 rtl:pl-2'
+    "
   >
     <div
       v-if="voiceOnlyInbox"
@@ -166,19 +174,29 @@ export default {
     </div>
     <EditorModeToggle
       v-else
+      :compact="compact"
       :mode="mode"
       :disabled="disabled"
       :is-reply-restricted="isReplyRestricted"
       @toggle-mode="handleModeToggle"
     />
-    <div class="flex items-center mx-4 my-0">
+    <!-- FORK: give length warnings a separate line when space is limited. -->
+    <div
+      v-if="!compact || isMessageLengthReachingThreshold"
+      class="flex items-center"
+      :class="compact ? 'order-last basis-full' : 'mx-4 my-0'"
+    >
       <div v-if="isMessageLengthReachingThreshold" class="text-xs">
         <span :class="charLengthClass">
           {{ characterLengthWarning }}
         </span>
       </div>
     </div>
-    <div v-if="captainTasksEnabled" class="flex items-center gap-2">
+    <div
+      v-if="captainTasksEnabled"
+      class="flex items-center"
+      :class="compact ? '[&>button]:!size-10 [&>div>button]:!size-10' : 'gap-2'"
+    >
       <div class="relative">
         <NextButton
           ref="copilotToggleRef"
