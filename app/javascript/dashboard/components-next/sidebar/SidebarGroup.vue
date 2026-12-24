@@ -21,6 +21,9 @@ const props = defineProps({
 });
 
 const {
+  // FORK: mobile groups expand without navigating to the first child.
+  isMobile,
+  closeMobileSidebar,
   expandedItem,
   setExpandedItem,
   resolvePath,
@@ -200,7 +203,23 @@ const hasActiveChild = computed(() => {
 // Groups that only hold children link to their first accessible child
 const linkTo = computed(() => props.to ?? accessibleItems.value[0]?.to);
 
+// FORK: a single permitted destination is a shortcut on small screens.
+const hasSubmenu = computed(() =>
+  isMobile.value ? accessibleItems.value.length > 1 : hasChildren.value
+);
+
 const toggleTrigger = () => {
+  // FORK: choosing a group must not open a page behind the flyout.
+  if (isMobile.value) {
+    if (hasSubmenu.value) {
+      setExpandedItem(props.name);
+    } else if (linkTo.value) {
+      closeMobileSidebar();
+      router.push(linkTo.value);
+    }
+    return;
+  }
+
   if (!hasChildren.value && props.to) {
     router.push(props.to);
   } else if (
@@ -285,6 +304,7 @@ watch(
     </template>
     <!-- Expanded State -->
     <template v-else>
+      <!-- FORK: a direct shortcut has no submenu or collapse control. -->
       <SidebarGroupHeader
         :icon
         :name
@@ -293,13 +313,13 @@ watch(
         :getter-keys="getterKeys"
         :is-active="isActive"
         :has-active-child="hasActiveChild"
-        :expandable="hasChildren"
+        :expandable="hasSubmenu"
         :is-expanded="isExpanded"
         @toggle="toggleTrigger"
       />
       <ul
         v-if="hasChildren"
-        v-show="isExpanded || hasActiveChild"
+        v-show="hasSubmenu && (isExpanded || hasActiveChild)"
         class="grid m-0 list-none min-w-0"
       >
         <template v-for="child in visibleChildren" :key="child.name">

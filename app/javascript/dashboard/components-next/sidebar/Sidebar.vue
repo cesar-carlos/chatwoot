@@ -180,12 +180,21 @@ const isEffectivelyCollapsed = computed(
   () => !isMobile.value && isCollapsed.value
 );
 
+// FORK: share the flyout's close action with direct and nested destinations.
+const closeMobileSidebar = () => {
+  if (!props.isMobileSidebarOpen) return;
+  emit('closeMobileSidebar');
+};
+
 // Resize handle logic
 const isResizing = ref(false);
 const startX = ref(0);
 const startWidth = ref(0);
 
 provideSidebarContext({
+  // FORK: keep mobile navigation independent of the desktop collapse state.
+  isMobile,
+  closeMobileSidebar,
   expandedItem,
   setExpandedItem,
   isCollapsed: isEffectivelyCollapsed,
@@ -349,11 +358,6 @@ const sortedLabels = computed(() =>
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
   })
 );
-
-const closeMobileSidebar = () => {
-  if (!props.isMobileSidebarOpen) return;
-  emit('closeMobileSidebar');
-};
 
 const newReportRoutes = () => [
   {
@@ -1047,9 +1051,11 @@ const menuItems = computed(() => {
           v-if="!isEffectivelyCollapsed"
           class="flex items-center w-full min-w-0 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
         >
+          <!-- FORK: search is also a mobile navigation destination. -->
           <RouterLink
             :to="{ name: 'search' }"
             class="flex flex-grow gap-2 items-center px-2 py-1 min-w-0 h-7"
+            @click.exact="closeMobileSidebar"
           >
             <span
               class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10"

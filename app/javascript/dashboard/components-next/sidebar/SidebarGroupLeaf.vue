@@ -16,7 +16,9 @@ const props = defineProps({
   thinTreeLine: { type: Boolean, default: false },
 });
 
-const { resolvePermissions, resolveFeatureFlag } = useSidebarContext();
+// FORK: dismiss the flyout even when the selected route is already active.
+const { resolvePermissions, resolveFeatureFlag, closeMobileSidebar } =
+  useSidebarContext();
 
 const shouldRenderComponent = computed(() => {
   return typeof props.component === 'function' || isVNode(props.component);
@@ -40,6 +42,7 @@ const TREE_CONNECTOR =
         !hideTreeLine && thinTreeLine,
     }"
   >
+    <!-- FORK: keep modified clicks available for opening a new tab. -->
     <component
       :is="to ? 'router-link' : 'div'"
       :to="to"
@@ -48,6 +51,7 @@ const TREE_CONNECTOR =
       :class="{
         'text-n-slate-12 bg-n-alpha-2 active': active,
       }"
+      @click.exact="closeMobileSidebar()"
     >
       <component
         :is="component"
