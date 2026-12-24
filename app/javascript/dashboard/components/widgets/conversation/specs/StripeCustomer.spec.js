@@ -1,6 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import StripeCustomer from '../StripeCustomer.vue';
 import StripeAPI from 'dashboard/api/integrations/stripe';
+// FORK: compare invoice amounts in the test runner's locale.
+import { expectedCurrency } from 'dashboard/helper/specs/fixtures/stripeAmounts';
 
 vi.mock('dashboard/components-next/TeleportWithDirection.vue', () => ({
   default: {
@@ -82,7 +84,10 @@ describe('StripeCustomer', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Alfred');
     expect(wrapper.text()).toContain('INV-001');
-    expect(wrapper.text()).toContain('$10.00');
+    // FORK: check the whole amount, including the currency and decimal places.
+    expect(wrapper.get('.tabular-nums').text()).toBe(
+      expectedCurrency(10, 'USD', 2)
+    );
     expect(wrapper.text()).toContain('paid');
     expect(wrapper.get('button').attributes('aria-label')).toBe(
       'STRIPE_INTEGRATION.VIEW_SUBSCRIPTION'
@@ -236,15 +241,16 @@ describe('StripeCustomer', () => {
     expect(wrapper.text()).toContain('INV-001');
   });
 
+  // FORK: Stripe uses zero decimal places for JPY and two for ISK.
   it.each([
-    ['jpy', 1000, '1,000'],
-    ['isk', 1000, '10'],
+    ['jpy', 1000, expectedCurrency(1000, 'JPY', 0)],
+    ['isk', 1000, expectedCurrency(10, 'ISK', 2)],
   ])('formats %s using Stripe minor units', async (currency, total, amount) => {
     StripeAPI.customer.mockResolvedValue({
       data: { ...data, invoices: [{ ...data.invoices[0], currency, total }] },
     });
     wrapper = mount(StripeCustomer, { props: { conversationId: 1 } });
     await flushPromises();
-    expect(wrapper.get('.tabular-nums').text()).toContain(amount);
+    expect(wrapper.get('.tabular-nums').text()).toBe(amount);
   });
 });
