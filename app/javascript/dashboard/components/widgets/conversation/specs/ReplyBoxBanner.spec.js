@@ -17,7 +17,12 @@ vi.mock('dashboard/composables', () => ({
 }));
 
 describe('ReplyBoxBanner', () => {
-  const currentUser = { id: 7 };
+  // FORK: exercise the real reply permission check for the active account.
+  const accountId = 1;
+  const currentUser = {
+    id: 7,
+    accounts: [{ id: accountId, permissions: ['agent'] }],
+  };
 
   it.each([false, true])(
     'only updates takeover after assignment succeeds (fails: %s)',
@@ -43,6 +48,8 @@ describe('ReplyBoxBanner', () => {
         },
         getters: {
           getSelectedChat: state => state.chat,
+          // FORK: resolve the agent's membership before checking the handoff.
+          getCurrentAccountId: () => accountId,
           getCurrentUser: () => currentUser,
         },
         actions: {
@@ -61,6 +68,10 @@ describe('ReplyBoxBanner', () => {
 
       const banner = wrapper.findComponent(Banner);
       expect(banner.exists()).toBe(true);
+      // FORK: a self-assignment prompt must not pass as a bot handoff.
+      expect(banner.props('actionButtonLabel')).toBe(
+        'CONVERSATION.BOT_HANDOFF_ACTION'
+      );
       banner.vm.$emit('primaryAction');
       await flushPromises();
 
